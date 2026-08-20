@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install the pinned data standard from source
+        # Both repositories move together in 0.x, so CI builds against the data
+        # standard's main branch rather than a release. That is deliberate: it
+        # means a schema change that breaks the analysis hub fails here, in the
+        # same afternoon, instead of at the next release.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git@main"
+          python -m pip install -e ".[dev,fit]"
+
+      - name: Test
+        run: python -m pytest -q
+
+      - name: Integration -- the worked example
+        run: python -m pytest -q -m integration
+
+      - name: Status inventory renders
+        # A repository this full of stubs is only honest if the inventory is
+        # mechanical, so it has to keep importing cleanly.
+        run: python -m tcat_analysis.status
+
+      - name: The worked example runs as a script
+        run: python examples/worked_example.py
+
+      - name: The entry points work
+        # Exercises the installed console scripts rather than the library the tests
+        # import. A packaging change that breaks an entry point passes every unit test.
+        run: |
+          set -euo pipefail
+          export TCAT_STORE="${RUNNER_TEMP}/store"
+
+          for tool in tcat-ingest tcat-calibrate tcat-fit tcat-provenance tcat-store; do
+            "$tool" --version
+          done
+
+          tcat-store ls   # must not crash on an empty store
+
+          if tcat-provenance --in fit-absent-2026-01-01-abcdef 2>/dev/null; then
+            echo "::error::tcat-provenance succeeded on an artifact that is not in the store"
+            exit 1
+          fi
+
+          if tcat-fit --in conc-x-2026-01-01-abcdef 2>/dev/null; then
+            echo "::error::a stub tool exited 0; stubs must fail loudly"
+            exit 1
+          fi
+          echo "entry points behave"
+
+      - name: stdout purity
+        # The property every pipeline depends on: exactly one line, nothing else.
+        run: |
+          set -euo pipefail
+          export TCAT_STORE="${RUNNER_TEMP}/store2"
+          ID=$(tcat-fit --in conc-x-2026-01-01-abcdef --dry-run 2>/dev/null)
+          test "$(printf '%s' "$ID" | wc -l)" -eq 0
+          echo "$ID" | grep -Eq '^[a-z]+(-[a-z0-9]+)+-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{6,16}$'
+          echo "stdout carried exactly one artifact id: $ID"

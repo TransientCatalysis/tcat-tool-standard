@@ -1,0 +1,25 @@
+Documentation in this repository is licensed under the Creative Commons
+Attribution 4.0 International License.
+
+SPDX-License-Identifier: CC-BY-4.0
+
+Copyright (c) 2026 A. J. Medford and the TransientCatalysis collaboration
+
+Full license text:  https://creativecommons.org/licenses/by/4.0/legalcode
+Human-readable deed: https://creativecommons.org/licenses/by/4.0/
+
+COVERS
+  README.md, PROMOTION.md, AFFILIATED-TOOLS.md, CONTRIBUTING.md, and the example
+  notebooks and scripts under examples/.
+
+DOES NOT COVER
+  Python source under src/, which is MIT -- see LICENSE.
+
+PER THE PROJECT DMSP
+  MIT is the default for research software; CC-BY-4.0 for documentation,
+  tutorials, and example workflows.
+
+THIRD-PARTY NOTE
+  Affiliated back-end packages carry their own licenses and are NOT bundled here.
+  See AFFILIATED-TOOLS.md: pounce and discopt are EPL-2.0, cqbax is MIT, and
+  discopt-doe currently declares none. None of them is a dependency in 0.1.0.

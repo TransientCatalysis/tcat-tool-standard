@@ -1,0 +1,214 @@
+"""A local content-addressed directory. The only working store in 0.1.0.
+
+Layout::
+
+    <root>/
+      <prefix>/<artifact-id>/            payload files
+      <prefix>/<artifact-id>/provenance.json
+      .incoming/<uuid>/                  in-flight writes, never visible as an artifact
+
+Sharded by the id's tool prefix so a listing stays browsable -- ``ls fit/`` shows
+the fits. The prefix carries no authority; it is for humans.
+
+Atomicity
+---------
+A write goes into ``.incoming/<uuid>/`` and is committed by renaming that
+directory into place. ``rename(2)`` on one filesystem is atomic, so an artifact
+directory either does not exist or is complete: there is no window in which
+``exists()`` returns True for a half-written result.
+
+This is the property that makes speculative re-running safe. Without it, a solver
+killed at hour six leaves a truncated artifact under a valid id, every downstream
+consumer reads it, and nothing anywhere reports a problem -- the worst failure
+mode this design has, because it is silent and it propagates.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+from tcat_standard.ids import parse_artifact_id
+
+from .meta import ArtifactMeta
+
+PROVENANCE_FILENAME = "provenance.json"
+INCOMING = ".incoming"
+
+#: Environment variable naming the store root, so tools do not each invent a flag.
+STORE_ENV = "TCAT_STORE"
+
+#: Fallback root when the environment variable is unset.
+DEFAULT_STORE = Path.home() / ".tcat" / "store"
+
+
+class LocalStore:
+    """Content-addressed storage in a local directory."""
+
+    def __init__(self, root: str | Path | None = None, *, site: str | None = None):
+        self.root = Path(root or os.environ.get(STORE_ENV) or DEFAULT_STORE).expanduser()
+        self.site = site or os.environ.get("TCAT_SITE") or "local"
+        self.root.mkdir(parents=True, exist_ok=True)
+
+    def __repr__(self) -> str:
+        return f"LocalStore({str(self.root)!r}, site={self.site!r})"
+
+    # -- addressing -------------------------------------------------------
+
+    def path_for(self, artifact_id: str) -> Path:
+        """Where an artifact lives, whether or not it exists.
+
+        Parsing the id here means a malformed id fails at the store boundary with
+        a clear message, rather than creating a stray directory named after a typo.
+        """
+        parsed = parse_artifact_id(artifact_id)
+        return self.root / parsed.tool / str(parsed)
+
+    # -- the four contract methods ---------------------------------------
+
+    def exists(self, artifact_id: str) -> bool:
+        """True only for a committed artifact.
+
+        Requires the provenance record to be present as well as the directory. An
+        artifact with no provenance is not a valid artifact, and treating it as
+        one would let a hand-created directory masquerade as a computed result.
+        """
+        target = self.path_for(artifact_id)
+        return target.is_dir() and (target / PROVENANCE_FILENAME).is_file()
+
+    def get(self, artifact_id: str) -> Path:
+        """Return the local path, raising if the artifact is not here.
+
+        No fetching in 0.1.0. When a remote backend lands, this is where a pull
+        goes -- which is why callers get a path rather than reaching into the
+        store's layout themselves.
+        """
+        if not self.exists(artifact_id):
+            raise KeyError(
+                f"{artifact_id} is not in the store at {self.root}. "
+                "This store cannot fetch from other sites yet; stage it in, or set "
+                f"{STORE_ENV} to a store that holds it."
+            )
+        return self.path_for(artifact_id)
+
+    def put(self, path: Path, artifact_id: str, *, durability: str) -> None:
+        """Commit a directory of bytes under an id, atomically.
+
+        ``path`` is moved, not copied, when it is already on the store's
+        filesystem -- so committing a large solver output does not duplicate it.
+        """
+        if durability not in ("durable", "ephemeral"):
+            raise ValueError(
+                f"durability must be 'durable' or 'ephemeral', got {durability!r}. "
+                "It is marked at creation and never inferred later."
+            )
+        source = Path(path)
+        if not source.is_dir():
+            raise NotADirectoryError(
+                f"artifacts are directories, not single files; got {source}. "
+                "Wrap a lone file in a directory so the provenance record can sit "
+                "beside it and be committed in the same atomic rename."
+            )
+        if not (source / PROVENANCE_FILENAME).is_file():
+            raise FileNotFoundError(
+                f"{source} has no {PROVENANCE_FILENAME}; every tool writes one on "
+                "every run, so its absence means the tool did not finish"
+            )
+
+        target = self.path_for(artifact_id)
+        if target.exists():
+            # Content addressing means an identical id is an identical computation,
+            # so this is a cache hit, not a conflict. Re-writing it would be
+            # pointless work and a window in which the artifact does not exist.
+            return
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.rename(source, target)
+        except OSError:
+            # Different filesystem: copy into a sibling staging dir, then rename,
+            # so the commit is still atomic even though the transfer is not.
+            staging = self._incoming()
+            staging.mkdir(parents=True, exist_ok=True)
+            tmp = staging / target.name
+            shutil.copytree(source, tmp)
+            os.rename(tmp, target)
+            shutil.rmtree(staging, ignore_errors=True)
+
+    def stat(self, artifact_id: str) -> ArtifactMeta:
+        target = self.get(artifact_id)
+        files = [p for p in target.rglob("*") if p.is_file()]
+        provenance = None
+        prov_path = target / PROVENANCE_FILENAME
+        if prov_path.is_file():
+            try:
+                provenance = json.loads(prov_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                provenance = None
+        return ArtifactMeta(
+            artifact_id=artifact_id,
+            size_bytes=sum(p.stat().st_size for p in files),
+            n_files=len(files),
+            sites=[self.site],
+            provenance=provenance,
+        )
+
+    # -- beyond the Protocol ----------------------------------------------
+    # Deliberately not part of ArtifactStore. Nothing that takes an
+    # ArtifactStore may call these; they exist for the CLI and for maintenance.
+
+    def _incoming(self) -> Path:
+        return self.root / INCOMING / uuid.uuid4().hex
+
+    @contextmanager
+    def staging(self) -> Iterator[Path]:
+        """A scratch directory for a run in progress.
+
+        Lives under the store root so the final commit is a same-filesystem
+        rename. Removed on failure, so a killed run leaves scratch behind at
+        worst -- never an artifact.
+        """
+        tmp = self._incoming()
+        tmp.mkdir(parents=True, exist_ok=True)
+        try:
+            yield tmp
+        finally:
+            if tmp.exists():
+                shutil.rmtree(tmp, ignore_errors=True)
+
+    def iter_ids(self, prefix: str | None = None) -> Iterator[str]:
+        """Every committed artifact id, optionally filtered by tool prefix."""
+        roots = [self.root / prefix] if prefix else [
+            p for p in self.root.iterdir() if p.is_dir() and p.name != INCOMING
+        ]
+        for shard in roots:
+            if not shard.is_dir():
+                continue
+            for candidate in sorted(shard.iterdir()):
+                if candidate.is_dir() and (candidate / PROVENANCE_FILENAME).is_file():
+                    yield candidate.name
+
+    def provenance(self, artifact_id: str) -> dict:
+        """The provenance record for one artifact."""
+        return json.loads(
+            (self.get(artifact_id) / PROVENANCE_FILENAME).read_text(encoding="utf-8")
+        )
+
+    def sweep_incoming(self) -> int:
+        """Remove abandoned in-flight writes. Returns how many were removed.
+
+        Safe at any time: nothing under ``.incoming/`` is ever an artifact.
+        """
+        base = self.root / INCOMING
+        if not base.is_dir():
+            return 0
+        n = 0
+        for entry in list(base.iterdir()):
+            shutil.rmtree(entry, ignore_errors=True)
+            n += 1
+        return n

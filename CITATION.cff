@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "tcat-analysis: agentic analysis pipeline for transient kinetics and operando spectroscopy"
+abstract: >-
+  Analysis hub for the TransientCatalysis collaboration. Provides a content-addressed
+  artifact store with atomic commit, a CLI tool contract whose ids are deterministic
+  across institutions, provenance recorded on every run, sensor models as versioned
+  citable artifacts, parameter uncertainty stored as a sample rather than a summary,
+  and interfaces for model-based design of experiments.
+type: software
+version: 0.1.0
+date-released: "2026-08-20"
+license: MIT
+license-url: "https://github.com/TransientCatalysis/tcat-analysis/blob/main/LICENSE"
+repository-code: "https://github.com/TransientCatalysis/tcat-analysis"
+keywords:
+  - catalysis
+  - transient kinetics
+  - microkinetic modeling
+  - provenance
+  - content addressing
+  - model-based design of experiments
+authors:
+  - family-names: Medford
+    given-names: Andrew J.
+    email: ajm@gatech.edu
+    affiliation: "Georgia Institute of Technology"
+    orcid: "https://orcid.org/0000-0001-8311-9581"
+references:
+  - type: software
+    title: "tcat-data-standard"
+    version: "0.1.0"
+    repository-code: "https://github.com/TransientCatalysis/tcat-data-standard"
+    notes: "The pinned data standard. This package depends on it; never the reverse."
