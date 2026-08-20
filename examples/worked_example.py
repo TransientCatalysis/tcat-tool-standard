@@ -247,19 +247,24 @@ def _seed_calibration(store: LocalStore, *, sensitivity_scale: float = 1.0) -> s
         (STANDARD_EXAMPLES / "calibration-fixed.json").read_text(encoding="utf-8")
     )
 
-    if sensitivity_scale != 1.0:
+    if sensitivity_scale == 1.0:
+        # Use the id the document already carries. Recomputing it would invent a
+        # second identity for the same artifact -- exactly what content addressing
+        # exists to prevent -- and would leave every dataset that cites the
+        # example calibration pointing at something that does not exist.
+        aid = document["calibration_id"]
+    else:
         for channel in document["entries"][0]["channels"].values():
             channel["sensitivity"] *= sensitivity_scale
         document["notes"] = (
             f"REVISED calibration: sensitivities scaled by {sensitivity_scale}. "
             "Stands in for finding an m/z 44 artifact months later."
         )
-
-    aid = artifact_id(
-        prefix="cal", name="msq1-synthetic", tool_name="tcat-calibrate",
-        inputs=[], parameters={"scale": sensitivity_scale, "source": "example"},
-    )
-    document["calibration_id"] = aid
+        aid = artifact_id(
+            prefix="cal", name="msq1-synthetic", tool_name="tcat-calibrate",
+            inputs=[], parameters={"scale": sensitivity_scale, "source": "example"},
+        )
+        document["calibration_id"] = aid
 
     if store.exists(aid):
         return aid
