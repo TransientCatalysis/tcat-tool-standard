@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis import provenance as prov
+from tcat_analysis.sdk import provenance as prov
 from tcat_standard.validate import ValidationError, validate_provenance
 
 

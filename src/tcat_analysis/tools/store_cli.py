@@ -23,8 +23,8 @@ import json
 import shutil
 import sys
 
-from ..provenance import read_record
-from ..store import LocalStore
+from ..sdk.provenance import read_record
+from ..sdk.store import LocalStore
 from ..version import __version__
 
 

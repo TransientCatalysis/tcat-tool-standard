@@ -1,0 +1,70 @@
+{
+  "contract_version": "0.1.0",
+  "registry": "uncertainty-methods",
+  "description": "How a parameter-uncertainty ensemble was produced. Every entry declares a `family`, which is the honest coarse label: an asymptotic Laplace approximation and a sampled HMC posterior are both usable and are not the same thing. A consumer that must not confuse them branches on the family, which is why the family is registry data rather than an implementation detail.",
+  "hashed": true,
+  "entries": [
+    {
+      "name": "point_estimate",
+      "description": "A bare optimum with no uncertainty. Legal, and must declare itself as such rather than being mistaken for a characterised result.",
+      "status": "available",
+      "family": "point",
+      "notes": "Usable for a quick check. Not usable for experiment design, and criteria that need a posterior refuse it."
+    },
+    {
+      "name": "laplace",
+      "description": "Gaussian approximation from the curvature at the optimum. Cheapest useful uncertainty for a stiff-ODE fit.",
+      "status": "declared",
+      "family": "asymptotic",
+      "blocked_on": "a fitting body to take the curvature of. Not blocked on data -- the ensemble container it returns is implemented and tested, so this is the shortest path from a working fit to a usable uncertainty.",
+      "notes": "Honest caveats, worth recording before the code exists because they are easy to forget once it does. It is a local quadratic approximation, and kinetic posteriors are routinely banana-shaped from rate-constant correlations, so it will understate that badly. It needs the Hessian at the optimum, which for a stiff ODE means adjoint sensitivities or finite differences whose step size is its own problem. And it says nothing about identifiability: three parameters with a flat direction between them give a near-singular Hessian and an ensemble that looks confident in exactly the direction it should not.",
+      "implementations": [
+        {
+          "spoke": "pounce",
+          "repository": "https://github.com/jkitchin/pounce",
+          "install": "pip install pounce-solver",
+          "license": "EPL-2.0",
+          "status": "sandbox",
+          "notes": "Its post-optimal sensitivity support is directly what this needs."
+        }
+      ]
+    },
+    {
+      "name": "bootstrap",
+      "description": "Resampling. More expensive than Laplace and more trustworthy: no quadratic assumption, so it can represent the banana-shaped posteriors rate-constant correlations produce.",
+      "status": "declared",
+      "family": "resampled",
+      "blocked_on": "a fitting body, and a decision on the resampling unit -- block bootstrap over PRBS periods versus residual bootstrap. Point resampling is not an option, for the reason in the notes.",
+      "notes": "The transient-kinetics-specific trap: NAIVE RESAMPLING OF TIME POINTS IS WRONG. A PRBS trace is autocorrelated, so resampling individual points destroys the temporal structure carrying the kinetic information and produces cheerfully tight, meaningless intervals. The unit of resampling is a block -- plausibly one PRBS period -- or a residual bootstrap preserving the model's own dynamics. This interacts with batch_id and lineage_id: resampling must respect the same grouping that prevents leakage in a split, for the same reason."
+    },
+    {
+      "name": "profile_likelihood",
+      "description": "Profile the likelihood along each parameter. Slower than Laplace and the right answer for identifiability.",
+      "status": "declared",
+      "family": "asymptotic",
+      "blocked_on": "a fitting body, and a decision on the step and stopping rule for each profile. Expensive: it is one constrained re-fit per parameter per grid point, so it needs the fit to be fast before it is practical.",
+      "notes": "Milestone M9 is stated in terms of IDENTIFIABLE rate constants with uncertainty bounds. This is what answers that; Laplace is the fast path for design."
+    },
+    {
+      "name": "hmc",
+      "description": "Hamiltonian Monte Carlo. A genuinely sampled posterior.",
+      "status": "declared",
+      "family": "sampled",
+      "blocked_on": "a DIFFERENTIABLE forward model -- which is what makes cqbax's exact adjoint gradients the enabling piece rather than a nicety, since finite differences through a stiff DAE solver are both expensive and unreliable."
+    },
+    {
+      "name": "nuts",
+      "description": "No-U-Turn sampler. HMC with automatic step-size and trajectory-length adaptation.",
+      "status": "declared",
+      "family": "sampled",
+      "blocked_on": "a differentiable forward model, same as hmc. Preferred over plain hmc once one exists, because it removes the step-size and trajectory-length tuning that otherwise dominates the effort."
+    },
+    {
+      "name": "ensemble_mcmc",
+      "description": "Affine-invariant ensemble sampler. No gradients required, which makes it the fallback when the forward model is not differentiable.",
+      "status": "declared",
+      "family": "sampled",
+      "blocked_on": "a fitting body. The fallback when the forward model is not differentiable, since it needs no gradients -- at the cost of scaling badly past roughly ten parameters, which a microkinetic model will exceed."
+    }
+  ]
+}

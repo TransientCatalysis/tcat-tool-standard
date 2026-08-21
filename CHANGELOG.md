@@ -1,76 +1,50 @@
 # Changelog
 
-## 0.1.0 — 2026-08-20
+## 0.2.0 — 2026-08-20
 
-First scaffold. The infrastructure is real and tested; the science is stubbed.
+**The analysis hub is now a contract repository, not a code repository.**
 
-### Working
+The first draft put implementations in the hub — sensor models, a model palette, uncertainty methods, design criteria — as Python stubs. That was the wrong shape. The hub should be exactly what the data hub is: a definition of a contract, with the thing being contracted about held elsewhere. A hub that accumulates implementations becomes the place everyone edits, and then it stops being stable enough for three institutions to build against.
 
-- **The tool contract** (`contract.py`): argument shape, stdout carrying exactly one
-  artifact id, progress to stderr, `--dry-run`, `--durable`/`--ephemeral`, cache
-  short-circuit, atomic commit. 36 tests.
-- **Artifact ids** (`ids.py`), delegating the hash rule to `tcat-data-standard` —
-  content addressing is only site-independent if the canonicalisation rule is
-  shared, so it belongs in the artifact all three institutions pin.
-- **The store** (`store/`): the four-method interface, and a local
-  content-addressed implementation that commits by atomic rename. A killed write
-  leaves scratch, never an artifact.
-- **Provenance** (`provenance.py`): records built, validated against the data
-  standard, and written inside the artifact directory so payload and record commit
-  in one rename. Plus chain walking, with a cycle guard for hand-edited records.
-- **Calibration interpolation** (`sensors/interpolation.py`): `hold_constant` and
-  `linear` over time-indexed entries, with the single-entry case going through the
-  general path unbranched.
-- **Uncertainty ensembles** (`uncertainty/ensemble.py`): sample-not-summary
-  container with a validated round-trip and a checksum on the sample file.
-- **Candidates** (`doe/protocols.py`): construction, validation against the data
-  standard's protocol schema, per-protocol design space, grid enumeration.
-- **`tcat-provenance`** and **`tcat-store`**.
-- **`examples/worked_example.py`**: the full pipeline on synthetic data through the
-  real machinery with toy bodies. Prints the chain back to raw including the
-  calibration, demonstrates zero-recomputation re-runs, and answers "what went
-  stale" after a calibration revision. Covered by `tests/test_worked_example.py`.
+| | Defines | Spokes hold |
+|---|---|---|
+| `tcat-data-standard` | what a valid **dataset** is | **data** |
+| `tcat-analysis` | what a valid **tool** is | **code** |
 
-### Stubs, each naming what it is blocked on
+### Added
 
-`tcat-ingest`, `tcat-calibrate`, `tcat-fit` (CLI, ids, and `--dry-run` all work);
-the three sensor models; the six-entry model palette; `laplace`, `bootstrap`,
-`summarize`; the five design criteria; the TRACE-AI report generator;
-`StagedStore`. `tests/test_stubs_are_honest.py` enforces that each says what it
-needs, with a minimum length on the reason.
+- **[`CONTRACT.md`](CONTRACT.md)** — the normative tool contract, in the same `[FIXED]`/`[ADAPTABLE]` form as the data hub's `STANDARD.md`.
+- **Tool declarations** (`declarations/tools/*.tool.json`) — one machine-readable declaration per tool: inputs in order, output kind, every parameter with an explicit `hashed` flag, agentic guidance, and which spokes implement it. Seven declarations: `tcat-ingest`, `tcat-calibrate`, `tcat-fit`, `tcat-design`, `tcat-report`, `tcat-provenance`, `tcat-store`.
+- **Capability registries** (`declarations/capabilities/*.json`) — seven registries holding the names that get **hashed into artifact ids**: models, design criteria, interpolation rules, uncertainty methods, sensor models, converters, protocols. This is where the former Python stubs went, and it is a better place for them: a declaration says what is missing to anyone who asks, including an agent, whereas a stub only says "not implemented" to whoever runs it. `tcat-tools roadmap` reads them all as a work list.
+- **`tcat-conform`** — a black-box conformance checker. It runs a command and inspects behaviour: stdout purity, id determinism, whether a changed hashed parameter changes the id, whether `--dry-run` writes anything, whether a path is rejected where an id belongs. It never imports the tool, so a Rust or MATLAB command is checked exactly like a Python one.
+- **`tcat-tools`** — `list`, `show`, `capabilities`, `check`, `roadmap`.
+- **`tcat_analysis.sdk`** — the former hub modules, relabelled as an *optional* reference implementation. A tool conforms by behaviour; the SDK just makes the fiddly parts free.
+- **Conformance test fixtures** — `tests/fixtures/conforming_tool.py` must pass and `tests/fixtures/broken_tool.py` must fail on each of five violations seen in real scientific CLIs. A checker that passes a broken tool is worse than no checker.
 
-### Decisions worth flagging for reviewers
+### Moved out
 
-- **The git sha is recorded but not hashed.** Hashing it would mean every commit,
-  including a docstring fix, invalidated every cached artifact — which makes the
-  cache useless and pushes people to work around it. The tool version is the
-  promise; the sha is the audit trail. `dirty` is a permitted value and is what
-  disqualifies an artifact from promotion.
-- **`--resume-from` is excluded from the hash.** A fit resumed from hour six and
-  one run straight through are the same computation and must land on the same id.
-- **Provenance lives inside the artifact directory**, not beside it, so the payload
-  and its record are committed in a single atomic rename. `store.exists()` requires
-  the record, so an artifact without provenance does not exist.
-- **`stat()` returns a list of sites**, not one, because the design is multiple
-  stores that agree on names rather than one central store.
+Sensor-model, model, uncertainty-method, and design-criterion implementations, plus the `tcat-ingest`/`tcat-calibrate`/`tcat-fit` stub bodies. They belong in analysis spokes; see [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template), which shows three routes in — sandbox, wrapping, greenfield.
+
+The five science tools are also no longer `[project.scripts]` entry points of this package. Installing the hub must not shadow a spoke's real implementation with a stub that always fails.
+
+### Changed
+
+- `agent.typical_pipeline` became `agent.runs_after` / `agent.runs_before`. A single list could not express direction, and direction is the only thing an agent needs it for.
+- The declaration data directory is `declarations/`, not `contract/`. A data directory named `contract` beside the package resolves as an empty namespace package, so a stale `from tcat_analysis.contract import Tool` succeeded and then failed obscurely at the attribute rather than clearly at the import.
+- Dependencies: `numpy`/`scipy` gone. The hub has no numerics and should not grow any — two pure-Python dependencies means a login node, a CI runner, and a data-producing lab can all read the contract without a build toolchain.
+- `AFFILIATED-TOOLS.md` reframed: `pounce`, `discopt`, and `cqbax` are **candidate spokes**, not back-ends to vendor. A back-end would make the hub inherit their licenses and install burdens; a spoke keeps both where they belong. The wrapping route exists largely for them.
+- `PROMOTION.md`: the gate moved. Promotion is no longer "get code into the hub" but "declare an interface here and point it at a spoke that conforms". Smaller, cheaper, and still the only gate.
+
+### Removed
+
+`tcat_analysis.status` — it read the Python stubs to report what worked, and there are no stubs left. `tcat-tools list` and `tcat-tools roadmap` replace it, reading the declarations.
 
 ### Fixed during development
 
-- `_collect_inputs` read stdin whenever stdin was not a tty, on the theory that a
-  pipe implies piped input. That hangs: every non-interactive invocation — CI,
-  cron, a Makefile, a subprocess — has a non-tty stdin, so a tool with no piped
-  input blocked forever waiting for EOF. Stdin is now read only for an explicit
-  `--in -`. Regression test:
-  `test_a_non_interactive_run_does_not_block_on_stdin`.
+- The new advisory checks were briefly inserted into both `_structural_errors` and `_advisory_checks`, because the anchor appeared in each — so an empty `limitations` field failed validation instead of warning. Caught by the errors-versus-warnings tests.
+- `test_declarations.py` initially applied one minimum-length rule to every unhashed-parameter justification, which failed `tcat-provenance` and `tcat-store` for saying "No artifact is committed." — a complete argument. The rule now scales with whether the tool commits anything, and two genuinely thin `blocked_on` reasons in the uncertainty registry were rewritten rather than the bar lowered.
+- The spoke template's `pyproject.toml` used `email = "REPLACE"`, which is not a valid email and made the template fail to build. A template you must fix before you can try it is a template people abandon at step one; placeholders are now valid.
 
-### Affiliated back-ends
+## 0.1.0 — 2026-08-20
 
-`pounce`, `discopt` (+ `discopt-doe`), and `cqbax` are documented in
-[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md) and recorded in the model and criterion
-registries via a `backend` field, so the mapping lives in code rather than only in
-prose. **None is a dependency yet** — there is no body to integrate them into,
-`cqbax` is private, and `discopt-doe` declares no license.
-
-The notable finding: `discopt-doe` already implements D/A/E-optimality,
-identifiability, and model discrimination, which reframes `doe/criteria.py` as
-integration work rather than implementation work.
+First scaffold. The tool contract, content-addressed store with atomic commit, provenance and chain walking, calibration interpolation, the uncertainty-ensemble container, candidate construction, `tcat-provenance`, `tcat-store`, and a worked example — plus Python stubs for the science, which 0.2.0 replaced with declarations.

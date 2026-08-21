@@ -1,1 +1,0 @@
-"""Manuscript-time reporting."""

@@ -1,32 +1,77 @@
 # Contributing
 
-Read [`PROMOTION.md`](PROMOTION.md) first — it is the actual process. This file covers the mechanics.
+Read [`CONTRACT.md`](CONTRACT.md) first — it is the rulebook — then [`PROMOTION.md`](PROMOTION.md) for how a spoke gets connected. This file covers the mechanics of changing the hub itself.
+
+**If you are implementing a tool, you are probably in the wrong repository.** Implementations live in analysis spokes; start from [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template).
 
 ## Setup
 
 ```bash
-pip install -e ".[dev,fit]"
+pip install -e ".[dev]"
 pytest
-python -m tcat_analysis.status        # what works and what is a stub
+tcat-tools list                       # what is declared, and what implements it
+tcat-tools roadmap                    # what is blocked, and on what
 python examples/worked_example.py     # the pipeline, end to end
 ```
 
-## Where to start, by what you have
+Note there is no `fit` extra any more. The hub has no numerics and should not grow any — a spoke that needs `numpy` declares it itself, which is the whole point of the split.
 
-| You have | Do this |
+## What belongs here, and what does not
+
+This repository holds the contract. **Implementations do not belong here** — they go in an analysis spoke, and the hub only needs to know they exist.
+
+| You want to | Where |
 |---|---|
-| Real instrument exports | Implement a converter in `tcat-data-standard`. It is the single biggest unblocker — nearly every stub here is waiting on one. |
-| A fitting method | Register it in `models/__init__.py`, implement the body, emit an `Ensemble`. |
-| A design criterion | See `doe/criteria.py`, then [`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md) — `discopt-doe` likely already implements it, so the work is integration. |
-| A calibration procedure | `sensors/`. Higher bar; instrument-owner review required. |
-| An hour and no data | `models/lh_two_site.py` is the least-blocked thing here: it needs a stiff solver body, not a catalyst down-select, and finishing it turns the worked example's toy fit into a real one. |
+| Implement a fitting method, sensor model, or design criterion | An analysis spoke. Start from [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template). |
+| Change a tool's interface | Here: `declarations/tools/<verb>.tool.json` |
+| Add a model, criterion, or rule NAME | Here: `declarations/capabilities/` — see below |
+| Say that a spoke implements something | Here: an `implementations` entry on the declaration |
+| Fix the conformance checker or the SDK | Here |
+| Write a converter | `tcat-data-standard`. The single biggest unblocker: nearly everything is waiting on one. |
 
-## Adding a tool
+## Changing a tool declaration
 
-Use `contract.Tool`. Do not hand-roll argument parsing, id computation, or the commit — the contract exists so a new tool cannot get those subtly wrong in its own way.
+A declaration is an interface three institutions build against, so the bar is the bar for changing an API — with the mitigating fact that right now nothing implements any of these, which makes today the cheapest possible moment to change one.
+
+```
+[ ] tcat-tools check passes
+[ ] Every parameter says whether it is hashed, and any exception says why
+[ ] The agent block says when NOT to use the tool, and its cost
+[ ] Any spoke listed under `implementations` is told, or its status downgraded
+[ ] CONTRACT.md changelog updated if the change is to the contract itself
+```
+
+### The hashing decision is the one that matters
+
+For every parameter: **does it affect the output?** If yes, `hashed: true`. If no, `hashed: false` *and* an explanation.
+
+An unhashed parameter that does affect the output makes the cache serve a stale artifact under an id that looks correct — silently, forever, at every institution. Nothing else in this design fails without an error, which is why this is the field a reviewer should look at first.
+
+The legitimate exceptions are narrow: a parameter that genuinely cannot affect the output (verbosity), or one where two calls differing only in it are the **same computation** (`--resume-from`).
+
+## Adding a capability name
+
+Model names, criterion names, interpolation rules, converter names. Anything whose **value is hashed into an artifact id**.
+
+```json
+{
+  "name": "my-method",
+  "description": "What it does, in a sentence a reader outside the project can follow.",
+  "status": "declared",
+  "blocked_on": "the specific missing file, decision, or person to ask"
+}
+```
+
+`status: declared` reserves the name while you build. Flip to `available` when it works.
+
+**Never rename or remove an entry.** Every artifact that recorded the old name must keep meaning what it meant, so entries are append-only: deprecate with a `superseded_by`, and leave it in place.
+
+## Changing the SDK
+
+The SDK is a reference implementation, not the contract. A change here must not change what conformance *means* — if it would, the contract changed and `CONTRACT.md` needs updating too, with a version bump.
 
 ```python
-from tcat_analysis.contract import Tool, entry_point, RunContext
+from tcat_analysis.sdk.contract import Tool, entry_point, RunContext
 
 def _run(ctx: RunContext) -> None:
     signal = ctx.input_path(0)                 # store.get(), may pull
@@ -42,7 +87,17 @@ TOOL = Tool(name="tcat-verb", prefix="verb", help="one line",
 main = entry_point(TOOL)
 ```
 
-Then add it to `[project.scripts]`.
+That is what a spoke writes. Keep it short: every line the SDK saves is a line a spoke cannot get subtly wrong.
+
+## Changing the conformance checker
+
+`tcat-conform` is the thing that makes "conforms" a fact rather than a claim, so its own tests matter more than most.
+
+**Both fixtures must keep working.** `tests/fixtures/conforming_tool.py` must pass; `tests/fixtures/broken_tool.py` must fail, on each of the five violations it commits. A checker that passes a broken tool is worse than no checker, because it certifies the thing it was supposed to catch.
+
+Adding a check: add it to `conform()`, add a violation to the broken fixture, and add the assertion. If the new rule is a *new contract requirement* rather than a better test of an existing one, `CONTRACT.md` changes too.
+
+Keep it **black-box**. Never import the tool under test. That is what lets a Rust or MATLAB command be checked exactly like a Python one, and importing would quietly make the contract Python-only.
 
 ### The mistake that matters
 
@@ -55,30 +110,23 @@ Deliberate exception: `--resume-from` on `tcat-fit`. A fit resumed from a checkp
 ```bash
 pytest                          # default: fast, offline
 pytest -m integration           # the worked-example pipeline
-pytest -m "not slow"            # the default already excludes slow
+tcat-tools check                # every declaration and cross-reference
 ```
 
-Two tests every new tool needs, both one-liners, both catching real breakage:
-
-```python
-def test_id_is_deterministic(...): ...
-def test_a_changed_parameter_changes_the_id(...): ...
-```
+`tests/test_declarations.py` is the one that enforces the properties this repository exists for: prefixes unique, hashing justified, every declared thing saying what it is blocked on, every agent block saying when not to use its tool. It replaced the old `test_stubs_are_honest.py` — the same property, checked on declarations instead of Python stubs, which is a better place for it because a declaration says what is missing to anyone who asks.
 
 Style, following what is already here: test names are sentences, and a docstring says *why the test exists* when the reason is not obvious from the name. `test_a_killed_write_leaves_no_artifact` in `test_store_local.py` is the model — it explains what breaks if the property fails, which is what makes it survivable when someone later wants to "simplify" the store.
 
-## Adding a stub
+## Declaring something unbuilt
 
-Stubs are welcome — an interface agreed now is cheaper than one retrofitted later. But a stub must be legible:
+Encouraged — an interface agreed now is far cheaper than one retrofitted later, and `status: declared` is a legitimate, useful state. But it must be legible:
 
-```python
-raise NotImplementedError(
-    "thing is a stub in tcat-analysis 0.1.0. "
-    "Blocked on: <the specific missing file, decision, or person to ask>"
-)
+```json
+{ "status": "declared",
+  "blocked_on": "the specific missing file, decision, or person to ask" }
 ```
 
-`tests/test_stubs_are_honest.py` enforces this mechanically, including a minimum length on the reason, because "TODO" is not a work item.
+`tests/test_declarations.py` enforces this with a minimum length, because "TODO" is not a work item. `tcat-tools roadmap` reads every `blocked_on` in the repository as a work list — which is why a declaration is more useful than a stub: a stub says "not implemented" to whoever runs it, while a declaration says what is missing to anyone who asks, including an agent.
 
 ## Provenance
 
@@ -87,11 +135,12 @@ Never write a record by hand. `provenance.build_record` stamps the tool version,
 ## Before opening a PR
 
 ```
-[ ] pytest passes in this repo
-[ ] python -m tcat_analysis.status still reflects reality
+[ ] pytest passes
+[ ] tcat-tools check passes
 [ ] examples/worked_example.py still runs
-[ ] CHANGELOG.md updated
-[ ] PROMOTION.md checklist satisfied, if this is a promotion
+[ ] Both conformance fixtures still behave: conforming passes, broken fails
+[ ] CHANGELOG.md updated; CONTRACT.md too if the contract itself changed
+[ ] Any spoke affected by an interface change is named in the PR
 ```
 
 ## Release checklist

@@ -1,0 +1,45 @@
+{
+  "contract_version": "0.1.0",
+  "name": "tcat-report",
+  "prefix": "report",
+  "summary": "Generate a TRACE-AI checklist for a publication from accumulated provenance records.",
+  "description": "Run at manuscript time, not on every commit.\n\nTRACE-AI is a reporting standard designed to be filled in at publication; this project needs an operational data model true continuously while three institutions acquire data. Conflating them fails one of two ways: enforce everything per commit and the process becomes intolerable and gets routed around, or enforce nothing until write-up and the fields that had to be captured at acquisition are gone. So data items A1-A4 are enforced in CI, A5 and B2 are required schema fields, B1/B2/B3/B5 are recorded in `model` documents as fits happen, and the rest is assembled here.\n\nThe one behavioural requirement: report gaps AS GAPS. A generated checklist that quietly marks an unexamined item 'N-A' launders an absence into a claim, and it will be believed. When this cannot substantiate an item it must say which item and why, ideally naming the field that would have satisfied it.",
+  "inputs": {
+    "min": 1,
+    "max": 1,
+    "roles": [
+      {
+        "role": "publication",
+        "accepts": "artifact",
+        "description": "The publication record. It enumerates every artifact, dataset, sample, and model the paper rests on, which is what makes the starting set defined rather than guessed."
+      }
+    ]
+  },
+  "output": {
+    "kind": "report",
+    "quantity_change": "none",
+    "description": "A filled checklist at the pinned TRACE-AI version, with evidence as artifact ids rather than file paths -- a path is not evidence anyone else can check -- and unsubstantiated items listed as gaps."
+  },
+  "parameters": [
+    {
+      "name": "checklist_version",
+      "type": "string",
+      "default": "2.2.0",
+      "hashed": true,
+      "description": "TRACE-AI checklist version. Hashed: item wording changed between 2.0.0 and 2.1.0, so a checklist generated against a different version is a different claim."
+    }
+  ],
+  "agent": {
+    "when_to_use": "At manuscript submission, after the publication record enumerates what the paper rests on.",
+    "when_not_to_use": "Never as a commit gate. Publication-time requirements blocking every commit is intolerable, and intolerable process gets routed around at a higher cost than not having had it.",
+    "cost": "seconds",
+    "runs_after": [
+      "tcat-fit"
+    ]
+  },
+  "status": "declared",
+  "blocked_on": "not blocked on an external answer -- blocked on there being provenance records worth reporting on, which needs a conforming tcat-ingest. The item-by-item split it implements is written down in tcat-data-standard/profiles/trace-ai/enforcement.md.",
+  "implementations": [],
+  "durability_default": "ephemeral",
+  "resumable": false
+}

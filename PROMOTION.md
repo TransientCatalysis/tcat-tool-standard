@@ -1,101 +1,124 @@
-# Promotion: how code gets into the analysis hub
+# How code gets connected
 
-Two zones, one gate.
+Two zones, one gate — and the gate moved.
+
+In the first draft of this project, promotion meant getting code *into the analysis hub*. It no longer does: the hub holds no implementations. Promotion now means **declaring an interface in the hub and pointing it at a spoke that conforms.** The code stays where it was written.
+
+That is a smaller, cheaper gate, and it is deliberately the only one.
+
+---
 
 ## The spiking zone is unconstrained
 
-Forks, scratch branches, notebooks, no review, no CI. Let agents thrash. Nothing
-in this repository's process should slow down the part of the work where you do
-not yet know what you are building.
+Forks, scratch branches, notebooks, a `sandbox/` directory in your own spoke. No CLI, no contract, no review, no CI. Let agents thrash.
 
-The one rule that applies everywhere: **every run writes a provenance record,
-regardless of zone.** An exploratory run whose provenance was not recorded cannot
-later be turned into a result, and the moment you find something interesting is
-the moment you need to know exactly how you got it.
+**Starting here is not a lesser option.** Connecting before the interface is obvious means guessing it, and a guessed interface is expensive precisely because it looks finished. A notebook that reveals a method works is worth more than a conforming tool that does the wrong thing.
 
-## Promotion into the hub is the single expensive gate
+The one rule that applies everywhere: **if you run something you might later cite, write a provenance record.** The moment you find something interesting is the moment you need to know exactly how you got it, and reconstructing it afterwards does not work.
 
-Making it the only expensive gate is the point. A process with three medium gates
-gets routed around; a process with one real gate and a free playground does not.
+## Declaring a sandbox
 
-A promoted contribution arrives as a **small documented tool with a declared
-interface**:
+Even unconnected code should be discoverable, so nobody duplicates it:
 
-1. **What dataset shape it consumes** — as a `measurement_type` and the channels it
-   requires, not "a CSV like the one Rob sent".
-2. **What artifact it emits** — which schema the output validates against.
-3. **A runnable example against a real pinned dataset.** Not synthetic, once real
-   data exists. Synthetic data validates plumbing and proves nothing about the
-   science.
-4. **The contract, obeyed.** Use `tcat_analysis.contract.Tool`; do not hand-roll
-   argument parsing, id computation, or the commit. The contract exists so a new
-   tool cannot get those subtly wrong in its own private way.
-5. **Tests.** At minimum: the id is deterministic, and a changed parameter changes
-   the id. Both are one-liners and both catch real breakage.
-6. **An honest docstring.** If it only works for one modality, or assumes a
-   particular export format, say so at the top.
+```json
+"implementations": [
+  { "spoke": "jsmith-sindy", "status": "sandbox",
+    "notes": "Derivative-estimator experiments on the legacy PRBS trace. Not wired to the CLI shape." }
+]
+```
 
-### What blocks promotion
+`tcat-tools capabilities models` then shows it. That is the whole obligation.
 
-- **A `git_sha` of `dirty` in the example's provenance.** A result whose code
-  cannot be recovered is a result nobody else can reproduce.
-- **stdout carrying anything but the artifact id.** One stray `print` in a solver
-  breaks every pipeline downstream. `ctx.log` goes to stderr; use it.
-- **A parameter that affects the output but is not in the hash.** This is the
-  worst available failure: the cache returns a stale artifact under an id that
-  looks correct, silently, forever. If you add a knob, fold it into
-  `hashed_parameters`.
-- **Writing into the store directly instead of into `ctx.workdir`.** It defeats
-  the atomic commit, which is what stops a killed solver from poisoning the cache.
+## When to connect
+
+When you can answer three questions without hedging:
+
+1. **What does it consume?** A document kind and a layer, not "a CSV like the one Rob sent".
+2. **What does it emit?** A schema it validates against.
+3. **Which parameters change the answer?** Those become the hashed ones.
+
+If any answer is still "it depends", stay in the sandbox. That is the correct place to be.
+
+---
+
+## The gate
+
+A connected contribution is a **declaration in the hub plus a spoke that passes `tcat-conform`.**
+
+### In the hub (a small PR)
+
+```
+[ ] A tool declaration, or an entry added to an existing tool's `implementations`
+[ ] Any new capability name added to declarations/capabilities/ (see below)
+[ ] `tcat-tools check` passes
+[ ] The agent block says when NOT to use the tool, and what it costs
+```
+
+### In the spoke
+
+```
+[ ] tcat-conform passes, and its CI runs it as a required status check
+[ ] Every output-affecting parameter is hashed, matching the declaration
+[ ] Writes only into its working directory
+[ ] Emits an artifact that validates, or refuses to emit
+[ ] A runnable example against a real pinned dataset -- once real data exists
+[ ] An honest docstring: which modality, which assumed export format
+```
+
+### The status must be honest
+
+`sandbox`, `wrapping`, or `conforming`. A spoke declared `conforming` that is not will be discovered by someone building a pipeline on it, which is a worse moment than now.
+
+---
+
+## What blocks connection
+
+**A parameter that affects the output but is not hashed.** The cache then serves a stale artifact under an id that looks correct — silently, forever, at every institution. Nothing else in this design fails as badly, because nothing else fails without an error. `tcat-conform` catches the common case; the declaration is where the choice is reviewable.
+
+**stdout carrying anything but the artifact id.** One stray `print` breaks every pipeline that captures the id. Checked mechanically.
+
+**A `git_sha` of `dirty` in the example's provenance.** A result whose code cannot be recovered is a result nobody else can reproduce.
+
+**Writing into the store directly instead of a working directory.** It defeats the atomic commit, which is what stops a killed solver from poisoning the cache.
+
+**Claiming the bare declared name as your command.** Two installed spokes would fight over `tcat-fit` and which one won would depend on install order. Name it `tcat-fit-<spoke>` and use `tcat-conform --as`.
+
+---
+
+## Capability names are the one non-optional process
+
+Model names, criterion names, interpolation rules, converter names — anything whose **value is hashed into an artifact id** — must be added to `declarations/capabilities/` before a spoke uses it.
+
+Not bureaucracy. `--param model=lh-two-site` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
+
+Add the entry with `status: declared` and a `blocked_on` line while you build; flip it to `available` when it works.
+
+**Renaming or removing a name is breaking.** Every artifact that recorded it must keep meaning what it meant, so entries are append-only in practice: deprecate with a `superseded_by`, never delete.
+
+---
 
 ## Sensor models clear a higher bar
 
-Everything downstream depends on calibration code, so it gets a tighter gate than
-a fitting tool.
+Everything downstream depends on calibration code, so it gets a tighter gate than a fitting tool.
 
-1. **Reviewed by whoever owns the instrument.** Not by whoever is available. The
-   MS sensor model is Rioux's lab's to approve; the XAS model is Frenkel's.
-2. **Never silently applied to existing artifacts.** A calibration change produces
-   new artifacts with new ids. It does not mutate old ones — which is why
-   `calibration_id` is content-addressed rather than a hand-written label that
-   could be edited in place.
-3. **Calibration uncertainty must propagate.** Dropping it makes every derived
-   trace look more certain than it is, and the loss is invisible downstream.
-4. **Background subtraction and reference selection stay separate.** They are
-   transformations with their own artifacts, not preprocessing folded into the
-   sensor model. Fold them in and a later revision cannot be traced to the traces
-   it affected.
-5. **State the range of validity.** A sensitivity factor determined over one
-   concentration range and applied outside it is a judgement call that should be
-   visible in the record, not a silent extrapolation.
+1. **Reviewed by whoever owns the instrument.** Not by whoever is available. The MS sensor model is the Rioux lab's to approve; the XAS model is Frenkel's. The spoke manifest's `contacts` block exists so the reviewer is identifiable.
+2. **Never silently applied to existing artifacts.** A calibration change produces new artifacts with new ids; it does not mutate old ones. The data standard enforces a content-addressed `calibration_id` so a hand-written label cannot be edited in place.
+3. **Calibration uncertainty must propagate.** Dropping it makes every derived trace look more certain than it is, and the loss is invisible downstream.
+4. **Background subtraction and reference selection stay separate**, each with its own cited artifact. Fold either into the sensor model and a later revision cannot be traced to the traces it affected.
+5. **State the range of validity.** A sensitivity factor determined over one concentration range and applied outside it is a judgement call that should be visible in the record.
 
-Before promoting a sensor model, run `tcat-provenance --in <derived> --format tree
---params` on a real example and read it. If the printout does not let a reviewer
-see which calibration was applied and under what interpolation rule, it is not
-ready.
+Before connecting a sensor model, run `tcat-provenance --in <derived> --format tree --params` on a real example and read it. If the printout does not let a reviewer see which calibration was applied under which interpolation rule, it is not ready.
 
-## Deprecating a tool
+---
 
-Content addressing means old artifacts stay valid and stay explainable — their
-provenance names a tool version that no longer exists, which is correct and
-sufficient. So deprecation is:
+## Two spokes, one tool
 
-1. Stop calling it.
-2. Leave the code and the version in place, or note the removal in `CHANGELOG.md`.
-3. **Never delete or edit the artifacts it produced.** Their ids are how published
-   results are traced.
+Allowed, and sometimes desirable. The tool version is hashed, so two implementations of the same interface produce distinguishable artifacts, and comparing them against the same data is a legitimate experiment rather than a conflict.
 
-## Checklist
+## Deprecating
 
-```
-[ ] Uses tcat_analysis.contract.Tool
-[ ] stdout is exactly one artifact id
-[ ] Every output-affecting parameter is in hashed_parameters
-[ ] Writes only into ctx.workdir
-[ ] Emits a validated artifact, or refuses to emit
-[ ] Test: id is deterministic
-[ ] Test: a changed parameter changes the id
-[ ] Runnable example, provenance not 'dirty'
-[ ] Docstring states the modality and any assumed export format
-[ ] Sensor model only: instrument owner has reviewed it
-```
+Content addressing means old artifacts stay valid and stay explainable — their provenance names a tool version that no longer exists, which is correct and sufficient.
+
+1. Set the implementation's `status` to `abandoned` in the hub, with a note.
+2. Leave the spoke's code and its released versions in place.
+3. **Never delete or edit the artifacts it produced.** Their ids are how published results are traced.

@@ -1,8 +1,10 @@
-# Affiliated back-end tools
+# Candidate analysis spokes
 
-Three existing packages from project-affiliated groups are expected to sit **behind** the `tcat-*` CLI tools rather than beside them. Recording them now, before any of the stub bodies are written, because they change what those bodies should be: each one covers a piece the infrastructure spec treated as green-field.
+Three existing packages from project-affiliated groups. Under the hub/spoke split, they are not "back-ends to vendor" — they are **candidate analysis spokes**, and the wrapping route in `tcat-analysis-spoke-template` exists largely for them.
 
-Nothing here is a dependency yet. `tcat-analysis` 0.1.0 has no reference to any of them in `pyproject.toml`, deliberately — see [Not yet dependencies](#not-yet-dependencies).
+That reframing matters practically. A back-end implies the hub depends on it, which would mean the hub inherits its install burden, its license, and its release cadence for all three institutions. A spoke implies the opposite: the package stays where it is, keeps its own license and CI, and a thin adapter presents the declared interface. `tcat-analysis` never depends on any of them, and `tcat-conform` cannot tell which language they are written in.
+
+So the integration work is: write an adapter, pass `tcat-conform`, add an `implementations` entry to the relevant declaration. Nothing about the hub changes.
 
 Verified against the live repositories on **2026-08-20**.
 
@@ -70,27 +72,29 @@ Its README is unusually careful about what it does *not* claim — that a standa
 ## How they compose
 
 ```
-tcat-fit
-  ├── forward solve, stiff, differentiable ......... cqbax        (JAX, MIT)
-  ├── parameter estimation / NLP .................. pounce       (Rust, EPL-2.0)
-  └── ensemble (Laplace needs curvature) .......... pounce post-optimal sensitivity
+tcat-fit          declared in the hub
+  ├── spoke: forward solve, stiff, differentiable .... cqbax    (JAX, MIT)
+  └── spoke: parameter estimation / NLP ............. pounce   (Rust, EPL-2.0)
 
-tcat-design  (not yet a tool)
-  └── criteria: D/A/E-optimal, identifiability,
-      model discrimination ........................ discopt + discopt-doe
+tcat-design       declared in the hub
+  └── spoke: D/A/E-optimal, identifiability,
+      model discrimination ......................... discopt + discopt-doe
 ```
 
-The seam is clean, which is the useful part: `cqbax` supplies `f` and `∇f` through a stiff constrained solve, `pounce` optimises over them, and `discopt-doe` consumes the resulting Fisher information or ensemble to design the next experiment. Nothing in the tcat contract has to change to accommodate any of them — a back-end is a `parameters` entry (`solver=cqbax`, `nlp=pounce`, `criterion=d-optimal`) recorded in provenance, which is exactly what the criterion-as-a-named-argument design was for. Swapping a back-end produces a new artifact, not a code change.
+The seam is clean, which is the useful part: `cqbax` supplies `f` and `∇f` through a stiff constrained solve, `pounce` optimises over them, and `discopt-doe` consumes the resulting Fisher information or ensemble to design the next experiment.
 
-## Not yet dependencies
+And nothing in the contract has to change to accommodate any of them. Which back-end ran is a **hashed parameter** recorded in provenance (`solver=cqbax`, `criterion=d-optimal`), which is exactly what the criterion-as-a-named-argument design was for — swapping one produces a new artifact rather than a code change. Two spokes implementing `tcat-fit` differently is an allowed and comparable state, not a conflict.
 
-Deliberately. Reasons, in order of how much they matter:
+## Why the hub still depends on none of them
 
-1. **Nothing here has a body to integrate into yet.** Adding a dependency before there is code that calls it means pinning a version against nothing and inheriting an install burden for three institutions in exchange for no capability.
-2. **`cqbax` is private.** A dependency on a private repository breaks `pip install` for anyone without access, including CI. It also cannot be cited in a publication until it is public or archived with a DOI. Worth resolving early: ask Gusmão about visibility and a Zenodo deposit.
-3. **`discopt-doe` declares no license.** No license means no permission to use, strictly read. `discopt` and `pounce` themselves are EPL-2.0, so this is likely an oversight rather than a decision, and it is a one-line fix upstream — but it needs asking before the plugin lands in a dependency list. The project DMSP names "code incorporates third-party components with incompatible licenses" as a legitimate reason to deviate from open release, so getting this straight early avoids a release-time problem.
-4. **EPL-2.0 alongside our MIT.** `pounce` and `discopt` are EPL-2.0, a weak file-level copyleft. Using them through their published APIs does not change the license of our code, and both ship on PyPI expressly to be used that way. Still worth a note in the release checklist rather than a discovery at submission, and worth a real answer from GT's side rather than mine.
-5. **JAX pulls in a substantial stack.** `cqbax` requires `jax`, `jaxlib`, `diffrax`, and `equinox`. That belongs in an optional extra (`pip install tcat-analysis[fit]`) so a lab that only ingests and validates data does not inherit it — the same reasoning that keeps `tcat-data-standard`'s dependencies to `jsonschema` alone.
+The spoke framing answers most of what used to be a list of hesitations: a spoke carries its own dependencies, its own license, and its own CI, so JAX's stack and EPL-2.0's terms stay inside the spoke that chose them.
+
+Two things still need answering before either becomes a spoke anyone else can install:
+
+1. **`cqbax` is private.** A spoke nobody can `pip install` cannot be a dependency of a reproducible pipeline, and it cannot be cited in a publication until it is public or archived with a DOI. Ask Gusmão about visibility and a Zenodo deposit. Note also: there is a private `cspax` with the same description — confirm which is canonical.
+2. **`discopt-doe` declares no license.** No license means no permission to use, strictly read. `discopt` and `pounce` are EPL-2.0, so this is likely an oversight and a one-line fix upstream — but it needs asking before anything depends on the plugin. The DMSP names third-party license incompatibility as a legitimate reason to deviate from open release, so it is much better found now than at submission.
+
+On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through published APIs, in a spoke that is not part of the hub. That does not change the license of anything else, and both packages ship on PyPI expressly to be used that way. Worth a line in the release checklist rather than a discovery at submission, and worth a real answer from GT's side rather than mine.
 
 ## Questions these raise
 
@@ -98,7 +102,7 @@ Deliberately. Reasons, in order of how much they matter:
 |---|---|
 | Is `cqbax` or `cspax` the canonical repository, and will it be public or DOI-archived? | Gusmão |
 | Can `discopt-doe` get a license declared? | Kitchin |
-| Should MBDoE be re-scoped from "implement" to "integrate against `discopt-doe`"? | Medford / Kitchin |
+| Should MBDoE be re-scoped from "implement" to "wrap `discopt-doe` as a spoke"? | Medford / Kitchin |
 | Does `discopt`'s identifiability analysis meet what milestone M9 needs, or does it need profile likelihood on top? | Medford / Kitchin |
 | Which of `cqbax` and `pounce` owns the optimisation loop when both are in play — JAX-side optimiser over cqbax gradients, or pounce driving cqbax as a function evaluator? | Medford / Kitchin / Gusmão |
 

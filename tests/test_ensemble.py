@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis.uncertainty import Ensemble, EnsembleError, METHOD_FAMILIES
+from tcat_analysis.sdk import Ensemble, EnsembleError, METHOD_FAMILIES
 
 
 def _ens(**overrides) -> Ensemble:

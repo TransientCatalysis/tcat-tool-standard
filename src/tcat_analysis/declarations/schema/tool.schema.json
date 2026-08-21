@@ -1,0 +1,457 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://transientcatalysis.github.io/tcat-analysis/0.1.0/tool.schema.json",
+  "title": "Tool declaration",
+  "description": "The definition of a tool in the analysis palette: what it consumes, what it emits, what its parameters mean, and who implements it.\n\nThis is the analysis hub's counterpart to the data hub's dataset schema. The data hub answers 'is this a valid dataset?'; this answers 'is this a valid tool?'. Both hubs define contracts; neither holds the thing being contracted about. Data lives in data spokes. Code lives in analysis spokes.\n\nA declaration is authored in the HUB and reviewed there, because it is an interface three institutions build against. The implementation lives in whatever repository, language, or state of completion suits whoever is writing it -- a greenfield tool built to this shape, an existing CLI wrapped to fit, or a sandbox package not yet connected at all. `tcat-conform` checks an actual installed command against its declaration, which is what makes 'conforms to the contract' a mechanical fact rather than a claim.\n\nThe `agent` block is not decoration. The analysis layer of this project is an agent selecting tools, and an agent choosing between two tools reads their declarations. A declaration that does not say when NOT to use a tool is a declaration that gets a tool used wrongly.",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "name",
+    "prefix",
+    "summary",
+    "inputs",
+    "output",
+    "status",
+    "durability_default"
+  ],
+  "properties": {
+    "contract_version": {
+      "description": "Version of the tool contract this declaration is written against.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "name": {
+      "description": "The executable name. Recorded verbatim in every provenance record the tool writes, so it is part of the contract and cannot be renamed without invalidating history.",
+      "type": "string",
+      "pattern": "^tcat-[a-z][a-z0-9-]*$"
+    },
+    "prefix": {
+      "description": "The short segment that leads the artifact ids this tool produces. Human-facing and carries no authority -- it exists so a directory listing and a shell pipeline are readable. Must be unique across tools, or a listing stops being legible.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*$"
+    },
+    "summary": {
+      "description": "One line. What it consumes and what it emits, in the terms a scientist would use.",
+      "type": "string",
+      "minLength": 10
+    },
+    "description": {
+      "description": "Longer prose. What it is for, what it deliberately does not do, and what a reader should know before trusting its output.",
+      "type": "string"
+    },
+    "inputs": {
+      "description": "Ordered. INPUT ORDER IS PART OF THE CONTRACT: it enters the artifact hash, because input roles are positional. Reversing signal and calibration is a different call and must produce a different id.",
+      "type": "object",
+      "required": [
+        "min",
+        "roles"
+      ],
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "null means unbounded. A tool taking unbounded inputs must state in `description` what their order means."
+        },
+        "roles": {
+          "type": "array",
+          "description": "One entry per positional input. A tool taking a path instead of an artifact id -- only legitimate at the raw boundary -- declares that here and explains why.",
+          "items": {
+            "type": "object",
+            "required": [
+              "role",
+              "accepts"
+            ],
+            "properties": {
+              "role": {
+                "type": "string",
+                "examples": [
+                  "signal",
+                  "calibration",
+                  "concentrations",
+                  "ensemble"
+                ]
+              },
+              "accepts": {
+                "type": "string",
+                "description": "The document kind or layer this position accepts, named in the data standard's vocabulary. `path` is the raw-boundary exception.",
+                "enum": [
+                  "dataset",
+                  "calibration",
+                  "uncertainty-ensemble",
+                  "model",
+                  "protocol",
+                  "artifact",
+                  "path"
+                ]
+              },
+              "layer": {
+                "type": "string",
+                "enum": [
+                  "raw",
+                  "canonical",
+                  "derived",
+                  "any"
+                ],
+                "description": "For a dataset input: which layer. A tool that accepts `any` should say why in `description`."
+              },
+              "measurement_types": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Restrict to particular modalities. Empty or absent means any. A tool that only works on one modality and does not say so will be applied to another."
+              },
+              "description": {
+                "type": "string"
+              },
+              "optional": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "description": "What the tool emits. Exactly one artifact -- the contract allows one id on stdout, so a tool producing two things is two tools.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dataset",
+            "calibration",
+            "uncertainty-ensemble",
+            "model",
+            "protocol",
+            "report",
+            "other"
+          ]
+        },
+        "layer": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "canonical",
+            "derived"
+          ]
+        },
+        "quantity_change": {
+          "type": "string",
+          "description": "Whether the tool changes the physical QUANTITY of its input, as opposed to its container. A converter changes the container; a sensor model changes the quantity. Getting this wrong is how a calibration gets folded into ingestion and the audit chain loses its most important link.",
+          "enum": [
+            "none",
+            "container_only",
+            "quantity"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "validates_against": {
+          "type": "string",
+          "description": "Data-standard document kind the emitted artifact must validate against. A tool declaring this MUST refuse to emit when validation fails -- an invalid artifact in the store under a valid id is worse than no artifact, because content addressing insists it is exactly what it claims to be."
+        }
+      },
+      "additionalProperties": false
+    },
+    "parameters": {
+      "description": "Every `--param KEY=VALUE` and tool-specific flag.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "hashed",
+          "description"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "integer",
+              "number",
+              "boolean",
+              "array",
+              "object",
+              "enum"
+            ]
+          },
+          "enum": {
+            "type": "array",
+            "description": "Allowed values, or a capability registry name in `capability`."
+          },
+          "capability": {
+            "type": "string",
+            "description": "Name of a capability registry supplying this parameter's legal values -- e.g. `models`, `design-criteria`, `interpolation-rules`. Registries live in the hub because their VALUES are hashed, so adding one is a contract change, and an artifact must keep meaning what it meant.",
+            "examples": [
+              "models",
+              "design-criteria",
+              "interpolation-rules",
+              "uncertainty-methods",
+              "sensor-models"
+            ]
+          },
+          "default": {
+            "description": "Absent means required."
+          },
+          "hashed": {
+            "type": "boolean",
+            "description": "Whether this parameter enters the artifact id hash. TRUE for anything that affects the output -- which is nearly everything. A parameter that changes the output and is not hashed makes the cache serve a stale artifact under an id that looks correct, silently, at every institution. That is the worst failure this design has. Declaring it here makes the choice reviewable rather than buried in an implementation."
+          },
+          "hashed_exception_reason": {
+            "type": "string",
+            "description": "Required when `hashed` is false. The only legitimate reasons are that the parameter genuinely cannot affect the output (a verbosity flag) or that two calls differing only in it are the SAME computation (resuming from a checkpoint must land on the same id as running straight through)."
+          },
+          "units": {
+            "type": "string",
+            "description": "For a numeric parameter with physical meaning. Use \"1\" for dimensionless."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 10
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "hashed": {
+                  "const": false
+                }
+              },
+              "required": [
+                "hashed"
+              ]
+            },
+            "then": {
+              "required": [
+                "hashed_exception_reason"
+              ]
+            }
+          }
+        ],
+        "additionalProperties": false
+      }
+    },
+    "agent": {
+      "description": "Guidance for an agent selecting between tools. The analysis layer of this project IS an agent, so this is load-bearing documentation rather than a nicety.",
+      "type": "object",
+      "properties": {
+        "when_to_use": {
+          "type": "string"
+        },
+        "when_not_to_use": {
+          "type": "string",
+          "description": "The half that gets skipped and matters more. A declaration that does not say when NOT to use a tool is a declaration that gets the tool used wrongly."
+        },
+        "cost": {
+          "type": "string",
+          "enum": [
+            "instant",
+            "seconds",
+            "minutes",
+            "hours",
+            "days"
+          ],
+          "description": "Order of magnitude, so an agent can plan rather than discover. `--dry-run` is always instant regardless."
+        },
+        "prefer_instead": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other tools that are usually the better choice, and the condition under which each is."
+        },
+        "runs_after": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tools whose output this one consumes. An agent planning a pipeline reads this to know what must exist first."
+        },
+        "runs_before": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tools that typically consume this one's output. Replaced an ambiguous single `typical_pipeline` list, which could not express direction -- and direction is the only thing an agent needs it for."
+        }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "description": "Whether an implementation exists and conforms. `declared` is a legitimate, useful state: an interface agreed before anyone writes code is the cheapest time to argue about it.",
+      "type": "string",
+      "enum": [
+        "declared",
+        "prototype",
+        "conforming",
+        "deprecated"
+      ]
+    },
+    "implementations": {
+      "description": "Where the code lives. Zero entries is legitimate for a `declared` tool. More than one is legitimate too -- two spokes may implement the same interface differently, and content addressing keeps their outputs distinguishable because the tool version is hashed.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "spoke",
+          "status"
+        ],
+        "properties": {
+          "spoke": {
+            "type": "string",
+            "description": "Repository or package providing the command.",
+            "examples": [
+              "tcat-fit-cqbax",
+              "jkitchin/discopt"
+            ]
+          },
+          "repository": {
+            "type": "string",
+            "format": "uri"
+          },
+          "language": {
+            "type": "string",
+            "examples": [
+              "python",
+              "rust",
+              "matlab",
+              "julia"
+            ]
+          },
+          "install": {
+            "type": "string",
+            "description": "How to install it, in one command."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sandbox",
+              "wrapping",
+              "conforming",
+              "abandoned"
+            ],
+            "description": "`sandbox` = code exists but is not wired to the CLI shape yet. `wrapping` = an existing tool being adapted. `conforming` = passes tcat-conform."
+          },
+          "conformance": {
+            "type": "object",
+            "properties": {
+              "checked_at": {
+                "type": "string"
+              },
+              "contract_version": {
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              },
+              "notes": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "uses_sdk": {
+            "type": "boolean",
+            "description": "Whether it uses the Python SDK. Purely informational: the SDK is a convenience, not the contract. A Rust command that prints one artifact id on stdout and writes a provenance record conforms exactly as well."
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "blocked_on": {
+      "description": "For a `declared` tool with no conforming implementation: what is actually missing. Specific enough to be a work item -- a missing file, a decision, a person to ask. 'TODO' is not a work item.",
+      "type": "string"
+    },
+    "durability_default": {
+      "type": "string",
+      "enum": [
+        "durable",
+        "ephemeral"
+      ],
+      "description": "What the tool marks its output when neither flag is given. Marked at creation and never inferred later, or the project ships gigabytes of solver scratch between institutions."
+    },
+    "resumable": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the tool supports resuming a long run. A resumable tool must commit atomically and must NOT hash its resume pointer: a run resumed from hour six and one run straight through are the same computation and must land on the same id."
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "DOIs or URLs for the method the tool implements."
+    },
+    "notes": {
+      "type": "string"
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Free-form. The validator ignores this rather than rejecting it, same escape hatch and same promotion rule as the data standard.",
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "declared"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "blocked_on"
+        ],
+        "description": "A declared tool with nothing said about what is missing is a dead end rather than a work item."
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "conforming"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "required": [
+          "implementations"
+        ],
+        "description": "A tool cannot conform without something to conform."
+      }
+    }
+  ],
+  "additionalProperties": false
+}

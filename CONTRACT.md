@@ -1,0 +1,231 @@
+# tcat Tool Contract
+
+<!-- VERSION: 0.1.0 -->
+<!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
+<!-- LAST_REVIEWED: 2026-08-20 -->
+<!--
+  The rulebook for what counts as a valid TOOL in the TransientCatalysis
+  collaboration. Counterpart to tcat-data-standard/STANDARD.md, which is the
+  rulebook for what counts as a valid DATASET.
+
+  Sections are tagged [FIXED] or [ADAPTABLE].
+    [FIXED]      cannot be overridden by a spoke. Changing one is a major bump.
+    [ADAPTABLE]  a default. A spoke may diverge, in writing, in its own README.
+
+  To propose a change: open a PR. See CONTRIBUTING.md.
+-->
+
+**Contract version:** 0.1.0
+**Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
+
+---
+
+## Identity
+
+Two hubs, deliberately symmetric:
+
+| | Defines | Holds | Spokes hold |
+|---|---|---|---|
+| `tcat-data-standard` | what a valid **dataset** is | schema, validator | **data** |
+| `tcat-analysis` | what a valid **tool** is | contract, declarations, conformance checker | **code** |
+
+Neither hub holds the thing it contracts about. That is the point, not a limitation: a hub that accumulated implementations would become the place everyone edits, and then it stops being stable enough for three institutions to build against — which is the only thing a hub is for.
+
+So this repository contains no science. It contains the contract, a machine-readable declaration per tool, registries of the names that get hashed into artifact ids, a checker that tells you whether a real command obeys the contract, and an optional Python SDK.
+
+---
+
+## [FIXED] 1. The shape
+
+```
+tcat-<verb> [--in ARTIFACT_ID ...] [--param KEY=VALUE ...] [--dry-run]
+            [--durable|--ephemeral] [--store DIR] [--force]
+```
+
+Four properties, each with a reason. These are the contract; everything else is convenience.
+
+### Inputs are artifact ids, never file paths
+
+A path is meaningful on one machine and says nothing about what produced the bytes. An id is meaningful everywhere and is a claim about provenance.
+
+**One exception:** `tcat-ingest` takes `--manifest PATH`, because it sits at the raw boundary and minting the first id is what it does. A tool declaring a `path` input must say why in its declaration, and `tcat-conform` reports any other tool that accepts one.
+
+### stdout carries exactly one artifact id and nothing else
+
+That is what makes `FIT=$(tcat-fit ...)` work. Every human-facing word goes to stderr.
+
+A single stray `print` in a solver breaks every pipeline downstream, which is why `tcat-conform` tests this rather than the contract asking people to be careful.
+
+### Pipe references, not payloads
+
+Stiff solver runs and fitting ensembles are far too slow and too large for real Unix piping. Bytes live in the store; only ids move through pipes.
+
+### Caching is free, and therefore load-bearing
+
+The id is a hash of inputs, tool version, and parameters, so a tool whose id already exists in the store prints it and exits. Agents can speculatively re-run whole pipelines and pay only for what changed.
+
+This only works if §5's atomic-commit guarantee holds. Without it the cache eventually serves a truncated result under an id that looks correct.
+
+---
+
+## [FIXED] 2. Hashed parameters
+
+**Every parameter that affects the output enters the artifact id.**
+
+A parameter that changes the output and is *not* hashed makes the cache serve a stale artifact under an id that looks correct — silently, forever, at every institution. **Nothing else in this design fails as badly**, because nothing else fails without an error.
+
+The exceptions are narrow, and a declaration must state which applies:
+
+1. The parameter genuinely cannot affect the output — a verbosity flag.
+2. Two calls differing only in it are the **same computation**. `--resume-from` is the case: a fit resumed from hour six and one run straight through must land on the same id, or resuming silently forks the result space.
+
+The tool's git sha is **recorded in provenance but not hashed**. Hashing it would mean every commit — including a docstring fix — invalidated every cached artifact, which makes the cache useless and pushes people to work around it. The version is the promise; the sha is the audit trail. `dirty` is a permitted value and is what disqualifies an artifact from promotion.
+
+The canonical hash rule lives in **`tcat_standard.ids`**, in the data hub. That is deliberate: content addressing is only site-independent if the canonicalisation rule is shared, and if each site canonicalised parameters slightly differently the same computation would yield two ids and the cross-site cache would never hit.
+
+---
+
+## [FIXED] 3. `--dry-run`
+
+Compute the id the call *would* produce, print it, exit. Do no work and write nothing.
+
+This is what makes a pipeline plannable: ids can be computed and staged for before anything expensive is scheduled. It is also the one mode that works on a tool with no implementation, which is why a `declared` tool is still useful.
+
+A tool whose `--dry-run` differs from its real run cannot be used to plan, and `tcat-conform` checks the two agree.
+
+---
+
+## [FIXED] 4. Durability, marked at creation
+
+- **`ephemeral`** — solver checkpoints, intermediate residuals. Garbage-collectable, never synced between institutions, never registered.
+- **`durable`** — fitted parameters, processed datasets, calibrations. Pushed to the shared store.
+
+Marked at creation and never inferred later. Without this the project ships gigabytes of solver scratch between institutions.
+
+---
+
+## [FIXED] 5. Atomic commit
+
+Long runs write to a provisional location and are committed into the store **only on success**, by an atomic rename.
+
+A killed solver must never poison the cache with a partial artifact under a valid id. That failure is silent and it propagates, which makes it the worst one available here — every downstream consumer reads the truncated result, content addressing insists it is exactly what it claims to be, and nothing anywhere reports a problem.
+
+An implementation must write only into its working directory. Writing into the store directly defeats this.
+
+---
+
+## [FIXED] 6. Provenance on every run
+
+Every tool writes a provenance record, in the shape the data hub defines, on every run — including runs in the spiking zone.
+
+Tools **stamp their own** version, git sha, and the data-schema version they validated against. Nothing is manually logged, because manual logging is the first thing to rot, and a record that is sometimes accurate is worse than none since it invites trust it has not earned.
+
+The record lives inside the artifact directory rather than beside it, so payload and record commit in one atomic rename. An artifact that exists without provenance is not a state this design permits.
+
+---
+
+## [FIXED] 7. Declarations
+
+Every tool has a machine-readable declaration in this repository: what it consumes in what order, what it emits, what its parameters mean and which are hashed, guidance for an agent choosing between tools, and which spokes implement it.
+
+The declaration is authored and reviewed **in the hub**, because it is an interface three institutions build against. The implementation lives wherever suits.
+
+```bash
+tcat-tools list                 # what exists, and its status
+tcat-tools show tcat-fit        # the full interface
+tcat-tools show tcat-fit --json # the same, for an agent
+tcat-tools roadmap              # what is blocked, and on what
+```
+
+**`status: declared` is a legitimate state.** An interface agreed before anyone writes code is the cheapest time to argue about it, and a declared tool with no implementation still supports `--dry-run` planning. A declared tool must say what it is `blocked_on`, specifically enough to be a work item.
+
+### The agent block is not decoration
+
+The analysis layer of this project is an agent selecting tools, and an agent chooses by reading declarations. Every declaration must say **when not to use** the tool and roughly what it costs. A declaration that omits the negative case is a declaration that gets its tool used wrongly.
+
+---
+
+## [FIXED] 8. Capability registries
+
+Anything whose **value is hashed into an artifact id** belongs to the hub: model names, design-criterion names, interpolation rules, converter names, protocol names, uncertainty-method names.
+
+`--param model=lh-two-site` becomes part of an artifact's identity. If two spokes independently mint one name for different procedures, two computations collide on a single id and the store serves the wrong bytes with **no error anywhere**.
+
+Consequences:
+
+- Adding a name is a PR against `declarations/capabilities/`. Small, and the one piece of process here that is not optional.
+- **Renaming or removing a name is breaking.** Every artifact that recorded it must keep meaning what it meant. Entries are append-only in practice, with `status: deprecated` and a `superseded_by` rather than deletion.
+
+A registry is simultaneously the contract and the roadmap: an entry with no implementation says what is missing and who could supply it, which is more useful than a code stub because an agent can read it.
+
+---
+
+## [FIXED] 9. Conformance is checked, not claimed
+
+```bash
+tcat-conform my-tool --as tcat-fit
+```
+
+The checker runs the command and inspects behaviour: exit codes, what lands on stdout versus stderr, whether two identical calls agree, whether a changed hashed parameter changes the id, whether `--dry-run` writes anything, whether a path is rejected where an id belongs.
+
+**Black-box on purpose.** It never imports the tool, so a Rust, MATLAB, or Julia command is checked exactly like a Python one. The SDK is a convenience, not the contract.
+
+A spoke declaring itself `conforming` without passing this has made a claim someone will discover is false while building a pipeline on it — a worse moment than now.
+
+---
+
+## [ADAPTABLE] 10. Spokes: any shape, any state
+
+**An analysis spoke is any repository whose code implements a declared interface** — or intends to eventually.
+
+Three routes in, all legitimate:
+
+| Route | Status | When |
+|---|---|---|
+| **Sandbox** | `sandbox` | Code that is not connected yet. No CLI, no contract, no review. |
+| **Wrapping** | `wrapping` | An existing CLI, library, or script with a thin conforming adapter. |
+| **Greenfield** | `conforming` | New code built to the shape from the start. |
+
+Starting in the sandbox is not a lesser option. **Connecting before the interface is obvious means guessing it**, and a guessed interface is expensive precisely because it looks finished. A notebook that reveals a method works is worth more than a conforming tool that does the wrong thing.
+
+Granularity is yours: per method, per back-end, per student, per lab, or a monorepo. Nothing joins on a spoke's name.
+
+**Two spokes may implement the same declared tool.** That is fine and sometimes desirable — the tool version is hashed, so their outputs stay distinguishable, and comparing two implementations of one interface is a legitimate experiment.
+
+### Keep the science out of the shell
+
+Recommended, not required: put the actual work in a module that imports nothing from the SDK, and keep the contract in a thin shell around it. Science that only runs through a CLI cannot be called from a notebook, cannot be unit-tested without a store, and cannot be reused by the next tool.
+
+---
+
+## [ADAPTABLE] 11. Naming
+
+| Thing | Pattern | Example |
+|---|---|---|
+| Declared tool | `tcat-<verb>` | `tcat-fit` |
+| Artifact prefix | short noun or verb, unique across tools | `fit`, `conc`, `canon` |
+| Spoke command | `<tool>-<spoke>` | `tcat-fit-cqbax` |
+| Capability entry | lowercase, hyphens or underscores | `lh-two-site`, `hold_constant` |
+
+A spoke command should **not** claim the bare declared name. Two installed spokes would fight over it and which one won would depend on install order. `tcat-conform --as` is how a differently-named command says which declaration it implements.
+
+---
+
+## [ADAPTABLE] 12. Open questions
+
+| Question | Who |
+|---|---|
+| Do PACE compute nodes have outbound network access? Decides whether artifacts can be pulled mid-job or must be staged in advance. | GT / PACE |
+| Should MBDoE be re-scoped from implementation to integration against `discopt-doe`? Its license needs declaring either way. | Medford / Kitchin |
+| Is `cqbax` or `cspax` canonical, and will it be public or DOI-archived? | Gusmão |
+| When both are in play, does the optimisation loop live in JAX over `cqbax` gradients, or in Rust with `pounce` driving `cqbax` as a function evaluator? | Medford / Kitchin / Gusmão |
+
+That last one is a genuine architectural fork and is worth settling before either `tcat-fit` implementation is written. See [`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md).
+
+---
+
+## Changelog
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-08-20 | Initial contract. Restructured the analysis hub from a code repository into a contract repository, symmetric with the data hub: it now holds the contract, one machine-readable declaration per tool, seven capability registries whose entries are the names hashed into artifact ids, a black-box conformance checker, and an optional reference SDK. Implementations moved out to analysis spokes, which may be sandboxes, wrappers, or greenfield tools in any language. The former Python stub modules for sensor models, the model palette, uncertainty methods, and design criteria became capability-registry entries — more useful than stubs, because a declaration says what is missing to anyone who asks, including an agent, whereas a stub only says "not implemented" to whoever runs it. |

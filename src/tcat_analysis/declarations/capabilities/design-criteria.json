@@ -1,0 +1,66 @@
+{
+  "contract_version": "0.1.0",
+  "registry": "design-criteria",
+  "description": "Design criteria, as plug-ins. The design tool consumes an uncertainty ensemble plus a candidate space; the criterion is a named argument recorded in provenance. So swapping D-optimal for expected information gain is a new artifact rather than a code change, and designs from different criteria are comparable against the same posterior -- which is what makes it possible to find out which criterion is worth using rather than defending whichever one got implemented first.",
+  "hashed": true,
+  "notes": "The whole registry is likely INTEGRATION work rather than implementation: discopt-doe already advertises D/A/E-optimality, identifiability, and model discrimination. Its license needs declaring before it can be depended on. See AFFILIATED-TOOLS.md.",
+
+  "entries": [
+    {
+      "name": "d-optimal",
+      "description": "Maximise the determinant of the Fisher information -- shrink the overall volume of parameter uncertainty. Cheap, and the standard baseline.",
+      "status": "declared",
+      "needs_sampled_posterior": false,
+      "blocked_on": "a working fit emitting a real ensemble; criteria cannot be tested against a posterior that does not exist",
+      "implementations": [
+        {
+          "spoke": "discopt-doe",
+          "repository": "https://github.com/jkitchin/discopt-doe",
+          "license": "none declared",
+          "status": "sandbox",
+          "notes": "Upstream implementation exists. LICENSE MUST BE DECLARED before this can be a dependency."
+        }
+      ]
+    },
+    {
+      "name": "a-optimal",
+      "description": "Minimise the trace of the covariance -- shrink average parameter variance. Differs from D-optimal when parameters are strongly correlated, which for kinetic parameters is the normal case rather than the exception.",
+      "status": "declared",
+      "needs_sampled_posterior": false,
+      "blocked_on": "a working fit emitting a real ensemble",
+      "implementations": [
+        { "spoke": "discopt-doe", "repository": "https://github.com/jkitchin/discopt-doe", "license": "none declared", "status": "sandbox" }
+      ]
+    },
+    {
+      "name": "e-optimal",
+      "description": "Maximise the smallest eigenvalue -- attack the worst-constrained direction. The right criterion when the goal is identifiability, and therefore the one most aligned with milestone M9.",
+      "status": "declared",
+      "needs_sampled_posterior": false,
+      "blocked_on": "a working fit emitting a real ensemble",
+      "implementations": [
+        { "spoke": "discopt-doe", "repository": "https://github.com/jkitchin/discopt-doe", "license": "none declared", "status": "sandbox",
+          "notes": "discopt also advertises identifiability analysis directly, which is load-bearing for M9." }
+      ]
+    },
+    {
+      "name": "eig",
+      "description": "Expected information gain: expected KL divergence from prior to posterior. Principled, makes no Gaussian assumption, and expensive -- it needs the full sample, which is exactly why ensembles store the sample rather than a summary.",
+      "status": "declared",
+      "needs_sampled_posterior": true,
+      "blocked_on": "a working fit emitting a SAMPLED ensemble, plus a nested-Monte-Carlo budget decision",
+      "notes": "No upstream match: discopt-doe is Fisher-information based, so expected information gain over a sample needs its own path."
+    },
+    {
+      "name": "max-discrimination",
+      "description": "Maximise predicted divergence between competing MECHANISMS rather than shrinking parameters within one. The criterion that matches a mechanism objective, and the one least served by standard MBDoE tooling.",
+      "status": "declared",
+      "needs_sampled_posterior": true,
+      "blocked_on": "a working fit, and at least two candidate mechanisms to discriminate between",
+      "implementations": [
+        { "spoke": "discopt-doe", "repository": "https://github.com/jkitchin/discopt-doe", "license": "none declared", "status": "sandbox",
+          "notes": "Advertises model discrimination -- confirm whether its formulation covers competing mechanisms or only competing models within one structure." }
+      ]
+    }
+  ]
+}

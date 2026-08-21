@@ -36,10 +36,10 @@ import shutil
 import sys
 from pathlib import Path
 
-from tcat_analysis.contract import RunContext, Tool
-from tcat_analysis.sensors.interpolation import apply_rule
-from tcat_analysis.store import LocalStore
-from tcat_analysis.uncertainty import Ensemble
+from tcat_analysis.sdk.contract import RunContext, Tool
+from tcat_analysis.sdk.interpolation import apply_rule
+from tcat_analysis.sdk.store import LocalStore
+from tcat_analysis.sdk import Ensemble
 
 HERE = Path(__file__).resolve().parent
 # The synthetic dataset and calibration live in the data standard's examples, so
@@ -240,8 +240,8 @@ def _seed_calibration(store: LocalStore, *, sensitivity_scale: float = 1.0) -> s
     Here it is committed directly, with its id recomputed when the sensitivities
     are perturbed -- which is what makes the staleness demonstration below work.
     """
-    from tcat_analysis import provenance as prov
-    from tcat_analysis.ids import artifact_id
+    from tcat_analysis.sdk import provenance as prov
+    from tcat_analysis.sdk.ids import artifact_id
 
     document = json.loads(
         (STANDARD_EXAMPLES / "calibration-fixed.json").read_text(encoding="utf-8")

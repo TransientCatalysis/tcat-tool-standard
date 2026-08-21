@@ -1,12 +1,17 @@
 # tcat-analysis
 
-**The integration layer.** Turns validated datasets into concentrations, fits, uncertainty ensembles, and designed experiments — with provenance recorded on every run.
+**The analysis hub. Contracts, not implementations.**
 
-> **Status: draft, 0.1.0.** The infrastructure works and is tested end to end (150 tests). The three scientific tool bodies are stubs waiting on real instrument data; their CLIs, id computation, and `--dry-run` all work. Run `python -m tcat_analysis.status` for a mechanical inventory of what is real and what is not.
+Deliberately symmetric with the data hub:
 
-Where [`tcat-data-standard`](https://github.com/TransientCatalysis/tcat-data-standard) is small and stable, this is expected to change constantly — it is where scientific judgement lives, and judgement gets revised.
+| | Defines | Spokes hold |
+|---|---|---|
+| [`tcat-data-standard`](https://github.com/TransientCatalysis/tcat-data-standard) | what a valid **dataset** is | **data** |
+| **`tcat-analysis`** | what a valid **tool** is | **code** |
 
-**The dependency rule has no exceptions: this depends on the data standard, never the reverse.** If a feature here seems to need a schema change there, that is evidence the schema is wrong, not that the boundary should be crossed.
+Neither hub holds the thing it contracts about. That is the point: a hub that accumulated implementations would become the place everyone edits, and then it stops being stable enough for three institutions to build against — which is the only thing a hub is for.
+
+> **Status: draft, 0.1.0.** No tool has been implemented against this contract yet, which is the moment it is cheapest to argue about. If a declared interface looks wrong, say so now — nothing depends on it.
 
 ---
 
@@ -14,16 +19,87 @@ Where [`tcat-data-standard`](https://github.com/TransientCatalysis/tcat-data-sta
 
 ```bash
 pip install git+https://github.com/TransientCatalysis/tcat-analysis.git
-pip install "tcat-analysis[fit]"     # adds numpy/scipy for the fitting path
 ```
 
-Development:
+Two pure-Python dependencies and no numerics, on purpose: a login node, a CI runner, and a data-producing lab should all be able to read the contract without a build toolchain. A spoke that needs `numpy` declares it itself.
+
+## What is a tool?
 
 ```bash
-git clone https://github.com/TransientCatalysis/tcat-analysis.git
-cd tcat-analysis && pip install -e ".[dev,fit]"
-pytest
+tcat-tools list                  # what exists, and what implements it
+tcat-tools show tcat-fit         # the full declared interface
+tcat-tools show tcat-fit --json  # the same, for an agent
+tcat-tools capabilities models   # the names that get hashed into artifact ids
+tcat-tools roadmap               # what is blocked, and on what
+tcat-tools check                 # validate every declaration (CI runs this)
 ```
+
+`tcat-tools show` is the specification a spoke builds against: inputs in order, output kind, which parameters are hashed, and — under `FOR AN AGENT` — when the tool should and should not be used.
+
+## Does my tool conform?
+
+```bash
+tcat-conform my-fitter --as tcat-fit
+```
+
+```
+DOES NOT CONFORM  ./my-fitter  (contract 0.1.0, declared as tcat-fit)
+  PASS  --dry-run exits 0
+  FAIL  stdout carries exactly one line
+          got 2 line(s): ['starting up, reading inputs...', 'fit-x-2026-01-01-769c69']
+          Everything human-facing belongs on stderr. One stray print breaks every
+          pipeline that captures this with $(...).
+  FAIL  --dry-run is deterministic
+  FAIL  --dry-run commits no artifact
+  10/16 checks passed, 6 required failure(s)
+```
+
+**Black-box by design.** It runs the command and inspects behaviour — it never imports your code — so a Rust, MATLAB, or Julia implementation is checked exactly like a Python one. The SDK is a convenience, not the contract.
+
+## The contract in one paragraph
+
+A tool conforms if it prints **exactly one artifact id on stdout and nothing else**, sends progress to stderr, computes **deterministic ids** over its hashed parameters, supports **`--dry-run`** (compute the id, do no work), commits **atomically**, and writes a **provenance record**. [`CONTRACT.md`](CONTRACT.md) is the normative version, with the reason behind each clause.
+
+The rule worth reading twice: **every parameter that affects the output must enter the artifact id.** One that does not makes the cache serve a stale artifact under an id that looks correct — silently, forever, at every institution. Nothing else here fails as badly, because nothing else fails without an error.
+
+## The tools
+
+| Tool | Status | Consumes → emits |
+|---|---|---|
+| `tcat-ingest` | declared | manifest path → canonical dataset. Refuses to emit if it does not validate. |
+| `tcat-calibrate` | declared | canonical signal + calibration → derived trace, citing both |
+| `tcat-fit` | declared | concentrations + model → uncertainty ensemble |
+| `tcat-design` | declared | ensemble + candidate space → ranked protocols |
+| `tcat-report` | declared | publication → TRACE-AI checklist |
+| `tcat-provenance` | **conforming** | an id → its chain back to raw; `--reverse` for what a revision makes stale |
+| `tcat-store` | **conforming** | list, stat, path, sweep, `gc --ephemeral` |
+
+The last two are implemented here because they are infrastructure rather than science — they read the contract's own records, and every institution needs the same answer from them. The other five are declared here and implemented in spokes, and are deliberately **not** entry points of this package: installing the hub must not shadow a spoke's real implementation with a stub that always fails.
+
+## Writing a spoke
+
+Start from [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template). Three routes, all legitimate:
+
+| Route | When | Effort |
+|---|---|---|
+| **Sandbox** | Code that is not connected yet. No CLI, no contract, no review. | none |
+| **Wrapping** | An existing CLI, library, or MATLAB script plus a thin adapter. | hours |
+| **Greenfield** | New code built to the shape from the start. | hours |
+
+**Starting in the sandbox is not a lesser option.** Connecting before the interface is obvious means guessing it, and a guessed interface is expensive because it looks finished.
+
+## Layout
+
+| Path | |
+|---|---|
+| **[`CONTRACT.md`](CONTRACT.md)** | **The rulebook.** Start here. `[FIXED]` and `[ADAPTABLE]` sections, like the data hub's `STANDARD.md`. |
+| `src/tcat_analysis/declarations/tools/` | one declaration per tool: interface, hashed parameters, agent guidance, implementations |
+| `src/tcat_analysis/declarations/capabilities/` | the names that get hashed — models, criteria, interpolation rules, converters, protocols, uncertainty methods, sensor models |
+| `src/tcat_analysis/conform.py` | the conformance checker |
+| `src/tcat_analysis/sdk/` | **optional** reference implementation: `Tool`, the store, provenance, ids, the ensemble container, calibration interpolation |
+| `examples/worked_example.py` | the whole pipeline on synthetic data through the real contract, with toy bodies |
+| **[`PROMOTION.md`](PROMOTION.md)** | how a spoke gets connected. One gate, and a free playground. |
+| **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `cqbax` — candidate spokes |
 
 ## See it work
 
@@ -31,86 +107,19 @@ pytest
 python examples/worked_example.py
 ```
 
-Runs the whole pipeline on synthetic data using the **real** contract, store, provenance writer, and chain printer, with toy tool bodies. It prints this, which is the thing the design was aiming at:
-
-```
-fit-prbs-co-ox-synthetic-001-2026-08-20-a0d650  (tcat-fit v0.1.0)
-│     method = 'laplace'
-│     model = 'lh-two-site'
-└── conc-prbs-co-ox-synthetic-001-2026-08-20-205111  (tcat-calibrate v0.1.0)
-    │     interpolation = 'hold_constant'
-    ├── canon-prbs-co-ox-synthetic-001-2026-08-20-c971bd  (tcat-ingest v0.1.0)
-    │   │     dataset_id = 'prbs-co-ox-synthetic-001'
-    │   │     source_sha256 = ['424b4b9ceb4e…']
-    └── cal-msq1-synthetic-2026-08-20-ea4132  (tcat-calibrate v0.1.0)
-```
-
-If that chain is complete and readable, provenance was actually recorded rather than merely intended, and any artifact in the store can be explained. It also demonstrates deterministic ids, free caching, and a staleness query that names exactly which artifacts a revised calibration invalidates.
-
-## The tool contract
-
-```
-tcat-<verb> [--in ARTIFACT_ID ...] [--param KEY=VALUE ...] [--dry-run] [--durable|--ephemeral]
-```
-
-```bash
-RAW=$(tcat-ingest --manifest manifests/prbs-run-014.json)
-CONC=$(tcat-calibrate --in "$RAW" --in cal-msq1-2026-09-01-a3f91c --param interpolation=hold_constant)
-FIT=$(tcat-fit --in "$CONC" --param model=reduced-mkm --param method=bootstrap)
-tcat-provenance --in "$FIT" --format tree
-```
-
-Four properties, each with a reason:
-
-**Inputs are artifact ids, never file paths.** A path is meaningful on one machine and says nothing about what produced the bytes. An id is meaningful everywhere and is a claim about provenance.
-
-**stdout carries exactly one artifact id.** That is what makes `$(...)` work. Progress goes to stderr. There is a test asserting stdout purity rather than a comment asking people to be careful, because one stray `print` in a solver breaks every pipeline downstream.
-
-**Pipe references, not payloads.** Stiff solver runs and fitting ensembles are far too slow and too large for real Unix piping. Bytes live in the store; only ids move through pipes.
-
-**Caching is free, and therefore load-bearing.** The id is a hash of inputs, tool version, and parameters, so if it already exists the tool prints it and exits. Agents can speculatively re-run whole pipelines and pay only for what changed.
-
-`--dry-run` computes the id without doing the work, so a pipeline can be planned, cache-checked, and staged for before anything expensive is scheduled. It is also the one mode that works on a stub.
-
-## The tools
-
-| Tool | Status | Consumes → emits |
-|---|---|---|
-| `tcat-ingest` | **stub body** | manifest path → canonical artifact. Validates against the pinned schema and **refuses to emit** on failure. |
-| `tcat-calibrate` | **stub body** | canonical signal id + calibration id → derived concentrations, citing both |
-| `tcat-fit` | **stub body** | concentration id + model + method → uncertainty ensemble |
-| `tcat-provenance` | working | an id → the chain back to raw; `--reverse` for what a revision makes stale |
-| `tcat-store` | working | list, stat, path, sweep, and `gc --ephemeral` |
-
-Each stub names what it is blocked on when you run it. That is the useful output: it is a work item, not a dead end.
+Runs the whole pipeline on synthetic data using the **real** contract, store, provenance writer, and chain printer, with toy tool bodies. It prints the chain back to raw including the calibration, demonstrates that re-running recomputes nothing, and answers "what went stale" after a calibration revision.
 
 ## The ideas worth knowing
 
-**A raw ion current and a derived concentration are different quantities.** The sensor model between them is a separate, versioned, cited artifact. When someone finds an m/z 44 artifact eighteen months from now, you swap one calibration id and re-derive every affected trace — and `tcat-provenance --reverse` tells you exactly which downstream fits went stale. A converter that returns concentrations has destroyed that.
+**A raw ion current and a derived concentration are different quantities.** The sensor model between them is a separate, versioned, cited artifact. When someone finds an m/z 44 artifact eighteen months from now, you swap one calibration id and `tcat-provenance --reverse` names exactly which downstream fits went stale.
 
-**Calibrations are time-indexed even with one entry.** A fixed calibration is the degenerate case of a drifting one. Code written against the general shape needs no change the day someone hands you a before/after bracket; code written against the single-entry case grows a branch, and that branch is what breaks.
+**Calibrations are time-indexed even with one entry.** A fixed calibration is the degenerate case of a drifting one. Code that branches on entry count grows exactly the branch that breaks when a before/after bracket arrives.
 
-**Store the sample, not the summary.** A covariance matrix is a derived summary — Gaussian summaries discard exactly the correlation structure that drives experimental design. Even a maximum-likelihood fit emits its point estimate plus a Laplace or bootstrap ensemble in the same shape a sampler would use, so design consumes one shape regardless of provenance and there is no need for two design pathways. `method` and `method_family` keep the distinction honest.
-
-**Durability is marked at creation.** `ephemeral` for solver checkpoints and intermediate residuals — garbage-collectable, never synced. `durable` for fits, processed datasets, calibrations. Without this the project ships gigabytes of scratch between institutions.
-
-**A killed solver never poisons the cache.** Long runs write into a staging directory and commit by atomic rename, so an artifact either does not exist or is complete. Without that guarantee the cache eventually serves a truncated result under a valid id, silently — the worst failure available here.
+**Store the sample, not the summary.** Even a maximum-likelihood fit emits its point estimate plus an ensemble in the same shape a sampler would use, so experiment design consumes one shape regardless of how the fit was done. A covariance matrix is a derived summary; Gaussian summaries discard the correlation structure design needs.
 
 **The design criterion is a named argument, not a code path.** Swapping D-optimal for expected information gain produces a new artifact rather than a code change, so designs from different criteria are comparable against the same posterior.
 
-## Layout
-
-| Path | |
-|---|---|
-| `src/tcat_analysis/contract.py` | the tool contract. Get it right once; the rest is copying. |
-| `src/tcat_analysis/store/` | the four-method store interface, and a local content-addressed implementation |
-| `src/tcat_analysis/provenance.py` | record building, validation, writing, chain walking |
-| `src/tcat_analysis/sensors/` | signal → state variable. `interpolation` works; the three models are stubs. |
-| `src/tcat_analysis/uncertainty/` | the ensemble container works; the methods are stubs |
-| `src/tcat_analysis/models/` | the graded palette, data-driven to physics-based. All stubs, all registered. |
-| `src/tcat_analysis/doe/` | candidates and design space work; criteria are stubs |
-| **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `cqbax` — the back-ends expected to sit behind the stubs |
-| **[`PROMOTION.md`](PROMOTION.md)** | how code gets in. One expensive gate, and a free playground. |
+**A killed solver never poisons the cache.** Long runs commit by atomic rename, so an artifact either does not exist or is complete. Without that the cache eventually serves a truncated result under a valid id — silently.
 
 ## Configuration
 
@@ -119,13 +128,9 @@ Each stub names what it is blocked on when you run it. That is the useful output
 | `TCAT_STORE` | artifact store root (default `~/.tcat/store`). One variable points a whole pipeline at scratch. |
 | `TCAT_SITE` | site name recorded in provenance, e.g. `gt-pace`, `psu-rioux`, `bnl` |
 
-## Contributing
-
-Read [`PROMOTION.md`](PROMOTION.md) first. The short version: the spiking zone is unconstrained, promotion is the single gate, and sensor models clear a higher bar because everything downstream depends on them.
-
 ## Licensing
 
-MIT for the Python source ([`LICENSE`](LICENSE)); CC-BY-4.0 for documentation and examples ([`LICENSE-DOCS`](LICENSE-DOCS)). Per the project DMSP.
+MIT for the Python source ([`LICENSE`](LICENSE)); CC-BY-4.0 for documentation, the contract text, and the declarations ([`LICENSE-DOCS`](LICENSE-DOCS)). Per the project DMSP.
 
 ## Acknowledgment
 

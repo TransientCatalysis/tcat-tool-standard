@@ -26,8 +26,8 @@ from typing import Any
 
 from tcat_standard.ids import parse_artifact_id
 
-from ..provenance import chain
-from ..store import LocalStore
+from ..sdk.provenance import chain
+from ..sdk.store import LocalStore
 from ..version import __version__
 
 TREE_MID = "├── "

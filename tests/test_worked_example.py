@@ -27,7 +27,7 @@ pytestmark = pytest.mark.integration
 @pytest.fixture(scope="module")
 def pipeline(tmp_path_factory):
     """Run the pipeline once and hand every test the resulting ids."""
-    from tcat_analysis.store import LocalStore
+    from tcat_analysis.sdk.store import LocalStore
 
     root = tmp_path_factory.mktemp("demo-store")
     store = LocalStore(root, site="test")
@@ -67,7 +67,7 @@ def test_the_chain_reaches_raw_and_includes_the_calibration(pipeline):
     """The deliverable. A chain that omitted the calibration would look complete
     and be useless: the whole audit story is that a derived concentration cites
     both its signal and the sensor model that produced it."""
-    from tcat_analysis.provenance import chain
+    from tcat_analysis.sdk.provenance import chain
 
     tree = chain(pipeline["store"], pipeline["fit"])
     ids = []
@@ -154,7 +154,7 @@ def test_the_derived_trace_changed_quantity(pipeline):
 
 
 def test_the_emitted_ensemble_validates_and_round_trips(pipeline):
-    from tcat_analysis.uncertainty import Ensemble
+    from tcat_analysis.sdk import Ensemble
 
     ensemble = Ensemble.read(pipeline["store"].get(pipeline["fit"]))
     assert ensemble.n_samples == 500

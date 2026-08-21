@@ -9,8 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis.doe import CRITERIA, Candidate, enumerate_grid, get_criterion, rank
-from tcat_analysis.uncertainty import Ensemble
+from tcat_analysis.sdk.protocols import Candidate, enumerate_grid
 
 PRBS = Candidate(
     protocol="prbs",
@@ -68,7 +67,7 @@ def test_describe_is_readable():
 
 
 def test_every_protocol_declares_a_design_space():
-    from tcat_analysis.doe.protocols import DESIGN_SPACE
+    from tcat_analysis.sdk.protocols import DESIGN_SPACE
     from tcat_standard import load_schema
 
     schema_protocols = set(load_schema("protocol")["properties"]["protocol"]["enum"])
@@ -114,55 +113,32 @@ def test_a_grid_can_generate_nonsense_so_candidates_must_be_validated():
     # before proposing and why a criterion has to respect the relationship.
     assert candidates[0].parameters["width_s"] > candidates[0].parameters["period_s"]
 
-
-# ---- criteria are plug-ins -------------------------------------------
-
-
-def test_every_criterion_is_registered_with_its_requirements():
-    for name, spec in CRITERIA.items():
-        assert spec.name == name
-        assert spec.description
-        assert spec.blocked_on
-        assert isinstance(spec.needs_sampled_posterior, bool)
+# ---- criteria live in the hub's capability registry now ----------------
+#
+# The criterion implementations moved out of this repository: the hub declares the
+# NAMES (because they are hashed into artifact ids) and a spoke implements them.
+# See tests/test_declarations.py for the registry checks, and
+# `tcat-tools capabilities design-criteria` for what each one needs.
 
 
-def test_swapping_a_criterion_is_a_named_argument_not_a_code_change():
-    """Which is what makes designs from different criteria comparable against the
-    same posterior."""
-    assert {"d-optimal", "a-optimal", "e-optimal", "eig"} <= set(CRITERIA)
+def test_the_criteria_a_design_tool_accepts_are_declared_in_the_hub():
+    """The parameter's legal values come from a capability registry rather than a
+    Python dict, so adding one is a reviewable contract change -- which it must be,
+    since the value ends up in an artifact id."""
+    from tcat_analysis.declare import capability_values, tool
 
-
-def test_an_unknown_criterion_names_the_registered_ones():
-    with pytest.raises(KeyError, match="d-optimal"):
-        get_criterion("z-optimal")
-
-
-def test_a_criterion_needing_a_posterior_refuses_an_approximation():
-    """Before it does any work, and with a message that says what to do instead --
-    so an asymptotic approximation is never silently treated as a posterior."""
-    laplace = Ensemble(
-        method="laplace", parameter_names=["k"], point_estimate=[1.0], samples=[[1.0]]
+    params = {p["name"]: p for p in tool("tcat-design")["parameters"]}
+    assert params["criterion"]["capability"] == "design-criteria"
+    assert {"d-optimal", "a-optimal", "e-optimal", "eig"} <= set(
+        capability_values("design-criteria")
     )
-    with pytest.raises(ValueError, match="needs a sampled posterior"):
-        get_criterion("eig").score(laplace, PRBS)
 
 
-def test_a_criterion_needing_only_second_moments_accepts_an_approximation():
-    """It gets as far as the unimplemented body, which is the correct failure."""
-    laplace = Ensemble(
-        method="laplace", parameter_names=["k"], point_estimate=[1.0], samples=[[1.0]]
-    )
-    with pytest.raises(NotImplementedError, match="stub"):
-        get_criterion("d-optimal").score(laplace, PRBS)
+def test_criteria_declare_whether_they_need_a_sampled_posterior():
+    """So an implementation can refuse an asymptotic ensemble before doing any
+    work, rather than silently treating a Laplace approximation as a posterior."""
+    from tcat_analysis.declare import capability
 
-
-def test_rank_is_a_stub_that_says_what_it_is_blocked_on():
-    ens = Ensemble(method="nuts", parameter_names=["k"], point_estimate=[1.0], samples=[[1.0]])
-    with pytest.raises(NotImplementedError, match="Blocked on"):
-        rank(ens, [PRBS], "eig")
-
-
-def test_criteria_record_their_affiliated_backend():
-    """So the mapping to discopt-doe lives in code rather than only in prose --
-    see AFFILIATED-TOOLS.md."""
-    assert "discopt" in CRITERIA["d-optimal"].backend
+    entries = {e["name"]: e for e in capability("design-criteria")["entries"]}
+    assert entries["eig"]["needs_sampled_posterior"] is True
+    assert entries["d-optimal"]["needs_sampled_posterior"] is False

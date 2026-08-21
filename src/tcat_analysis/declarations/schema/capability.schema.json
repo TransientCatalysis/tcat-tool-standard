@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://transientcatalysis.github.io/tcat-analysis/0.1.0/capability.schema.json",
+  "title": "Capability registry",
+  "description": "The legal values of a parameter whose value is HASHED into artifact ids.\n\nThat is the whole reason these registries live in the hub rather than in an implementation. `--param model=lh-two-site` and `--param interpolation=hold_constant` become part of an artifact's identity, so the set of legal names is a contract: if two spokes independently mint the name `bootstrap` for different procedures, two different computations collide on one id and the store starts serving the wrong bytes with no error anywhere.\n\nSo adding an entry is a hub change, and RENAMING or REMOVING one is breaking -- every artifact that recorded the old name must keep meaning what it meant. Entries are therefore append-only in practice, with `status: deprecated` rather than deletion.\n\nA registry is also the project roadmap in machine-readable form: an entry with no implementation says what is missing and who could supply it, which is more useful than a Python stub because an agent can read it.",
+
+  "type": "object",
+  "required": ["contract_version", "registry", "description", "entries"],
+
+  "properties": {
+    "contract_version": {
+      "description": "Version of the tool contract this registry is written against.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+
+    "registry": {
+      "description": "Registry name, referenced by a tool parameter's `capability` field.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "examples": ["models", "design-criteria", "interpolation-rules", "uncertainty-methods", "sensor-models"]
+    },
+
+    "description": { "type": "string", "minLength": 20 },
+
+    "hashed": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether entry names appear in artifact ids. Effectively always true -- that is why the registry is here -- but stated so the consequence is visible to anyone editing it."
+    },
+
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "description", "status"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]*$",
+            "description": "The literal string a user passes and the hash records. Never rename one: deprecate and add."
+          },
+          "description": { "type": "string", "minLength": 10 },
+          "status": {
+            "type": "string",
+            "enum": ["declared", "prototype", "available", "deprecated"],
+            "description": "`declared` means the name is reserved and the interface agreed, with no implementation yet -- a useful state, and honest."
+          },
+          "family": {
+            "type": "string",
+            "description": "Coarse grouping within the registry, e.g. a model's position on the data-driven-to-physics-based axis, or an uncertainty method's `sampled`/`asymptotic`/`resampled`/`point`."
+          },
+          "interpretable": {
+            "type": "boolean",
+            "description": "For models: whether fitted parameters carry mechanistic meaning. Determines whether a fit can serve a mechanism objective at all, independently of how well it fits."
+          },
+          "stiff": { "type": "boolean", "description": "For models: whether the forward problem needs a stiff integrator." },
+          "needs_sampled_posterior": {
+            "type": "boolean",
+            "description": "For design criteria: whether the criterion is only meaningful on a genuinely sampled posterior rather than an asymptotic approximation. Checked before the criterion runs, so an approximation is never silently treated as a posterior."
+          },
+          "implementations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["spoke"],
+              "properties": {
+                "spoke": { "type": "string" },
+                "repository": { "type": "string", "format": "uri" },
+                "install": { "type": "string" },
+                "license": { "type": "string" },
+                "status": { "type": "string", "enum": ["sandbox", "wrapping", "conforming", "abandoned"] },
+                "notes": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "blocked_on": {
+            "type": "string",
+            "description": "What is missing. Specific enough to be a work item."
+          },
+          "references": { "type": "array", "items": { "type": "string" } },
+          "superseded_by": { "type": "string", "description": "For a deprecated entry: what to use instead." },
+          "notes": { "type": "string" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "status": { "const": "declared" } }, "required": ["status"] },
+            "then": { "required": ["blocked_on"] }
+          },
+          {
+            "if": { "properties": { "status": { "const": "deprecated" } }, "required": ["status"] },
+            "then": { "required": ["superseded_by"] }
+          }
+        ],
+        "additionalProperties": false
+      }
+    },
+
+    "notes": { "type": "string" },
+    "extensions": { "type": "object", "additionalProperties": true }
+  },
+
+  "additionalProperties": false
+}

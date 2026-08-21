@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tcat-analysis"
 version = "0.1.0"
-description = "Analysis hub for transient kinetics and operando spectroscopy: tool contract, content-addressed artifact store, sensor models, uncertainty-aware fitting, and model-based experiment design."
+description = "Analysis hub for transient kinetics: the tool contract, machine-readable tool declarations, capability registries, a conformance checker, and an optional reference SDK. Implementations live in analysis spokes."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -27,23 +27,19 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Numerics for the fitting path. Not required to ingest, validate, or inspect
-# provenance, which is most of what a data-producing lab does.
-fit = ["numpy", "scipy"]
-
-# Affiliated back-ends, once they are integrated. See AFFILIATED-TOOLS.md --
-# deliberately NOT wired up in 0.1.0: cqbax is private, discopt-doe declares no
-# license, and there is no body to integrate them into yet.
-#   cqbax     = ["cqbax"]          # stiff differentiable DAE solve (private)
-#   pounce    = ["pounce-solver"]  # NLP / post-optimal sensitivity
-#   design    = ["discopt", "discopt-doe"]  # D/A/E-optimal, identifiability
-
+# The hub has no numerics and should not grow any. A spoke that needs numpy
+# declares it itself -- that is the whole point of the split. Keeping the hub
+# installable with two pure-Python dependencies means a login node, a CI runner,
+# and a data-producing lab can all read the contract without a build toolchain.
 dev = ["pytest>=7"]
 
 [project.scripts]
-tcat-ingest = "tcat_analysis.tools.ingest:main"
-tcat-calibrate = "tcat_analysis.tools.calibrate:main"
-tcat-fit = "tcat_analysis.tools.fit:main"
+# The hub's own commands. tcat-ingest, tcat-calibrate, tcat-fit, tcat-design, and
+# tcat-report are DECLARED here but implemented in spokes, so they are deliberately
+# not entry points of this package -- installing the hub must not shadow a spoke's
+# implementation with a stub.
+tcat-tools = "tcat_analysis.cli:tools_main"
+tcat-conform = "tcat_analysis.cli:conform_main"
 tcat-provenance = "tcat_analysis.tools.provenance:main"
 tcat-store = "tcat_analysis.tools.store_cli:main"
 
@@ -55,10 +51,16 @@ Issues = "https://github.com/TransientCatalysis/tcat-analysis/issues"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Tool declarations and capability registries ship as package data, so tcat-tools
+# and tcat-conform work from a wheel. Same reasoning as the data standard's schema
+# tree: a contract that only exists in a source checkout stops being consulted.
+[tool.setuptools.package-data]
+tcat_analysis = ["declarations/VERSION", "declarations/**/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra -m 'not slow'"
 markers = [
     "slow: long-running solver tests (deselected by default)",
-    "integration: end-to-end pipeline tests that need working tool bodies",
+    "integration: end-to-end tests that exercise the SDK through the contract",
 ]

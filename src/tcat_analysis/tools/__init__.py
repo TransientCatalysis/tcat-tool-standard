@@ -1,16 +1,18 @@
-"""The CLI tools. Every one obeys the contract in ``tcat_analysis.contract``.
+"""The hub's own commands. Infrastructure, not science.
 
-Working in 0.1.0:
-    tcat-provenance   print an artifact's chain back to raw
-    tcat-store        inspect the local store
+    tcat-provenance   print an artifact's chain back to raw, or what a revision
+                      would make stale
+    tcat-store        inspect the local store; garbage-collect ephemeral artifacts
 
-Stubs with a working CLI, id computation, and ``--dry-run``:
-    tcat-ingest       raw file + manifest -> canonical artifact
-    tcat-calibrate    canonical signal + calibration -> derived concentrations
-    tcat-fit          concentrations + model -> uncertainty ensemble
+These live in the hub for the same reason `tcat-validate` lives in the data hub:
+they read the contract's own records, and every institution needs the same answer
+from them.
 
-The stubs are not empty. Their argument shape, id computation, cache check, and
-dry-run behaviour are real and tested. What is missing is the body, and each says
-in one line what it is blocked on -- because a tool implemented against guessed
-data looks finished, which is worse than one that says it is not.
+The science tools -- tcat-ingest, tcat-calibrate, tcat-fit, tcat-design,
+tcat-report -- are DECLARED here (see `tcat_analysis.declarations.tools`) and
+implemented in analysis spokes. They are deliberately not entry points of this
+package: installing the hub must not shadow a spoke's real implementation with a
+stub that always fails.
+
+Run `tcat-tools` to see what is declared and what implements it.
 """

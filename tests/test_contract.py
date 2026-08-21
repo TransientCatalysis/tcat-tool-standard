@@ -16,7 +16,7 @@ import argparse
 
 import pytest
 
-from tcat_analysis.contract import RunContext, Tool, ToolError, parse_param
+from tcat_analysis.sdk.contract import RunContext, Tool, ToolError, parse_param
 from tcat_standard.ids import is_valid_artifact_id, parse_artifact_id
 
 
@@ -166,7 +166,7 @@ def test_input_order_does_matter(capsys, tmp_path):
 def test_a_tool_version_bump_invalidates_the_cache(tmp_path):
     """So fixing a bug in a tool does not leave wrong results in the cache under
     ids that still look valid."""
-    from tcat_analysis.ids import artifact_id
+    from tcat_analysis.sdk.ids import artifact_id
 
     common = dict(prefix="toy", name="x", tool_name="tcat-toy", inputs=[], parameters={})
     assert artifact_id(**common, tool_version="0.1.0") != artifact_id(**common, tool_version="0.1.1")
@@ -253,7 +253,7 @@ def test_a_non_interactive_run_does_not_block_on_stdin(tmp_path):
 
     code = subprocess.run(
         [sys.executable, "-c",
-         "from tcat_analysis.contract import Tool;"
+         "from tcat_analysis.sdk.contract import Tool;"
          "import sys;"
          "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None,"
          " stub_reason='test').main(['--dry-run', '--store', %r]))" % str(tmp_path)],
@@ -269,7 +269,7 @@ def test_stdin_is_read_when_asked_explicitly(tmp_path):
     import sys
 
     script = (
-        "from tcat_analysis.contract import Tool;"
+        "from tcat_analysis.sdk.contract import Tool;"
         "import sys;"
         "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None,"
         " stub_reason='test', min_inputs=1).main(['--in','-','--dry-run','--store', %r]))"
@@ -314,7 +314,7 @@ def test_a_failed_run_commits_nothing(tmp_path):
 
 
 def test_durability_defaults_and_can_be_overridden(capsys, tmp_path):
-    from tcat_analysis.store import LocalStore
+    from tcat_analysis.sdk.store import LocalStore
 
     store = LocalStore(tmp_path)
     _toy().main(["--store", str(tmp_path)])
@@ -327,7 +327,7 @@ def test_durability_defaults_and_can_be_overridden(capsys, tmp_path):
 
 
 def test_provenance_is_written_and_stamped(capsys, tmp_path):
-    from tcat_analysis.store import LocalStore
+    from tcat_analysis.sdk.store import LocalStore
 
     _toy().main(["--store", str(tmp_path), "--param", "solver=radau"])
     aid = capsys.readouterr().out.strip()
@@ -345,7 +345,7 @@ def test_provenance_is_written_and_stamped(capsys, tmp_path):
 
 
 def test_the_id_in_provenance_matches_the_id_on_stdout(capsys, tmp_path):
-    from tcat_analysis.store import LocalStore
+    from tcat_analysis.sdk.store import LocalStore
 
     _toy().main(["--store", str(tmp_path)])
     aid = capsys.readouterr().out.strip()

@@ -1,0 +1,64 @@
+{
+  "contract_version": "0.1.0",
+  "name": "tcat-calibrate",
+  "prefix": "conc",
+  "summary": "Apply a sensor model to a canonical signal, emitting a derived trace in physical units.",
+  "description": "Where the QUANTITY changes: ion current to concentration, absorbance to surface coverage, edge position to fraction reduced. That is why the sensor model is a separate, versioned, cited artifact rather than a step in a script.\n\nThe emitted provenance cites BOTH inputs. That pairing is the entire audit story: one calibration id can be swapped to re-derive every affected trace, and `tcat-provenance --reverse` then names exactly which downstream fits went stale.\n\nMust handle a single-entry (fixed) calibration through the general time-indexed path, with no special case. A fixed calibration is the degenerate case of a drifting one; code that branches on entry count grows exactly the branch that breaks when a before/after bracket arrives.\n\nMust propagate calibration uncertainty into the output. Dropping it makes every derived trace look more certain than it is, and the loss is invisible downstream.",
+  "inputs": {
+    "min": 2,
+    "max": 2,
+    "roles": [
+      {
+        "role": "signal",
+        "accepts": "dataset",
+        "layer": "canonical",
+        "description": "The raw-quantity trace. Position 0."
+      },
+      {
+        "role": "calibration",
+        "accepts": "calibration",
+        "description": "The sensor model. Position 1. ORDER MATTERS -- it is hashed, so reversing the two is a different call producing a different id."
+      }
+    ]
+  },
+  "output": {
+    "kind": "dataset",
+    "layer": "derived",
+    "quantity_change": "quantity",
+    "validates_against": "dataset",
+    "description": "A derived trace whose channels declare the NEW quantity, with calibration uncertainty folded into the per-point sigma, and calibration_ref citing the sensor model."
+  },
+  "parameters": [
+    {
+      "name": "interpolation",
+      "type": "enum",
+      "capability": "interpolation-rules",
+      "default": "hold_constant",
+      "hashed": true,
+      "description": "How to interpolate between time-indexed calibration entries. Hashed and recorded in provenance, which is what makes hold_constant versus linear an auditable decision producing distinct artifacts rather than a default nobody can find later."
+    },
+    {
+      "name": "sensor_model",
+      "type": "enum",
+      "capability": "sensor-models",
+      "hashed": true,
+      "description": "Which sensor model maps signal to state variable. Absent means infer from the calibration's `kind`."
+    }
+  ],
+  "agent": {
+    "when_to_use": "Between ingest and any fit. A fit on ion currents rather than concentrations is fitting the detector as well as the chemistry.",
+    "when_not_to_use": "Not on an already-derived trace -- applying a calibration twice is silent and wrong, and the layer field is what tells you. Not for background subtraction or reference selection: those are their own transformations with their own artifacts, and folding them in here means a later revision cannot be traced to the traces it affected.",
+    "cost": "seconds",
+    "runs_after": [
+      "tcat-ingest"
+    ],
+    "runs_before": [
+      "tcat-fit"
+    ]
+  },
+  "status": "declared",
+  "blocked_on": "the MS sensor model needs fragmentation patterns for the propane-ODH product slate from the Rioux lab, plus an answer on whether exported ion currents are already background-subtracted. Per-channel sensitivities alone give systematically wrong concentrations when propane, propene, CO, CO2, and O2 share m/z channels.",
+  "implementations": [],
+  "durability_default": "durable",
+  "resumable": false
+}
