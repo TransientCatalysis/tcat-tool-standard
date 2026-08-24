@@ -52,7 +52,7 @@
     ]
   },
   "status": "declared",
-  "blocked_on": "every converter in the registry is declared but unimplemented, because no real instrument exports exist yet. Needed first, per modality: two or three real files including one from a run that went wrong, a written column dictionary, and an answer on whether the instrument already background-subtracts. A converter written against a guessed layout looks finished, which is worse than none.",
+  "blocked_on": "one modality's export is now characterised and the rest are not. The PSU MS/PRBS workbook is understood well enough to convert deterministically (per-species timestamps 56.76 ms apart, metadata in unlabelled header cells at fixed offsets, three processing stages of each run in one file that disagree with each other on the MS settings), and scripts/convert_workbook.py in tcat-data-psu-coox is a working reference for what ms-csv has to do. Still needed: a written column dictionary from PSU, a run that went wrong, confirmation of which processing stage is blessed, and any IR or XAS export at all. Note that a converter for this modality must handle an .xlsx workbook, not a CSV -- the registry name ms-csv is already too narrow.",
   "implementations": [],
   "durability_default": "durable",
   "resumable": false

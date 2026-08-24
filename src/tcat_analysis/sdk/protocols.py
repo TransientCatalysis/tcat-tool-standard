@@ -29,16 +29,21 @@ from tcat_standard.validate import ValidationReport, validate_protocol
 #: DELIBERATELY absent -- filling them in requires knowing the reactor, and a
 #: guessed bound produces a designed experiment nobody can run.
 DESIGN_SPACE: dict[str, dict[str, dict[str, Any]]] = {
+    # PRBS waveform parameters are nested under `waveform`, and are named here
+    # by the dotted path a design tool must write to. A design tool emits the
+    # `lfsr` form: it is proposing a sequence, so it knows the generator state
+    # by construction. The `recorded` and `reconstructed` forms describe what
+    # happened, which is not something a criterion can vary.
     "prbs": {
-        "bit_period_s": {"kind": "continuous", "bounds": None,
-                         "note": "lower bound is set by reactor residence time and "
-                                 "detector sampling rate; upper by total run time"},
-        "n_bits": {"kind": "integer", "bounds": None,
-                   "note": "a full LFSR period is 2**register_length - 1; truncating "
-                           "loses the balanced-spectrum property that makes PRBS worth using"},
-        "register_length": {"kind": "integer", "bounds": None,
-                            "note": "sets the sequence period and therefore the lowest "
-                                    "frequency the experiment probes"},
+        "waveform.bit_period_s": {"kind": "continuous", "bounds": None,
+                                  "note": "lower bound is set by reactor residence time and "
+                                          "detector sampling rate; upper by total run time"},
+        "waveform.n_bits": {"kind": "integer", "bounds": None,
+                            "note": "a full LFSR period is 2**register_length - 1; truncating "
+                                    "loses the balanced-spectrum property that makes PRBS worth using"},
+        "waveform.register_length": {"kind": "integer", "bounds": None,
+                                     "note": "sets the sequence period and therefore the lowest "
+                                             "frequency the experiment probes"},
         "high_mol_frac": {"kind": "continuous", "bounds": None,
                           "note": "bounded above by the MFC range and by staying in "
                                   "the kinetic regime"},
@@ -157,15 +162,41 @@ def enumerate_grid(
     Candidates are NOT validated here -- validate them before proposing, since a
     grid can easily generate physically meaningless combinations such as a pulse
     wider than its own period.
+
+    Keys may be dotted paths (``waveform.bit_period_s``), which is how a nested
+    parameter is addressed. The names in ``DESIGN_SPACE`` are already written
+    that way, so a criterion can iterate the design space and use its keys here
+    directly.
     """
     import itertools
 
     keys = sorted(grid)
     for combo in itertools.product(*(grid[k] for k in keys)):
-        params = dict(fixed or {})
-        params.update(dict(zip(keys, combo)))
+        params: dict[str, Any] = {}
+        for key, value in (fixed or {}).items():
+            _set_path(params, key, value)
+        for key, value in zip(keys, combo):
+            _set_path(params, key, value)
         yield Candidate(
             protocol=protocol,
             parameters=params,
             base_conditions=dict(base_conditions),
         )
+
+
+def _set_path(target: dict[str, Any], dotted: str, value: Any) -> None:
+    """Write ``value`` at a dotted path, creating intermediate dicts.
+
+    Deep-copies nothing and mutates nothing it did not create: an intermediate
+    that already exists is written into, so ``waveform.form`` passed as fixed
+    and ``waveform.n_bits`` varied by the grid land in the same dict rather than
+    one clobbering the other.
+    """
+    parts = dotted.split(".")
+    for part in parts[:-1]:
+        node = target.get(part)
+        if not isinstance(node, dict):
+            node = {}
+            target[part] = node
+        target = node
+    target[parts[-1]] = value

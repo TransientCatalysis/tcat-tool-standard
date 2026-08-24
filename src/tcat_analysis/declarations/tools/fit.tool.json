@@ -80,7 +80,7 @@
     ]
   },
   "status": "declared",
-  "blocked_on": "every model in the registry is declared but unimplemented. The first real target is the PSU legacy CO-oxidation PRBS dataset, whose existing MATLAB microkinetic fit and neural-network baseline are the head-to-head benchmark for milestone M3. Fitting synthetic data first would validate the plumbing and prove nothing about the science.",
+  "blocked_on": "wrapping, not science. The PSU legacy CO-oxidation PRBS dataset is now in hand (five temperatures, recovered from a damaged export; see the tcat-data-psu-coox spoke) and a sandbox fit of the companion copy exists in TransientCatalysis/examples. What is missing is the CLI shape around it: artifact ids in and out, declared hashed parameters, a store, and a provenance record. Two open questions gate the wrap. First, this tool consumes CONCENTRATIONS from tcat-calibrate, but the real workbook arrives with its calibration already applied, so either tcat-calibrate becomes a no-op for such data or the contract admits a pre-calibrated canonical input. Second, no channel in the real data carries an uncertainty, so a fit built on it cannot produce honest parameter intervals -- which is what milestone M9 is stated in terms of.",
   "implementations": [],
   "durability_default": "durable",
   "resumable": true

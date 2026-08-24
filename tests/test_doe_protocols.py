@@ -14,8 +14,11 @@ from tcat_analysis.sdk.protocols import Candidate, enumerate_grid
 PRBS = Candidate(
     protocol="prbs",
     parameters={
-        "species": "C3H8", "bit_period_s": 2.0, "n_bits": 127, "register_length": 7,
-        "taps": [7, 6], "seed": 1, "low_mol_frac": 0.005, "high_mol_frac": 0.02,
+        "species": "C3H8", "low_mol_frac": 0.005, "high_mol_frac": 0.02,
+        "waveform": {
+            "form": "lfsr", "register_length": 7, "taps": [7, 6], "seed": 1,
+            "bit_period_s": 2.0, "n_bits": 127,
+        },
     },
     base_conditions={"temperature_K": 723.0, "pressure_kPa": 101.3},
 )
@@ -33,7 +36,7 @@ def test_an_incomplete_candidate_fails_the_same_schema_real_data_does():
                     base_conditions={"temperature_K": 723.0, "pressure_kPa": 101.3})
     report = bad.validate()
     assert not report.ok
-    assert any("seed" in p.message for p in report.errors)
+    assert any("waveform" in p.message for p in report.errors)
 
 
 def test_round_trip_through_a_dict():
@@ -80,8 +83,8 @@ def test_every_protocol_declares_a_design_space():
 def test_design_space_bounds_are_absent_rather_than_guessed():
     """A guessed bound produces a designed experiment nobody can actually run."""
     space = PRBS.design_space()
-    assert space["bit_period_s"]["bounds"] is None
-    assert "residence time" in space["bit_period_s"]["note"]
+    assert space["waveform.bit_period_s"]["bounds"] is None
+    assert "residence time" in space["waveform.bit_period_s"]["note"]
 
 
 # ---- enumeration ------------------------------------------------------
@@ -91,9 +94,11 @@ def test_grid_enumeration_produces_the_cartesian_product():
     candidates = list(enumerate_grid(
         "prbs",
         {"temperature_K": 723.0, "pressure_kPa": 101.3},
-        {"bit_period_s": [1.0, 2.0, 4.0], "high_mol_frac": [0.01, 0.02]},
-        fixed={"species": "C3H8", "n_bits": 127, "register_length": 7, "seed": 1,
-               "low_mol_frac": 0.005},
+        {"waveform.bit_period_s": [1.0, 2.0, 4.0], "high_mol_frac": [0.01, 0.02]},
+        fixed={"species": "C3H8", "low_mol_frac": 0.005,
+               "waveform.form": "lfsr", "waveform.n_bits": 127,
+               "waveform.register_length": 7, "waveform.taps": [7, 6],
+               "waveform.seed": 1},
     ))
     assert len(candidates) == 6
     assert all(c.validate().ok for c in candidates)
