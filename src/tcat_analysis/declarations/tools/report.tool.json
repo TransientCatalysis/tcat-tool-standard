@@ -38,7 +38,7 @@
     ]
   },
   "status": "declared",
-  "blocked_on": "not blocked on an external answer -- blocked on there being provenance records worth reporting on, which needs a conforming tcat-ingest. The item-by-item split it implements is written down in tcat-data-standard/profiles/trace-ai/enforcement.md.",
+  "blocked_on": "no longer blocked on a conforming tcat-ingest -- tcat-analysis-coox provides one, and the CO-oxidation pipeline now produces real provenance chains to report on. What remains is a decision rather than an implementation: which TRACE-AI items this project claims to satisfy per artifact, and who signs off. The item-by-item split is written down in tcat-data-standard/profiles/trace-ai/enforcement.md.",
   "implementations": [],
   "durability_default": "ephemeral",
   "resumable": false

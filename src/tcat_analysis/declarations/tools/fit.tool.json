@@ -79,9 +79,22 @@
       "tcat-report"
     ]
   },
-  "status": "declared",
-  "blocked_on": "wrapping, not science. The PSU legacy CO-oxidation PRBS dataset is now in hand (five temperatures, recovered from a damaged export; see the tcat-data-psu-coox spoke) and a sandbox fit of the companion copy exists in TransientCatalysis/examples. What is missing is the CLI shape around it: artifact ids in and out, declared hashed parameters, a store, and a provenance record. Two open questions gate the wrap. First, this tool consumes CONCENTRATIONS from tcat-calibrate, but the real workbook arrives with its calibration already applied, so either tcat-calibrate becomes a no-op for such data or the contract admits a pre-calibrated canonical input. Second, no channel in the real data carries an uncertainty, so a fit built on it cannot produce honest parameter intervals -- which is what milestone M9 is stated in terms of.",
-  "implementations": [],
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-analysis-coox",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "language": "python",
+      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-fit-coox",
+        "checked": "2026-08-24"
+      },
+      "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against the real PSU B27 campaign at five temperatures: R2 0.85-0.91. Only 1-2 of 8 constants are identifiable, and the emitted ensemble says so."
+    }
+  ],
   "durability_default": "durable",
   "resumable": true
 }

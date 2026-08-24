@@ -51,9 +51,22 @@
       "tcat-calibrate"
     ]
   },
-  "status": "declared",
-  "blocked_on": "one modality's export is now characterised and the rest are not. The PSU MS/PRBS workbook is understood well enough to convert deterministically (per-species timestamps 56.76 ms apart, metadata in unlabelled header cells at fixed offsets, three processing stages of each run in one file that disagree with each other on the MS settings), and scripts/convert_workbook.py in tcat-data-psu-coox is a working reference for what ms-csv has to do. Still needed: a written column dictionary from PSU, a run that went wrong, confirmation of which processing stage is blessed, and any IR or XAS export at all. Note that a converter for this modality must handle an .xlsx workbook, not a CSV -- the registry name ms-csv is already too narrow.",
-  "implementations": [],
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-analysis-coox",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "language": "python",
+      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-ingest-coox",
+        "checked": "2026-08-24"
+      },
+      "notes": "Ingests the PSU CO-oxidation MS workbook export: validates the manifest against the standard, verifies the file's sha256 before copying, and commits the canonical CSV with its dataset document. Handles one file per dataset and path-located files only."
+    }
+  ],
   "durability_default": "durable",
   "resumable": false
 }

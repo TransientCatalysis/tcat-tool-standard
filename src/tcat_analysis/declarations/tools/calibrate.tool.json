@@ -56,9 +56,22 @@
       "tcat-fit"
     ]
   },
-  "status": "declared",
-  "blocked_on": "the MS sensor model needs fragmentation patterns for the propane-ODH product slate from the Rioux lab, plus an answer on whether exported ion currents are already background-subtracted. Per-channel sensitivities alone give systematically wrong concentrations when propane, propene, CO, CO2, and O2 share m/z channels.",
-  "implementations": [],
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-analysis-coox",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "language": "python",
+      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-calibrate-coox",
+        "checked": "2026-08-24"
+      },
+      "notes": "Handles the pre-calibrated legacy case: it verifies that the cited calibration is the one already recorded in the dataset's corrections_applied and passes the trace through, refusing to double-correct. Applying a sensitivity to raw ion currents is NOT implemented -- this campaign's export does not contain any."
+    }
+  ],
   "durability_default": "durable",
   "resumable": false
 }

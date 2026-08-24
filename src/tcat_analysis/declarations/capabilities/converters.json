@@ -4,13 +4,20 @@
   "description": "Instrument-native to canonical. A converter changes the CONTAINER, not the quantity: it must emit the same physical quantity it read, in an open format with units and uncertainty declared per channel.\n\nConversion happens at ingestion, once. Never commit binary instrument blobs, and never carry an instrument-native file past the raw layer -- the data standard's schema enforces the second half, and these converters are the first.",
   "hashed": true,
   "notes": "The converter SCHEMA contract lives in the data hub (tcat_standard.converters), because what a valid canonical file looks like is a data question. These names are hashed into ingest artifact ids, so they live here. Every entry is declared and unimplemented: a converter written against a guessed file layout looks finished, which is worse than none at all. What is needed per modality, before any of them can be written: two or three real exports including one from a run that went wrong, a written column dictionary, and a clear answer on whether the instrument already background-subtracts.",
-
   "entries": [
     {
       "name": "ms-csv",
       "description": "Mass spectrometer export to canonical CSV. Emits ION CURRENTS -- one column per m/z channel, quantity ion_current, units A -- with a UTC-anchored time base and per-channel uncertainty.",
-      "status": "declared",
-      "blocked_on": "two or three real MS exports from the PSU PRBS reactor including one failed run, a written column dictionary, and an answer on MS/reactor clock alignment and its precision"
+      "status": "available",
+      "implementations": [
+        {
+          "spoke": "tcat-analysis-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "status": "conforming",
+          "notes": "Implemented for ONE export layout: the PSU CO-oxidation summary workbook, whose canonical CSVs carry a separate time column per species. Note the registry name is already too narrow -- the source is an .xlsx workbook, not a CSV, and the conversion to CSV is what this converter does rather than what it reads."
+        }
+      ],
+      "notes": "Still needed before this covers the modality rather than one campaign: two or three more real exports including a failed run, a written column dictionary from PSU, an answer on which of the workbook's three processing stages is blessed, and MS/reactor clock alignment."
     },
     {
       "name": "ir-spectra",
