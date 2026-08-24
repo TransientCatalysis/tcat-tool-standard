@@ -1,0 +1,60 @@
+{
+  "contract_version": "0.1.0",
+  "name": "tcat-spec",
+  "prefix": "spec",
+  "summary": "Register a model specification -- a mechanism, an architecture, a term library -- as an artifact.",
+  "inputs": {
+    "min": 0,
+    "max": 0,
+    "roles": [
+      {
+        "role": "specification",
+        "accepts": "path",
+        "description": "Path to the model-spec document to register. Passed as --spec, not --in. The same boundary exception tcat-ingest has: there is no id yet, because minting one is what this tool does. A tool that DERIVES one specification from another -- reduction, discovery -- takes the parent as a real --in and records it in derived_from."
+      }
+    ]
+  },
+  "output": {
+    "kind": "model-spec",
+    "quantity_change": "none",
+    "validates_against": "model-spec",
+    "description": "The specification, unchanged, under a content-addressed id. Two specifications differing anywhere get different ids, which is what removes the possibility of two mechanisms colliding on one name."
+  },
+  "parameters": [
+    {
+      "name": "specification",
+      "hashed": true,
+      "type": "object",
+      "description": "The canonicalised specification body. Hashed in full, so the id IS the mechanism's identity -- editing a single reversibility flag produces a different artifact rather than silently redefining an existing one."
+    },
+    {
+      "name": "spec_id",
+      "hashed": true,
+      "type": "string",
+      "description": "The human-facing slug, from the document. Hashed so two specs with identical bodies but different declared identities stay distinct."
+    }
+  ],
+  "status": "conforming",
+  "durability_default": "durable",
+  "agent": {
+    "when_to_use": "Before fitting anything, and once per candidate mechanism. When comparing mechanisms, register each one and fit each -- do NOT edit a registered specification, because artifacts already cite it. Like tcat-ingest it sits at a boundary and takes --spec PATH rather than an artifact id, because minting a specification's first id is what it does.",
+    "when_not_to_use": "Not for a FITTED model. That is a `model` document, emitted by tcat-fit, and it cites the spec it came from. Not for a calibration or a protocol, which have their own kinds.",
+    "cost": "instant"
+  },
+  "implementations": [
+    {
+      "spoke": "tcat-analysis-coox",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "language": "python",
+      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-spec-coox",
+        "checked": "2026-08-24"
+      },
+      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body."
+    }
+  ],
+  "description": "A mechanism is the thing under study, not a setting. Making it an artifact rather than a name in a capability registry is what lets a mechanism be swapped, compared, or generated: `--in <other spec id>` instead of a pull request against the hub. It follows the same reasoning the data standard already applied to calibrations -- revised independently, depended on by many results, and revision has to be able to say what went stale."
+}

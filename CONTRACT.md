@@ -147,7 +147,13 @@ The analysis layer of this project is an agent selecting tools, and an agent cho
 
 ## [FIXED] 8. Capability registries
 
-Anything whose **value is hashed into an artifact id** belongs to the hub: model names, design-criterion names, interpolation rules, converter names, protocol names, uncertainty-method names.
+Anything whose **value is hashed into an artifact id** belongs to the hub: model *family* names, design-criterion names, interpolation rules, converter names, protocol names, uncertainty-method names.
+
+**A registry is for a shared vocabulary, not for a research object.** The test is whether the set is few, stable, and means the same thing at every institution. `laplace`, `hold_constant`, `d-optimal` pass it. A specific *mechanism* fails it in every respect: mechanisms are combinatorially many, they are generated automatically by discovery and reduction, and comparing competing ones is the science rather than an occasional event. Putting one in a registry means a pull request per hypothesis, which makes the central activity of this project the most expensive thing in it.
+
+So mechanisms are **`model-spec` artifacts**, content-addressed like any other, and `tcat-fit` takes one as input 0. Content addressing supplies exactly what the registry was protecting -- two specifications differing anywhere hash differently, so they cannot collide on one id, and no coordination is needed to guarantee it. Switching mechanism is `--in <other spec id>`; comparing two is running the fit twice.
+
+That is the same call the data standard already made for calibrations, for the same reasons: revised independently, depended on by many results, and revision has to be able to say what went stale. If you are about to add a registry name, ask whether the thing is a method everyone shares or an object under study. The second one is an artifact.
 
 `--param model=lh-two-site` becomes part of an artifact's identity. If two spokes independently mint one name for different procedures, two computations collide on a single id and the store serves the wrong bytes with **no error anywhere**.
 

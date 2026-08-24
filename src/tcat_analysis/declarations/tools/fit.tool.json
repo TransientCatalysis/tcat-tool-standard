@@ -2,17 +2,22 @@
   "contract_version": "0.1.0",
   "name": "tcat-fit",
   "prefix": "fit",
-  "summary": "Fit a model to concentration traces, emitting an uncertainty ensemble.",
+  "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
   "description": "Dispatches over the graded palette, from neural ODEs to reduced microkinetic models. Which model is a hashed parameter, not a code path, so swapping one produces a new artifact rather than a code change and two models are comparable against the same data.\n\nEmits a SAMPLE, not a summary. Even a maximum-likelihood fit emits its point estimate plus a Laplace or bootstrap ensemble in the same shape a sampler would use, so experiment design consumes one shape regardless of how the fit was done and there is no need for two design pathways. A covariance matrix is a derived summary artifact, because Gaussian summaries discard exactly the correlation structure design needs.\n\nStiff integration, and resumable. A killed solver must never poison the cache with a partial artifact under a valid id -- that failure is silent and it propagates, which makes it the worst one available. The contract's atomic commit provides this; an implementation must not work around it by writing into the store directly.",
   "inputs": {
-    "min": 1,
+    "min": 2,
     "max": null,
     "roles": [
+      {
+        "role": "model_spec",
+        "accepts": "model-spec",
+        "description": "WHAT to fit, at position 0. A mechanism, an architecture, or a term library, as a content-addressed artifact. First rather than last because the trailing positions are a variable number of traces, and a variable-length tail cannot also carry an optional head. Putting it first also reads correctly: fit THIS model to THESE traces."
+      },
       {
         "role": "concentrations",
         "accepts": "dataset",
         "layer": "derived",
-        "description": "A concentration trace. Position 0. Further positions are additional traces to fit jointly -- an implementation accepting them must say in its own docs what their order means."
+        "description": "A concentration trace. Position 1. Further positions are additional traces to fit jointly -- an implementation accepting them must say in its own docs what their order means."
       }
     ]
   },
@@ -28,7 +33,7 @@
       "type": "enum",
       "capability": "models",
       "hashed": true,
-      "description": "Which model to fit. Required in practice; there is no sensible default, because the choice is the scientific question."
+      "description": "The model FAMILY -- microkinetic, neural_ode, rnn, sparse_regression -- from the `models` registry. Which specific mechanism is fitted comes from the model-spec input, not from here. Families are few, stable and shared, which is what makes them a registry's business; mechanisms are none of those and are artifacts instead."
     },
     {
       "name": "method",
@@ -96,5 +101,6 @@
     }
   ],
   "durability_default": "durable",
-  "resumable": true
+  "resumable": true,
+  "notes": "To compare mechanisms, register each with tcat-spec and run tcat-fit once per spec against the same traces. The fits differ in input 0, so they get different ids, both stay in the store, and tcat-provenance shows exactly which mechanism produced which result. Nothing needs to be added to the hub to do this."
 }

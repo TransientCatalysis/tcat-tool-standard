@@ -85,6 +85,7 @@
                   "calibration",
                   "uncertainty-ensemble",
                   "model",
+                  "model-spec",
                   "protocol",
                   "artifact",
                   "path"
@@ -135,6 +136,7 @@
             "calibration",
             "uncertainty-ensemble",
             "model",
+            "model-spec",
             "protocol",
             "report",
             "other"
