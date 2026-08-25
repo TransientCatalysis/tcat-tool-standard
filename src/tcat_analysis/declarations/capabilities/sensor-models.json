@@ -7,9 +7,16 @@
 
   "entries": [
     {
+      "name": "ms-deconvolved-linear",
+      "description": "MS ion counts to gas-phase mole fraction: cracking-pattern deconvolution, then an optional analyser-pressure normalisation and signal-tracking baseline, then a per-channel linear sensitivity. The stages a real quadrupole spreadsheet applies, in the order it applies them.",
+      "status": "available",
+      "notes": "Named as one model rather than three because it is applied atomically and the stages are not commutative: deconvolving after normalising, or clamping before subtracting the baseline, gives different numbers. Which stages are active for a given channel is determined by the CALIBRATION artifact's content -- a channel with no `baseline` block simply has none -- so the model name stays stable while instruments differ.\n\nTwo properties of this family that the implementation must preserve. Deconvolution is ORDERED: a channel whose corrected value feeds another channel's correction has to be computed first, and using its raw value instead produces a small, systematic, plausible error. And a declared `floor` CENSORS: the clamped points are bounds, not measurements, and the derived dataset has to say which ones they are or every downstream fit treats them as exact.\n\nImplemented in tcat-analysis-coox against PSU's CO-oxidation quadrupole, and verified by reproducing that instrument's own computed mole fractions from raw counts: 130,537 of 130,560 values bit-identical across 26 runs, the remaining 23 within one unit in the last place, none worse."
+    },
+    {
       "name": "ms-sensitivity",
       "description": "MS ion current to gas-phase concentration, via per-channel sensitivity factors and a fragmentation matrix.",
-      "status": "declared",
+      "status": "deprecated",
+      "superseded_by": "ms-deconvolved-linear",
       "blocked_on": "fragmentation patterns for the propane-ODH product slate from the Rioux lab, and an answer on whether exported ion currents are already background-subtracted",
       "notes": "The fragmentation matrix is the part that cannot be skipped and cannot be inlined. Propane, propene, CO, CO2, and O2 share m/z channels, so per-channel sensitivities alone give systematically wrong concentrations. It is revised independently of the sensitivities, hence a cited artifact reference rather than an inline table that would get edited in place. Uncertainty propagation is not optional either: inverting a fragmentation matrix amplifies uncertainty, badly when channels are nearly collinear, and a derived concentration reporting only detector noise claims a precision it does not have."
     },

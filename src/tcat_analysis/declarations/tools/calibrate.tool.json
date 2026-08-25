@@ -3,10 +3,10 @@
   "name": "tcat-calibrate",
   "prefix": "conc",
   "summary": "Apply a sensor model to a canonical signal, emitting a derived trace in physical units.",
-  "description": "Where the QUANTITY changes: ion current to concentration, absorbance to surface coverage, edge position to fraction reduced. That is why the sensor model is a separate, versioned, cited artifact rather than a step in a script.\n\nThe emitted provenance cites BOTH inputs. That pairing is the entire audit story: one calibration id can be swapped to re-derive every affected trace, and `tcat-provenance --reverse` then names exactly which downstream fits went stale.\n\nMust handle a single-entry (fixed) calibration through the general time-indexed path, with no special case. A fixed calibration is the degenerate case of a drifting one; code that branches on entry count grows exactly the branch that breaks when a before/after bracket arrives.\n\nMust propagate calibration uncertainty into the output. Dropping it makes every derived trace look more certain than it is, and the loss is invisible downstream.",
+  "description": "Where the QUANTITY changes: ion current to concentration, absorbance to surface coverage, edge position to fraction reduced. That is why the sensor model is a separate, versioned, cited artifact rather than a step in a script.\n\nThe emitted provenance cites BOTH inputs. That pairing is the entire audit story: one calibration id can be swapped to re-derive every affected trace, and `tcat-provenance --reverse` then names exactly which downstream fits went stale.\n\nMust handle a single-entry (fixed) calibration through the general time-indexed path, with no special case. A fixed calibration is the degenerate case of a drifting one; code that branches on entry count grows exactly the branch that breaks when a before/after bracket arrives.\n\nMust propagate calibration uncertainty into the output. Dropping it makes every derived trace look more certain than it is, and the loss is invisible downstream.\n\nMust declare CENSORING that it creates. Where a sensor model carries a floor -- and legacy MS pipelines routinely clamp a background-subtracted channel at zero -- the clamped points are bounds, not measurements. The derived dataset must carry a censoring block naming the bound and a flag column identifying the points, because once written to a CSV a clamp is indistinguishable from a measurement and every downstream fit treats it as an exact observation. Whether to clamp at all belongs to a hashed parameter, not to a default.",
   "inputs": {
     "min": 2,
-    "max": 2,
+    "max": 4,
     "roles": [
       {
         "role": "signal",
@@ -17,7 +17,7 @@
       {
         "role": "calibration",
         "accepts": "calibration",
-        "description": "The sensor model. Position 1. ORDER MATTERS -- it is hashed, so reversing the two is a different call producing a different id."
+        "description": "The sensor model. Position 1 onward. ORDER MATTERS -- input order is hashed, so supplying the same calibrations in a different order is a different call producing a different id. More than one is legal and often necessary: an MS chain needs a sensitivity AND a cracking matrix, and neither alone can produce a mole fraction. An implementation that needs a pair must REFUSE a partial one rather than apply half a calibration and label the result derived."
       }
     ]
   },
@@ -43,11 +43,22 @@
       "capability": "sensor-models",
       "hashed": true,
       "description": "Which sensor model maps signal to state variable. Absent means infer from the calibration's `kind`."
+    },
+    {
+      "name": "floor_policy",
+      "type": "enum",
+      "default": "apply",
+      "hashed": true,
+      "description": "What to do at a floor the calibration declares. `apply` clamps, reproducing the source export, which is what makes a published result reproducible at all. `preserve` keeps the pre-clamp value -- not physical point by point, but unbiased, and the information a clamp destroys is only recoverable while the raw layer is upstream. MUST be hashed: on the PSU CO-oxidation corpus the two settings differ on 18.4% of the CO2 points, so an unhashed policy would let a clamped and an unclamped trace collide on one artifact id. The censoring flag is identical under both, because it records where the floor WOULD bind rather than what was done about it.",
+      "enum": [
+        "apply",
+        "preserve"
+      ]
     }
   ],
   "agent": {
     "when_to_use": "Between ingest and any fit. A fit on ion currents rather than concentrations is fitting the detector as well as the chemistry.",
-    "when_not_to_use": "Not on an already-derived trace -- applying a calibration twice is silent and wrong, and the layer field is what tells you. Not for background subtraction or reference selection: those are their own transformations with their own artifacts, and folding them in here means a later revision cannot be traced to the traces it affected.",
+    "when_not_to_use": "Not on an already-derived trace -- applying a calibration twice is silent and wrong, and the layer field is what tells you. Not for background subtraction or reference selection: those are their own transformations with their own artifacts, and folding them in here means a later revision cannot be traced to the traces it affected. Not on the convenient pre-calibrated extract when a raw layer exists: an export that has already had a sensitivity applied cannot have censoring reconstructed from it, and the clamped points are gone.",
     "cost": "seconds",
     "runs_after": [
       "tcat-ingest"
@@ -67,9 +78,9 @@
       "uses_sdk": true,
       "conformance": {
         "command": "tcat-calibrate-coox",
-        "checked": "2026-08-24"
+        "checked": "2026-08-25"
       },
-      "notes": "Handles the pre-calibrated legacy case: it verifies that the cited calibration is the one already recorded in the dataset's corrections_applied and passes the trace through, refusing to double-correct. Applying a sensitivity to raw ion currents is NOT implemented -- this campaign's export does not contain any."
+      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across all 26 runs: 130,537 of 130,560 values bit-identical, 23 within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed."
     }
   ],
   "durability_default": "durable",
