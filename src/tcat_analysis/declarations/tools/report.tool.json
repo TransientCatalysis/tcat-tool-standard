@@ -3,15 +3,15 @@
   "name": "tcat-report",
   "prefix": "report",
   "summary": "Generate a TRACE-AI checklist for a publication from accumulated provenance records.",
-  "description": "Run at manuscript time, not on every commit.\n\nTRACE-AI is a reporting standard designed to be filled in at publication; this project needs an operational data model true continuously while three institutions acquire data. Conflating them fails one of two ways: enforce everything per commit and the process becomes intolerable and gets routed around, or enforce nothing until write-up and the fields that had to be captured at acquisition are gone. So data items A1-A4 are enforced in CI, A5 and B2 are required schema fields, B1/B2/B3/B5 are recorded in `model` documents as fits happen, and the rest is assembled here.\n\nThe one behavioural requirement: report gaps AS GAPS. A generated checklist that quietly marks an unexamined item 'N-A' launders an absence into a claim, and it will be believed. When this cannot substantiate an item it must say which item and why, ideally naming the field that would have satisfied it.",
+  "description": "Run at manuscript time, not on every commit.\n\nTRACE-AI is a reporting standard designed to be filled in at publication; this project needs an operational data model true continuously while three institutions acquire data. Conflating them fails one of two ways: enforce everything per commit and the process becomes intolerable and gets routed around, or enforce nothing until write-up and the fields that had to be captured at acquisition are gone. So data items A1-A4 are enforced in CI, A5 and B2 are required schema fields, B1/B2/B3/B5 are recorded in `model` documents as fits happen, and the rest is assembled here.\n\nThe one behavioural requirement: report gaps AS GAPS. A generated checklist that quietly marks an unexamined item 'N-A' launders an absence into a claim, and it will be believed. When this cannot substantiate an item it must say which item and why, ideally naming the field that would have satisfied it.\n\nMUST NOT emit 'N-A'. Every item comes back satisfied with evidence, partial with what is missing named, or a gap with a reason a reader can judge. An item nobody looked at, reported as not-applicable, is how a checklist becomes worse than no checklist -- it launders an absence into a claim.\n\nThe per-item rules are DATA, not code: the data standard ships a claims file alongside the vendored upstream checklist, saying what this project claims and what would substantiate it. That file is what the tool was blocked on, and keeping it as data is what lets a meeting argue with it.",
   "inputs": {
-    "min": 1,
-    "max": 1,
+    "min": 0,
+    "max": 0,
     "roles": [
       {
         "role": "publication",
-        "accepts": "artifact",
-        "description": "The publication record. It enumerates every artifact, dataset, sample, and model the paper rests on, which is what makes the starting set defined rather than guessed."
+        "accepts": "path",
+        "description": "Path to the publication document, passed as --publication rather than --in. The same boundary exception tcat-ingest and tcat-spec have: a manuscript record is AUTHORED, not produced by a tool, so there is no artifact id to pass until this tool mints one. The publication document is also what makes the starting set defined rather than guessed -- 'every artifact this paper rests on' is a field, and provenance is walked backwards from it."
       }
     ]
   },
@@ -37,9 +37,22 @@
       "tcat-fit"
     ]
   },
-  "status": "declared",
-  "blocked_on": "no longer blocked on a conforming tcat-ingest -- tcat-analysis-coox provides one, and the CO-oxidation pipeline now produces real provenance chains to report on. What remains is a decision rather than an implementation: which TRACE-AI items this project claims to satisfy per artifact, and who signs off. The item-by-item split is written down in tcat-data-standard/profiles/trace-ai/enforcement.md.",
-  "implementations": [],
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-analysis-coox",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "language": "python",
+      "install": "pip install -e \".[fit]\"",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-report-coox",
+        "checked": "2026-08-25"
+      },
+      "notes": "Reads a publication document -- a boundary exception like tcat-spec's --spec, since a manuscript record is authored rather than produced -- and walks provenance backwards from every artifact it names. On the real CO-oxidation publication record it reaches 17 artifacts at depth 3 and returns 10 satisfied, 3 partial, 5 gaps.\n\nIT LIVES IN A SPOKE, AND ARGUABLY SHOULD NOT. There is no chemistry in it; it is infrastructure like tcat-provenance, and the data standard's own profiles/trace-ai/enforcement.md says it lives at tcat-analysis/report/trace_ai.py -- in the hub. Two tests here assert the opposite. The disagreement is real and is a meeting item; it was implemented in the spoke so that neither test had to be silently overturned to ship a draft."
+    }
+  ],
   "durability_default": "ephemeral",
   "resumable": false
 }

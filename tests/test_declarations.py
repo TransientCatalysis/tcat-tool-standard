@@ -91,13 +91,23 @@ def test_artifact_prefixes_are_unique(name):
 #: Everything else consumes ids. Adding a third name here needs the same
 #: argument: that the thing genuinely has no id yet, not that a path was
 #: convenient.
-BOUNDARY_TOOLS = {"tcat-ingest", "tcat-spec"}
+#: The only tools permitted to take a path instead of an artifact id. Each is a
+#: place where something ENTERS the system with no id yet, because minting one is
+#: what the tool does:
+#:
+#:   tcat-ingest   measured data      -- the instrument wrote a file
+#:   tcat-spec     a hypothesis       -- someone proposed a mechanism
+#:   tcat-report   a manuscript record -- someone decided what a paper rests on
+#:
+#: Adding a fourth needs the same justification: not "it is convenient to pass a
+#: path" but "there is no id to pass, and this is where one is created".
+BOUNDARY_TOOLS = {"tcat-ingest", "tcat-spec", "tcat-report"}
 
 
 def test_only_the_boundary_tools_accept_a_path():
     """Inputs are artifact ids. A path is meaningful on one machine and says
     nothing about what produced the bytes, so accepting one is a privilege the
-    two boundaries have and nothing else does."""
+    boundaries have and nothing else does."""
     accepting = {
         name for name in ALL_TOOLS
         if any(r.get("accepts") == "path" for r in tool(name)["inputs"]["roles"])
