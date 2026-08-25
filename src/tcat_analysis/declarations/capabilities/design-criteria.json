@@ -88,7 +88,8 @@
       "implementations": [],
       "references": [
         "10.1021/acs.iecr.3c03418"
-      ]
+      ],
+      "notes": "THE PROTOTYPE RECIPE (per AJM, from the Yonge paper's practice): when a parameter's sensitivity is too low, or it is linearly correlated with another, FIX ITS VALUE at the current estimate and design for the rest. The screen is free here: the fit already emits the full parameter covariance, so 'correlated with another' is any |r| above ~0.95 in that matrix, and the real fit's 0.999 pair names its own pinned parameter. Pinning shrinks the information matrix to the determined subspace, which is what makes it invertible without either Yonge's manual sensitivity pre-screen or a prior term -- and it composes with the Bayesian augmentation rather than replacing it. A first DoE campaign for the full-spec smoke test is then: fit -> read the covariance from the ensemble -> pin the degenerate partner(s) -> grid over the PRBS design space -> rank by Ds over the remaining parameters -> refit on the chosen candidate and score predicted-vs-actual."
     }
   ]
 }

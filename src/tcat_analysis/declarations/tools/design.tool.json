@@ -51,7 +51,7 @@
     }
   ],
   "agent": {
-    "when_to_use": "After a fit, to choose the next experiment. Also useful before running anything expensive, to find out whether a planned experiment is informative at all.",
+    "when_to_use": "After a fit, to choose the next experiment. Also useful before running anything expensive, to find out whether a planned experiment is informative at all. On a ridge-dominated fit, pin the low-sensitivity or correlated parameters at their estimates first (the ensemble's covariance names them) and design for the rest -- see the ds-optimal registry entry for the recipe.",
     "when_not_to_use": "Not with an asymptotic ensemble if the criterion needs a sampled posterior -- the criterion refuses rather than silently treating a Laplace approximation as one. Not for comparing protocol families in one call: run it per protocol and rank.",
     "cost": "minutes",
     "prefer_instead": [
