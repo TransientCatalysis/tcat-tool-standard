@@ -25,7 +25,7 @@
     "kind": "uncertainty-ensemble",
     "quantity_change": "none",
     "validates_against": "uncertainty-ensemble",
-    "description": "Parameter samples plus a point estimate, with `method` and `method_family` set so an asymptotic approximation cannot be read as a sampled posterior. A `model` document citing this ensemble is emitted alongside where the fit is a distributable product."
+    "description": "Parameter samples plus a point estimate, with `method` and `method_family` set so an asymptotic approximation cannot be read as a sampled posterior. A `model` document citing this ensemble is emitted alongside where the fit is a distributable product. A `model` document -- the fitted model as a distributable product, validating against the model schema -- is emitted alongside the ensemble in the same artifact. A conscious contract choice: the artifact's KIND stays uncertainty-ensemble, and the product wrapper rides with it the way run reports already do, because splitting them into two artifacts would let a registry list a model whose parameters artifact had been swept."
   },
   "parameters": [
     {
