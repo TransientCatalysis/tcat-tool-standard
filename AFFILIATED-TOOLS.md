@@ -91,7 +91,7 @@ Differentiable solver for stiff DAE-constrained ODEs `ẋ = M f(x)` with a fast 
 | Language | Python / JAX (`jax`, `diffrax`, `equinox`) |
 | License | MIT, declared in `pyproject.toml` |
 | Visibility | **Private.** AJM has access. |
-| Note | Repository is `cqbax`; there is also a private `cspax` with the same description. Ask which is canonical before depending on either. |
+| Note | Repository is `cqbax`; there is also a `cspax` with the same description. **New evidence toward cspax being canonical:** the group's kinetics-identifiability draft (Gusmao & Medford, targeting ACS Catalysis) cites CSPAX at github.com/gusmaogabriels/cspax as its forward solver, with the implicit-function-theorem adjoint (`dx*/dp = -(dg/dx)^-1 dg/dp`, cost independent of parameter count) validated against central finite differences to <=0.1%. Still ask Gusmão to confirm and to state visibility/DOI plans. |
 
 **Where it fits:** the stiff-integration core of `tcat-fit`, and `models/microkinetic.py`. This is the closest match of the three to the specific numerical problem in front of us — its stated primary application is heterogeneous catalysis microkinetic modeling, where surface intermediates equilibrate ~10^18 times faster than the gas phase.
 
@@ -103,6 +103,10 @@ Two properties are directly load-bearing:
 Its README is unusually careful about what it does *not* claim — that a standard BDF on the same formulation is tighter on one benchmark, and that Julia's ForwardDiff beats its adjoint on a 34-parameter Jacobian. Take that at face value when scoping: the value is the combination of on-manifold output, exact differentiability, and extreme-stiffness robustness in one solver, not dominance on any single axis.
 
 ---
+
+### Prior art inside the group, not a spoke candidate
+
+**TAPsolver** (Yonge/Medford, Chem. Eng. J. 2021, 10.1016/j.cej.2021.129377) — the FEniCS/dolfin-adjoint TAP-reactor package under the group's own MBDoE paper (Yonge et al., IECR 2024). Not a candidate spoke for THIS project (TAP is the previous project's modality), but the MBDoE layer on top of it is the closest working precedent for `tcat-design`: sequential greedy loop, 135-candidate grid, Bayesian-augmented inverse-FIM criteria, finite-difference design sensitivities at a 1e-5 multiplier. Its lessons are folded into the design-criteria registry entries; its two structural weaknesses — sensitivity pre-screening to dodge a non-invertible FIM, and finite-difference design sensitivities beside Hessian-based fit uncertainties — are precisely what the JAX forward model here does better (exact `jacfwd` both places, and a Bayesian augmentation instead of pre-screening).
 
 ## How they compose
 

@@ -3,7 +3,7 @@
   "registry": "design-criteria",
   "description": "Design criteria, as plug-ins. The design tool consumes an uncertainty ensemble plus a candidate space; the criterion is a named argument recorded in provenance. So swapping D-optimal for expected information gain is a new artifact rather than a code change, and designs from different criteria are comparable against the same posterior -- which is what makes it possible to find out which criterion is worth using rather than defending whichever one got implemented first.",
   "hashed": true,
-  "notes": "The whole registry is likely INTEGRATION work rather than implementation: discopt-doe already advertises D/A/E-optimality, identifiability, and model discrimination. Its license needs declaring before it can be depended on. See AFFILIATED-TOOLS.md.",
+  "notes": "The whole registry is likely INTEGRATION work rather than implementation: discopt-doe already advertises D/A/E-optimality, identifiability, and model discrimination. Its license needs declaring before it can be depended on. See AFFILIATED-TOOLS.md.\n\nSIGN CONVENTION, fixed here because a mismatch is a silent bug: every criterion in this registry is defined as a MINIMIZATION of a scalar of the inverse Fisher information (the parameter covariance V = F^-1), following the group's own MBDoE paper (Yonge et al., IECR 2024). The equivalent maximize-F phrasing appears in other group work; an implementation must state which it computes, and two spokes disagreeing about the sense would rank candidates in opposite orders while both looking reasonable. Information matrices here are BAYESIAN-AUGMENTED -- F_new + F_current, with the current posterior precision as the prior term -- both because Yonge eq 15 does it and because the raw F is rank-deficient on real data (the first real fit has cond(F) far beyond invertibility), where an unaugmented determinant is identically zero and every candidate ties.",
   "entries": [
     {
       "name": "d-optimal",
@@ -19,7 +19,8 @@
           "status": "sandbox",
           "notes": "Upstream implementation exists. LICENSE MUST BE DECLARED before this can be a dependency."
         }
-      ]
+      ],
+      "notes": "Minimize det(V). THE EMPIRICALLY VALIDATED DEFAULT: Yonge et al. compared predicted-vs-actual information for D, E, and A on TAP data and found the correlation strongest for D, focusing on it thereafter. Two lessons from that paper to build in rather than rediscover: (1) uncertainty reduction SATURATES -- after two designed experiments the all-parameter criterion starts favouring already-well-determined parameters, and some designed experiments then INCREASE uncertainty; the fix is ds-optimal (see that entry). (2) The validation protocol is predicted-vs-actual: plot the predicted determinant against the realized one after refitting on the new data, before trusting the criterion on anything real. Use slogdet, never det: the first real fit's information matrix is near-singular by seven-plus decades."
     },
     {
       "name": "a-optimal",
@@ -50,7 +51,8 @@
           "status": "sandbox",
           "notes": "discopt also advertises identifiability analysis directly, which is load-bearing for M9."
         }
-      ]
+      ],
+      "notes": "Minimize the largest eigenvalue of V -- equivalently maximize the smallest eigenvalue of F, which is the criterion that targets the SLOPPY direction. On a ridge-dominated fit (the real CO-oxidation fit has a 0.999 parameter correlation) that is exactly the direction an experiment should attack, which makes this criterion attractive in principle. TEMPER THAT: Yonge et al. found E the WORST-correlated of the three between predicted and realized information gain on TAP data. Re-validate on this system rather than inheriting either the enthusiasm or the verdict."
     },
     {
       "name": "eig",
@@ -74,6 +76,18 @@
           "status": "sandbox",
           "notes": "Advertises model discrimination -- confirm whether its formulation covers competing mechanisms or only competing models within one structure."
         }
+      ],
+      "notes": "Hunter-Reiner divergence adapted per Yonge et al. eq 19: sigma-weighted squared difference of model predictions, summed over model pairs, gases, and time. CARRY THEIR NEGATIVE RESULT: divergence computed at FIXED parameters overestimates discriminability -- when both mechanisms were REFIT to data from the divergence-designed experiment, BIC no longer correlated with divergence and discrimination failed at every condition explored ('the convolution of parametric and structural uncertainty presents a significant challenge'). Any implementation must therefore be validated in the refit condition and scored against BIC, and the post-hoc BIC ranking the pipeline already produces is the cheap baseline it has to beat."
+    },
+    {
+      "name": "ds-optimal",
+      "description": "Targeted (subset) D-optimality: minimize the determinant of the covariance sub-block for one or a few TARGET parameters, treating the rest as nuisance. The design criterion for 'improve the worst-determined constant' rather than 'improve everything'.",
+      "status": "declared",
+      "needs_sampled_posterior": false,
+      "blocked_on": "the same wrapper d-optimal needs, plus a target-selection convention. Declared on direct evidence rather than speculation: in Yonge et al. (IECR 2024) the all-parameter D-optimal design saturated and failed to improve the worst parameter, while restricting the design to that single parameter reduced its uncertainty by more than an order of magnitude and still improved the others. On the real CO-oxidation fit, where two constants are determined only as a product, targeting the ridge direction is plausibly the only design that buys anything.",
+      "implementations": [],
+      "references": [
+        "10.1021/acs.iecr.3c03418"
       ]
     }
   ]
