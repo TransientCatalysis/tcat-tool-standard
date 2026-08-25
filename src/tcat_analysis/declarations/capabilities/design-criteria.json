@@ -8,16 +8,15 @@
     {
       "name": "d-optimal",
       "description": "Maximise the determinant of the Fisher information -- shrink the overall volume of parameter uncertainty. Cheap, and the standard baseline.",
-      "status": "declared",
+      "status": "available",
       "needs_sampled_posterior": false,
-      "blocked_on": "the ensemble blocker is SATISFIED -- tcat-analysis-coox emits a real one, drawn from the full covariance, on real data. What remains is a decision and a wrapper. The decision: whether to compute the information matrix here or call discopt-doe, which already implements this (its license still needs declaring). The wrapper: a candidate protocol has to be turned into a predicted trace and differentiated w.r.t. the parameters. The coox spoke already has both halves -- a differentiable forward model and jax.jacfwd over it -- so the sensitivity Jacobian is a few lines, not a project.",
       "implementations": [
         {
-          "spoke": "discopt-doe",
-          "repository": "https://github.com/jkitchin/discopt-doe",
-          "license": "none declared",
-          "status": "sandbox",
-          "notes": "Upstream implementation exists. LICENSE MUST BE DECLARED before this can be a dependency."
+          "spoke": "tcat-analysis-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
         }
       ],
       "notes": "Minimize det(V). THE EMPIRICALLY VALIDATED DEFAULT: Yonge et al. compared predicted-vs-actual information for D, E, and A on TAP data and found the correlation strongest for D, focusing on it thereafter. Two lessons from that paper to build in rather than rediscover: (1) uncertainty reduction SATURATES -- after two designed experiments the all-parameter criterion starts favouring already-well-determined parameters, and some designed experiments then INCREASE uncertainty; the fix is ds-optimal (see that entry). (2) The validation protocol is predicted-vs-actual: plot the predicted determinant against the realized one after refitting on the new data, before trusting the criterion on anything real. Use slogdet, never det: the first real fit's information matrix is near-singular by seven-plus decades."
@@ -27,7 +26,7 @@
       "description": "Minimise the trace of the covariance -- shrink average parameter variance. Differs from D-optimal when parameters are strongly correlated, which for kinetic parameters is the normal case rather than the exception.",
       "status": "declared",
       "needs_sampled_posterior": false,
-      "blocked_on": "same as d-optimal: the ensemble exists now. A-optimality is trace of the inverse information matrix rather than its determinant, so it is one line different from d-optimal once the Jacobian is in hand.",
+      "blocked_on": "nothing but a line of code: d-optimal and e-optimal are implemented in tcat-analysis-coox and A-optimality is the trace of the same posterior covariance. Left declared because nothing has asked for it, and an unused criterion is a criterion nobody has validated.",
       "implementations": [
         {
           "spoke": "discopt-doe",
@@ -40,16 +39,15 @@
     {
       "name": "e-optimal",
       "description": "Maximise the smallest eigenvalue -- attack the worst-constrained direction. The right criterion when the goal is identifiability, and therefore the one most aligned with milestone M9.",
-      "status": "declared",
+      "status": "available",
       "needs_sampled_posterior": false,
-      "blocked_on": "same as d-optimal: the ensemble exists now. E-optimality is the smallest eigenvalue of the information matrix -- again one line different, and the most relevant of the three here, because the fit's 0.999 parameter correlation means the worst-determined DIRECTION is the thing to improve.",
       "implementations": [
         {
-          "spoke": "discopt-doe",
-          "repository": "https://github.com/jkitchin/discopt-doe",
-          "license": "none declared",
-          "status": "sandbox",
-          "notes": "discopt also advertises identifiability analysis directly, which is load-bearing for M9."
+          "spoke": "tcat-analysis-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
         }
       ],
       "notes": "Minimize the largest eigenvalue of V -- equivalently maximize the smallest eigenvalue of F, which is the criterion that targets the SLOPPY direction. On a ridge-dominated fit (the real CO-oxidation fit has a 0.999 parameter correlation) that is exactly the direction an experiment should attack, which makes this criterion attractive in principle. TEMPER THAT: Yonge et al. found E the WORST-correlated of the three between predicted and realized information gain on TAP data. Re-validate on this system rather than inheriting either the enthusiasm or the verdict."
@@ -82,10 +80,17 @@
     {
       "name": "ds-optimal",
       "description": "Targeted (subset) D-optimality: minimize the determinant of the covariance sub-block for one or a few TARGET parameters, treating the rest as nuisance. The design criterion for 'improve the worst-determined constant' rather than 'improve everything'.",
-      "status": "declared",
+      "status": "available",
       "needs_sampled_posterior": false,
-      "blocked_on": "the same wrapper d-optimal needs, plus a target-selection convention. Declared on direct evidence rather than speculation: in Yonge et al. (IECR 2024) the all-parameter D-optimal design saturated and failed to improve the worst parameter, while restricting the design to that single parameter reduced its uncertainty by more than an order of magnitude and still improved the others. On the real CO-oxidation fit, where two constants are determined only as a product, targeting the ridge direction is plausibly the only design that buys anything.",
-      "implementations": [],
+      "implementations": [
+        {
+          "spoke": "tcat-analysis-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
+        }
+      ],
       "references": [
         "10.1021/acs.iecr.3c03418"
       ],

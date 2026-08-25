@@ -64,10 +64,23 @@
       "tcat-ingest"
     ]
   },
-  "status": "declared",
-  "blocked_on": "the downstream-of-a-working-fit blocker is SATISFIED: tcat-fit is conforming and emits a real uncertainty ensemble, drawn from the full covariance, on real data. Two things remain, one a decision and one small. The decision: implement the criteria here or integrate discopt-doe, which already provides D/A/E-optimality, identifiability, and model discrimination -- and whose license still needs declaring before anything can depend on it. The small thing: scoring a candidate needs the sensitivity of its predicted response to the parameters, and tcat-analysis-coox already has a differentiable forward model plus jax.jacfwd over it, so that Jacobian is a wrapper rather than new numerics. Worth doing E-optimality first: the fit's 0.999 parameter correlation means the worst-determined direction is what an experiment should target, and D-optimality's determinant would be dominated by it.",
-  "implementations": [],
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-analysis-coox",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "status": "conforming",
+      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off.",
+      "language": "python",
+      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-design-coox",
+        "checked": "2026-08-25"
+      }
+    }
+  ],
   "durability_default": "durable",
   "resumable": false,
-  "notes": "Two cheap pre-design diagnostics from the group's identifiability draft, worth implementing alongside any criterion. (1) Dynamic Information Ratio: max |y(c) - y(c_end)| / sigma over a candidate's predicted observables -- a candidate whose observables never move more than ~1 sigma cannot identify anything, and computing DIR needs only the forward model. (2) Ds-gain ratio per target parameter: a predicted gain of exactly 1.000 is a machine-checkable proof an experiment is predetermined to be uninformative for that parameter, before anyone runs it. The draft's SSITKA example gained exactly 1.000 for a barrier at every temperature tested."
+  "notes": "Two cheap pre-design diagnostics from the group's identifiability draft, worth implementing alongside any criterion. (1) Dynamic Information Ratio: max |y(c) - y(c_end)| / sigma over a candidate's predicted observables -- a candidate whose observables never move more than ~1 sigma cannot identify anything, and computing DIR needs only the forward model. (2) Ds-gain ratio per target parameter: a predicted gain of exactly 1.000 is a machine-checkable proof an experiment is predetermined to be uninformative for that parameter, before anyone runs it. The draft's SSITKA example gained exactly 1.000 for a barrier at every temperature tested.\n\nVALIDATED BY A CLOSED LOOP, not by assertion: pipeline/run_doe_loop.py in the implementing spoke designs, simulates the designed experiment through the real ingest/calibrate/fit chain, and scores predicted against realized information gain -- Yonge's protocol. First result on the real B29 posterior: the ORDERING holds (the top-ranked candidate delivered more information than the bottom-ranked one), while absolute magnitudes do not, because the refit moved 1.5-2.5 decades from the point the Fisher prediction was evaluated at. That drift is measured and reported rather than assumed away, and it is the local design's validity condition made visible."
 }
