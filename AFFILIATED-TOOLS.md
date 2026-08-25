@@ -82,7 +82,17 @@ Two things to carry forward from it regardless of who wraps what:
 - **Only three of eight rate constants came out identifiable** (95% interval half-width under 0.5 decades). M9 asks for at least three with uncertainty bounds, so that is uncomfortably close to the line on data that is cleaner than what M9 will be judged on.
 - **The fitted site-count factor disagrees with CO chemisorption by 3.5×** (~50 nmol against 14 nmol), unresolved. Whatever wraps this inherits that discrepancy.
 
-### [`cqbax`](https://github.com/gusmaogabriels/cqbax) (CSPAX) — Gabriel Gusmão
+### The Gusmão differentiable-DAE solver (`cqbax`/`cspax` — NAME UNSETTLED) — Gabriel Gusmão
+
+**Naming rule (AJM, 2026-08-25):** the package name is unsettled — the private
+repo is `cqbax`, the identifiability draft publicly cites `cspax`, and Gusmão has
+not said which is canonical. Until he does: refer to it in prose as **"the Gusmão
+differentiable-DAE solver"**, never bind a dependency, import, spoke command
+name, or capability `implementations.spoke` value to either spelling, and treat
+every existing occurrence of either string as a placeholder for one future
+search-and-replace (grep `cqbax\|cspax` — today it appears in 11 files, all
+prose and registry notes, no code). A spoke wrapping it should be named for what
+it does (`tcat-fit-dae` or similar), not for the package.
 
 Differentiable solver for stiff DAE-constrained ODEs `ẋ = M f(x)` with a fast algebraic pseudo-steady-state block, in JAX. Re-solves the algebraic constraint inside the right-hand side ("PSSH-on-RHS"), with an SVD-conditioned Newton inner solve, and provides exact forward- and reverse-mode gradients through the constrained manifold via the implicit function theorem.
 
