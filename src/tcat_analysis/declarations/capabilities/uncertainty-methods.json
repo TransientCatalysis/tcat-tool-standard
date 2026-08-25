@@ -14,18 +14,16 @@
     {
       "name": "laplace",
       "description": "Gaussian approximation from the curvature at the optimum. Cheapest useful uncertainty for a stiff-ODE fit.",
-      "status": "declared",
+      "status": "available",
       "family": "asymptotic",
-      "blocked_on": "a fitting body to take the curvature of. Not blocked on data -- the ensemble container it returns is implemented and tested, so this is the shortest path from a working fit to a usable uncertainty.",
-      "notes": "Honest caveats, worth recording before the code exists because they are easy to forget once it does. It is a local quadratic approximation, and kinetic posteriors are routinely banana-shaped from rate-constant correlations, so it will understate that badly. It needs the Hessian at the optimum, which for a stiff ODE means adjoint sensitivities or finite differences whose step size is its own problem. And it says nothing about identifiability: three parameters with a flat direction between them give a near-singular Hessian and an ensemble that looks confident in exactly the direction it should not.",
+      "notes": "Honest caveats, worth recording before the code exists because they are easy to forget once it does. It is a local quadratic approximation, and kinetic posteriors are routinely banana-shaped from rate-constant correlations, so it will understate that badly. It needs the Hessian at the optimum, which for a stiff ODE means adjoint sensitivities or finite differences whose step size is its own problem. And it says nothing about identifiability: three parameters with a flat direction between them give a near-singular Hessian and an ensemble that looks confident in exactly the direction it should not.\n\nKNOWN LIMIT, and it bites on the first real fit: an asymptotic approximation about the optimum describes local curvature, not the posterior, and it says nothing about a parameter whose likelihood is flat along a ridge. On the PSU CO-oxidation fit the largest parameter correlation is 0.999 -- two constants determined essentially only as a product -- so marginal intervals look tight while the pair is undetermined. Answering M9 honestly needs profile_likelihood or a sampled method, not this.",
       "implementations": [
         {
-          "spoke": "pounce",
-          "repository": "https://github.com/jkitchin/pounce",
-          "install": "pip install pounce-solver",
-          "license": "EPL-2.0",
-          "status": "sandbox",
-          "notes": "Its post-optimal sensitivity support is directly what this needs."
+          "spoke": "tcat-analysis-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "Delta-method covariance s^2 * pinv(J^T J) in log10 space, from an analytic jax.jacfwd Jacobian at the optimum. The ensemble is drawn from the FULL covariance -- an early version drew each parameter independently, which has correct marginals and silently discards the correlation structure that experiment design consumes."
         }
       ]
     },
@@ -42,7 +40,7 @@
       "description": "Profile the likelihood along each parameter. Slower than Laplace and the right answer for identifiability.",
       "status": "declared",
       "family": "asymptotic",
-      "blocked_on": "a fitting body, and a decision on the step and stopping rule for each profile. Expensive: it is one constrained re-fit per parameter per grid point, so it needs the fit to be fast before it is practical.",
+      "blocked_on": "nothing external. It is the M9 answer and the evidence for needing it is now in hand: the Laplace fit on real data returns a 0.999 parameter correlation, so marginal intervals are not a defensible identifiability criterion. Needs a re-optimisation of the remaining constants at each point on a scan of one -- roughly the existing fit loop wrapped in a scan, with the scanned constant pinned.",
       "notes": "Milestone M9 is stated in terms of IDENTIFIABLE rate constants with uncertainty bounds. This is what answers that; Laplace is the fast path for design."
     },
     {
