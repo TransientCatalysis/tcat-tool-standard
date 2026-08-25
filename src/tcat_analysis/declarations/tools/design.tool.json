@@ -65,7 +65,7 @@
     ]
   },
   "status": "declared",
-  "blocked_on": "criteria cannot be tested against a posterior that does not exist, so this is downstream of a working tcat-fit. Note that `discopt-doe` already implements D/A/E-optimality, identifiability, and model discrimination -- so this is likely integration work rather than implementation. Its license needs declaring first.",
+  "blocked_on": "the downstream-of-a-working-fit blocker is SATISFIED: tcat-fit is conforming and emits a real uncertainty ensemble, drawn from the full covariance, on real data. Two things remain, one a decision and one small. The decision: implement the criteria here or integrate discopt-doe, which already provides D/A/E-optimality, identifiability, and model discrimination -- and whose license still needs declaring before anything can depend on it. The small thing: scoring a candidate needs the sensitivity of its predicted response to the parameters, and tcat-analysis-coox already has a differentiable forward model plus jax.jacfwd over it, so that Jacobian is a wrapper rather than new numerics. Worth doing E-optimality first: the fit's 0.999 parameter correlation means the worst-determined direction is what an experiment should target, and D-optimality's determinant would be dominated by it.",
   "implementations": [],
   "durability_default": "durable",
   "resumable": false

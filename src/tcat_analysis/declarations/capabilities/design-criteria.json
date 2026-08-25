@@ -4,14 +4,13 @@
   "description": "Design criteria, as plug-ins. The design tool consumes an uncertainty ensemble plus a candidate space; the criterion is a named argument recorded in provenance. So swapping D-optimal for expected information gain is a new artifact rather than a code change, and designs from different criteria are comparable against the same posterior -- which is what makes it possible to find out which criterion is worth using rather than defending whichever one got implemented first.",
   "hashed": true,
   "notes": "The whole registry is likely INTEGRATION work rather than implementation: discopt-doe already advertises D/A/E-optimality, identifiability, and model discrimination. Its license needs declaring before it can be depended on. See AFFILIATED-TOOLS.md.",
-
   "entries": [
     {
       "name": "d-optimal",
       "description": "Maximise the determinant of the Fisher information -- shrink the overall volume of parameter uncertainty. Cheap, and the standard baseline.",
       "status": "declared",
       "needs_sampled_posterior": false,
-      "blocked_on": "a working fit emitting a real ensemble; criteria cannot be tested against a posterior that does not exist",
+      "blocked_on": "the ensemble blocker is SATISFIED -- tcat-analysis-coox emits a real one, drawn from the full covariance, on real data. What remains is a decision and a wrapper. The decision: whether to compute the information matrix here or call discopt-doe, which already implements this (its license still needs declaring). The wrapper: a candidate protocol has to be turned into a predicted trace and differentiated w.r.t. the parameters. The coox spoke already has both halves -- a differentiable forward model and jax.jacfwd over it -- so the sensitivity Jacobian is a few lines, not a project.",
       "implementations": [
         {
           "spoke": "discopt-doe",
@@ -27,9 +26,14 @@
       "description": "Minimise the trace of the covariance -- shrink average parameter variance. Differs from D-optimal when parameters are strongly correlated, which for kinetic parameters is the normal case rather than the exception.",
       "status": "declared",
       "needs_sampled_posterior": false,
-      "blocked_on": "a working fit emitting a real ensemble",
+      "blocked_on": "same as d-optimal: the ensemble exists now. A-optimality is trace of the inverse information matrix rather than its determinant, so it is one line different from d-optimal once the Jacobian is in hand.",
       "implementations": [
-        { "spoke": "discopt-doe", "repository": "https://github.com/jkitchin/discopt-doe", "license": "none declared", "status": "sandbox" }
+        {
+          "spoke": "discopt-doe",
+          "repository": "https://github.com/jkitchin/discopt-doe",
+          "license": "none declared",
+          "status": "sandbox"
+        }
       ]
     },
     {
@@ -37,10 +41,15 @@
       "description": "Maximise the smallest eigenvalue -- attack the worst-constrained direction. The right criterion when the goal is identifiability, and therefore the one most aligned with milestone M9.",
       "status": "declared",
       "needs_sampled_posterior": false,
-      "blocked_on": "a working fit emitting a real ensemble",
+      "blocked_on": "same as d-optimal: the ensemble exists now. E-optimality is the smallest eigenvalue of the information matrix -- again one line different, and the most relevant of the three here, because the fit's 0.999 parameter correlation means the worst-determined DIRECTION is the thing to improve.",
       "implementations": [
-        { "spoke": "discopt-doe", "repository": "https://github.com/jkitchin/discopt-doe", "license": "none declared", "status": "sandbox",
-          "notes": "discopt also advertises identifiability analysis directly, which is load-bearing for M9." }
+        {
+          "spoke": "discopt-doe",
+          "repository": "https://github.com/jkitchin/discopt-doe",
+          "license": "none declared",
+          "status": "sandbox",
+          "notes": "discopt also advertises identifiability analysis directly, which is load-bearing for M9."
+        }
       ]
     },
     {
@@ -48,7 +57,7 @@
       "description": "Expected information gain: expected KL divergence from prior to posterior. Principled, makes no Gaussian assumption, and expensive -- it needs the full sample, which is exactly why ensembles store the sample rather than a summary.",
       "status": "declared",
       "needs_sampled_posterior": true,
-      "blocked_on": "a working fit emitting a SAMPLED ensemble, plus a nested-Monte-Carlo budget decision",
+      "blocked_on": "still genuinely blocked, and now for a sharper reason. It needs a SAMPLED posterior; what exists is a Laplace ensemble, which is asymptotic. Drawing nested Monte Carlo from an asymptotic approximation would compute an expected information gain about a Gaussian that the data never justified -- on this fit especially, where the likelihood is flat along a ridge. Needs a sampler first, plus a nested-Monte-Carlo budget decision.",
       "notes": "No upstream match: discopt-doe is Fisher-information based, so expected information gain over a sample needs its own path."
     },
     {
@@ -56,10 +65,15 @@
       "description": "Maximise predicted divergence between competing MECHANISMS rather than shrinking parameters within one. The criterion that matches a mechanism objective, and the one least served by standard MBDoE tooling.",
       "status": "declared",
       "needs_sampled_posterior": true,
-      "blocked_on": "a working fit, and at least two candidate mechanisms to discriminate between",
+      "blocked_on": "BOTH blockers are satisfied: there is a working fit and there are two real candidate mechanisms, fitted and ranked on the same data. What remains is choosing the criterion -- the pipeline currently discriminates post hoc by BIC on data already collected, whereas this entry is about designing the experiment that would best SEPARATE two mechanisms. That needs a divergence between their predicted responses over candidate protocols, which the existing forward model can produce directly.",
       "implementations": [
-        { "spoke": "discopt-doe", "repository": "https://github.com/jkitchin/discopt-doe", "license": "none declared", "status": "sandbox",
-          "notes": "Advertises model discrimination -- confirm whether its formulation covers competing mechanisms or only competing models within one structure." }
+        {
+          "spoke": "discopt-doe",
+          "repository": "https://github.com/jkitchin/discopt-doe",
+          "license": "none declared",
+          "status": "sandbox",
+          "notes": "Advertises model discrimination -- confirm whether its formulation covers competing mechanisms or only competing models within one structure."
+        }
       ]
     }
   ]

@@ -32,7 +32,7 @@
       "description": "Resampling. More expensive than Laplace and more trustworthy: no quadratic assumption, so it can represent the banana-shaped posteriors rate-constant correlations produce.",
       "status": "declared",
       "family": "resampled",
-      "blocked_on": "a fitting body, and a decision on the resampling unit -- block bootstrap over PRBS periods versus residual bootstrap. Point resampling is not an option, for the reason in the notes.",
+      "blocked_on": "the fitting-body blocker is satisfied. What remains is the decision that was always the substance here: the resampling unit. Block bootstrap over PRBS periods versus residual bootstrap. Point resampling is not an option, for the reason in the notes. Cost is a loop around the existing fit, so it is mostly compute -- and at roughly 30 s per campaign fit, a few hundred resamples is hours, not minutes, which is itself part of the decision.",
       "notes": "The transient-kinetics-specific trap: NAIVE RESAMPLING OF TIME POINTS IS WRONG. A PRBS trace is autocorrelated, so resampling individual points destroys the temporal structure carrying the kinetic information and produces cheerfully tight, meaningless intervals. The unit of resampling is a block -- plausibly one PRBS period -- or a residual bootstrap preserving the model's own dynamics. This interacts with batch_id and lineage_id: resampling must respect the same grouping that prevents leakage in a split, for the same reason."
     },
     {
@@ -48,21 +48,21 @@
       "description": "Hamiltonian Monte Carlo. A genuinely sampled posterior.",
       "status": "declared",
       "family": "sampled",
-      "blocked_on": "a DIFFERENTIABLE forward model -- which is what makes cqbax's exact adjoint gradients the enabling piece rather than a nicety, since finite differences through a stiff DAE solver are both expensive and unreliable."
+      "blocked_on": "LESS blocked than this entry claimed. It said a differentiable forward model was needed and named cqbax's adjoint gradients as the enabling piece. tcat-analysis-coox now has a differentiable forward model: the backward-Euler integrator runs under jax.lax.scan and is already differentiated with jax.jacfwd in the fitter. Reverse-mode through the scan is what a sampler wants and JAX supports it. cqbax remains the better answer at scale, because adjoint cost is independent of parameter count, but it is no longer the gate. The real remaining question is whether a posterior over a likelihood this ridged is worth sampling before the ridge is understood."
     },
     {
       "name": "nuts",
       "description": "No-U-Turn sampler. HMC with automatic step-size and trajectory-length adaptation.",
       "status": "declared",
       "family": "sampled",
-      "blocked_on": "a differentiable forward model, same as hmc. Preferred over plain hmc once one exists, because it removes the step-size and trajectory-length tuning that otherwise dominates the effort."
+      "blocked_on": "same as hmc: a differentiable forward model exists in tcat-analysis-coox, so this is no longer gated on cqbax. Preferred over plain hmc once either is attempted, because it removes the step-size and trajectory-length tuning that otherwise dominates the effort."
     },
     {
       "name": "ensemble_mcmc",
       "description": "Affine-invariant ensemble sampler. No gradients required, which makes it the fallback when the forward model is not differentiable.",
       "status": "declared",
       "family": "sampled",
-      "blocked_on": "a fitting body. The fallback when the forward model is not differentiable, since it needs no gradients -- at the cost of scaling badly past roughly ten parameters, which a microkinetic model will exceed."
+      "blocked_on": "the fitting-body blocker is satisfied. Remains the fallback for a non-differentiable forward model, which this spoke's is not -- so it is now the least interesting of the sampled methods here, not the most accessible. Still scales badly past roughly ten parameters, which the reversible mechanism already reaches at nine constants plus a scale factor."
     }
   ]
 }
