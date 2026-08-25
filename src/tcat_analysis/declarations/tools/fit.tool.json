@@ -3,7 +3,7 @@
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
-  "description": "Dispatches over the graded palette, from neural ODEs to reduced microkinetic models. WHAT is fitted is an input artifact -- a model-spec at position 0 -- not a code path and not a name in a registry. So swapping a mechanism is `--in <other id>`, comparing two is running this twice, and both fits stay in the store with the provenance chain recording which hypothesis produced which result. A mechanism proposed by a discovery run is registered and fitted like any other; nothing has to be added to the hub for it to exist.\n\nEmits a SAMPLE, not a summary. Even a maximum-likelihood fit emits its point estimate plus a Laplace or bootstrap ensemble in the same shape a sampler would use, so experiment design consumes one shape regardless of how the fit was done and there is no need for two design pathways. A covariance matrix is a derived summary artifact, because Gaussian summaries discard exactly the correlation structure design needs.\n\nStiff integration, and resumable. A killed solver must never poison the cache with a partial artifact under a valid id -- that failure is silent and it propagates, which makes it the worst one available. The contract's atomic commit provides this; an implementation must not work around it by writing into the store directly.",
+  "description": "Dispatches over the graded palette, from neural ODEs to reduced microkinetic models. WHAT is fitted is an input artifact -- a model-spec at position 0 -- not a code path and not a name in a registry. So swapping a mechanism is `--in <other id>`, comparing two is running this twice, and both fits stay in the store with the provenance chain recording which hypothesis produced which result. A mechanism proposed by a discovery run is registered and fitted like any other; nothing has to be added to the hub for it to exist.\n\nEmits a SAMPLE, not a summary. Even a maximum-likelihood fit emits its point estimate plus a Laplace or bootstrap ensemble in the same shape a sampler would use, so experiment design consumes one shape regardless of how the fit was done and there is no need for two design pathways. A covariance matrix is a derived summary artifact, because Gaussian summaries discard exactly the correlation structure design needs.\n\nStiff integration, and resumable. A killed solver must never poison the cache with a partial artifact under a valid id -- that failure is silent and it propagates, which makes it the worst one available. The contract's atomic commit provides this; an implementation must not work around it by writing into the store directly.\n\nMust read the CENSORING a dataset declares on the channel it fits. A clamped point is not a measurement, and an implementation that cannot tell the difference reports narrower intervals than the data support -- silently, and in the direction that flatters the result. Reading the declaration is not optional even for an implementation that then chooses to ignore it: the choice has to be recorded and hashed.",
   "inputs": {
     "min": 2,
     "max": null,
@@ -70,6 +70,17 @@
       "hashed": false,
       "hashed_exception_reason": "A fit resumed from hour six and one run straight through are the SAME computation and must land on the same id. Hashing the checkpoint would silently fork the result space and the cache would stop meaning anything.",
       "description": "Artifact id of an ephemeral checkpoint to resume from."
+    },
+    {
+      "name": "censoring",
+      "type": "enum",
+      "enum": [
+        "ignore",
+        "one_sided"
+      ],
+      "default": "ignore",
+      "hashed": true,
+      "description": "How to score a residual at an observation the upstream dataset declares CENSORED -- a value that is a bound rather than a measurement. `ignore` treats the bound as exact, which is what ordinary least squares does and what biases the estimate toward it: a censored point can be missed from above but never from below, so the pull does not average out. `one_sided` penalises only predictions ABOVE the bound, which is what the datum asserts. MUST be hashed: on the PSU CO-oxidation corpus 18.4% of the fitted channel is censored, and the two treatments give materially different confidence intervals, so an unhashed choice would let them collide on one artifact id. A fit MUST report which treatment it used and, under `ignore`, MUST say that it is treating bounds as measurements -- an uncertainty computed over censored data without that statement claims a precision the instrument did not deliver."
     }
   ],
   "agent": {
