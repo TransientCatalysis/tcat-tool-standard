@@ -3,7 +3,7 @@
   "name": "tcat-design",
   "prefix": "design",
   "summary": "Score and rank candidate experiments against an uncertainty ensemble using a named criterion.",
-  "description": "Consumes an uncertainty ensemble plus a candidate experiment space; the criterion is a named argument recorded in provenance.\n\nThe consequence is worth stating plainly: swapping D-optimal for expected information gain is a NEW ARTIFACT, not a code change. Designs from different criteria become comparable against the same posterior, which is what makes it possible to find out which criterion is worth using rather than defending whichever got implemented first.\n\nA candidate experiment is a named PROTOCOL plus its parameters, never a raw time series. Transient experiments make the design space a function space, since one of the knobs is when transients fire -- but real transient experiments are parameterised, so the parameterisation is the representation. The protocol object emitted here is the same object stored alongside the executed data, which is what makes closing the loop plumbing rather than translation.\n\nOptimises WITHIN one protocol at a time. Comparing across protocols is running the criterion per protocol and ranking, which answers the question for far less machinery than a single objective over a union of differently-shaped parameter spaces.",
+  "description": "Consumes an uncertainty ensemble plus a candidate experiment space; the criterion is a named argument recorded in provenance.\n\nThe consequence is worth stating plainly: swapping D-optimal for expected information gain is a NEW ARTIFACT, not a code change. Designs from different criteria become comparable against the same posterior, which is what makes it possible to find out which criterion is worth using rather than defending whichever got implemented first.\n\nA candidate experiment is a named PROTOCOL plus its parameters, never a raw time series. Transient experiments make the design space a function space, since one of the knobs is when transients fire -- but real transient experiments are parameterised, so the parameterisation is the representation. The protocol object emitted here is the same object stored alongside the executed data, which is what makes closing the loop plumbing rather than translation.\n\nOptimises WITHIN one protocol at a time. Comparing across protocols is running the criterion per protocol and ranking, which answers the question for far less machinery than a single objective over a union of differently-shaped parameter spaces.\n\nAgainst an arrhenius-detailed-balance posterior, TEMPERATURE becomes a design variable: (log10A, Ea, dH, dS) predict every temperature, dH and dS are separated by the slope of dG against T, and the Ds targets default to the thermochemistry block -- the physical constants are the deliverable, so an all-parameter criterion would spend the budget on pre-exponentials. Only ds-optimal is implemented for that posterior; the report carries the ranking, a greedy multi-run sequence, and predicted tau-honest interval widths.",
   "inputs": {
     "min": 1,
     "max": 2,
@@ -100,6 +100,11 @@
           "hashed_choices": [
             "criterion"
           ]
+        },
+        {
+          "name": "thermo posterior path",
+          "module": "tcat_coox/campaign.py",
+          "summary": "Ds over the (dH, dS) block with temperature in the candidate grid; zero-curvature targets dropped visibly; greedy sequence against the accumulating posterior."
         }
       ]
     }

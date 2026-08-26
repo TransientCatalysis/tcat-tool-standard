@@ -95,11 +95,12 @@ class Ensemble:
                 raise EnsembleError(
                     f"sample row {i} has {len(row)} values but there are {n} parameters"
                 )
-        if self.parameter_transform not in ("none", "log10", "ln"):
+        if self.parameter_transform not in ("none", "log10", "ln", "mixed"):
             raise EnsembleError(
                 f"unknown parameter_transform {self.parameter_transform!r}. Kinetic "
                 "parameters are routinely fit in log space; leaving that implicit is a "
-                "reliable way to be wrong by orders of magnitude."
+                "reliable way to be wrong by orders of magnitude. 'mixed' means "
+                "per-parameter -- read parameter_units."
             )
         if self.method not in METHOD_FAMILIES:
             raise EnsembleError(
