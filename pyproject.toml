@@ -41,6 +41,7 @@ dev = ["pytest>=7"]
 tcat-tools = "tcat_analysis.cli:tools_main"
 tcat-conform = "tcat_analysis.cli:conform_main"
 tcat-provenance = "tcat_analysis.tools.provenance:main"
+tcat-diagram = "tcat_analysis.tools.diagram:main"
 tcat-store = "tcat_analysis.tools.store_cli:main"
 
 [project.urls]
