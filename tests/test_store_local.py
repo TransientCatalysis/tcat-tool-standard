@@ -19,7 +19,7 @@ from tcat_analysis.sdk.store import ArtifactStore, LocalStore
 
 
 def _stage(store, aid, *, durability="durable", payload=b"x", tool="tcat-ingest",
-           inputs=(), parameters=None):
+           inputs=(), parameters=None, replace=False):
     with store.staging() as work:
         (work / "data.csv").write_bytes(payload)
         prov.write_record(
@@ -33,7 +33,7 @@ def _stage(store, aid, *, durability="durable", payload=b"x", tool="tcat-ingest"
             ),
             work,
         )
-        store.put(work, aid, durability=durability)
+        store.put(work, aid, durability=durability, replace=replace)
 
 
 # ---- the interface ----------------------------------------------------
@@ -195,6 +195,20 @@ def test_committing_the_same_id_twice_is_a_no_op(store):
     first = (store.get(aid) / "data.csv").read_bytes()
     _stage(store, aid, payload=b"second")
     assert (store.get(aid) / "data.csv").read_bytes() == first
+
+
+def test_a_forced_commit_replaces_the_committed_payload(store):
+    """--force promises recompute-and-replace. Without replace semantics a forced
+    run recomputes and then silently keeps the stale payload, which is the one
+    way a tool bug fix cannot reach the store."""
+    aid = "canon-x-2026-08-20-abc123"
+    _stage(store, aid, payload=b"buggy")
+    _stage(store, aid, payload=b"fixed", replace=True)
+    assert (store.get(aid) / "data.csv").read_bytes() == b"fixed"
+    assert store.exists(aid)
+    leftovers = [p.name for p in store.get(aid).parent.iterdir()
+                 if p.name.startswith(".")]
+    assert leftovers == []
 
 
 # ---- maintenance ------------------------------------------------------

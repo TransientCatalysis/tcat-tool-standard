@@ -50,6 +50,39 @@ from .store import ArtifactStore, LocalStore
 from ..version import __version__
 
 
+def same_computation(store: "ArtifactStore", aid: str) -> str | None:
+    """The committed id that IS this computation, or None.
+
+    The hash covers tool, version, ordered inputs, and canonical parameters;
+    the date records only the day the work happened to run and is deliberately
+    unhashed. Without this lookup the cache silently expires at midnight:
+    every root artifact re-mints under the new date, every consumer's hash
+    shifts with its input id strings, and an unchanged pipeline recomputes end
+    to end -- observed as a 19-minute five-fit rerun that forked day-stamped
+    duplicates of identical results.
+
+    When identity-equal duplicates already exist (that rerun left some), the
+    OLDEST is returned even over an exact string match: it is the id every
+    downstream record already cites, so reruns converge back onto the
+    canonical chain instead of propagating the fork.
+    """
+    try:
+        want = parse_artifact_id(aid)
+    except ValueError:
+        return None
+    matches = []
+    for existing in store.iter_ids(prefix=want.tool):
+        try:
+            got = parse_artifact_id(existing)
+        except ValueError:
+            continue
+        if (got.name, got.short_hash) == (want.name, want.short_hash):
+            matches.append(existing)
+    # Identity-equal ids differ only in the date segment, so the string
+    # minimum is the earliest mint.
+    return min(matches) if matches else None
+
+
 class ToolError(Exception):
     """A tool failed in a way the user can act on. Printed without a traceback."""
 
@@ -228,9 +261,10 @@ class Tool:
         p.add_argument(
             "--force",
             action="store_true",
-            help="recompute even on a cache hit. Almost never right: an identical id "
-                 "means an identical computation. Use it to test the tool, not to fix "
-                 "a wrong result -- a wrong result means the hash is missing an input.",
+            help="recompute even on a cache hit, replacing the committed artifact. "
+                 "Almost never right: an identical id means an identical computation. "
+                 "Use it to test the tool, not to fix a wrong result -- a wrong result "
+                 "means the hash is missing an input.",
         )
         p.add_argument("--version", action="version", version=f"{self.name} {__version__}")
         if self.add_arguments:
@@ -331,16 +365,22 @@ class Tool:
             # The one mode that always works, including for stubs. It is what makes
             # a pipeline plannable: ids can be computed and staged for before any
             # expensive work is scheduled.
-            cached = store.exists(aid)
-            print(f"would {'reuse cached' if cached else 'compute'} {aid}", file=sys.stderr)
-            print(aid)
+            hit = same_computation(store, aid)
+            print(f"would {'reuse cached ' + hit if hit else 'compute ' + aid}",
+                  file=sys.stderr)
+            print(hit or aid)
             return 0
 
-        if store.exists(aid) and not args.force:
-            # Caching, for free. An identical id is an identical computation.
-            print(f"cache hit: {aid}", file=sys.stderr)
-            print(aid)
-            return 0
+        if not args.force:
+            # Caching, for free. An identical id is an identical computation --
+            # and so is the same hash under another mint date, which is why the
+            # lookup goes by identity rather than the exact string.
+            hit = same_computation(store, aid)
+            if hit:
+                note = "" if hit == aid else " (same computation, other mint date)"
+                print(f"cache hit: {hit}{note}", file=sys.stderr)
+                print(hit)
+                return 0
 
         if self.run is None:
             raise ToolError(
@@ -389,7 +429,7 @@ class Tool:
             )
             prov.write_record(record, workdir)
 
-            store.put(workdir, aid, durability=durability)
+            store.put(workdir, aid, durability=durability, replace=args.force)
             # The staging context would delete workdir on exit; put() renamed it
             # away already, so recreate the (now absent) path is unnecessary --
             # but guard against a copy-based put leaving it behind.

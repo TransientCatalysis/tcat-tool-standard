@@ -96,7 +96,8 @@ class LocalStore:
             )
         return self.path_for(artifact_id)
 
-    def put(self, path: Path, artifact_id: str, *, durability: str) -> None:
+    def put(self, path: Path, artifact_id: str, *, durability: str,
+            replace: bool = False) -> None:
         """Commit a directory of bytes under an id, atomically.
 
         ``path`` is moved, not copied, when it is already on the store's
@@ -121,24 +122,43 @@ class LocalStore:
             )
 
         target = self.path_for(artifact_id)
+        retired = None
         if target.exists():
-            # Content addressing means an identical id is an identical computation,
-            # so this is a cache hit, not a conflict. Re-writing it would be
-            # pointless work and a window in which the artifact does not exist.
-            return
+            if not replace:
+                # Content addressing means an identical id is an identical
+                # computation, so this is a cache hit, not a conflict.
+                # Re-writing it would be pointless work and a window in which
+                # the artifact does not exist.
+                return
+            # A forced recompute must land, or --force recomputes and then
+            # silently keeps the stale payload -- 13 minutes of solver time
+            # discarded with no error, which is how this branch got written.
+            # The old payload is renamed aside first so exists() never sees a
+            # half-state, and removed only once the new rename is in place.
+            retired = target.parent / f".{target.name}.replaced"
+            shutil.rmtree(retired, ignore_errors=True)
+            os.rename(target, retired)
 
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
-            os.rename(source, target)
-        except OSError:
-            # Different filesystem: copy into a sibling staging dir, then rename,
-            # so the commit is still atomic even though the transfer is not.
-            staging = self._incoming()
-            staging.mkdir(parents=True, exist_ok=True)
-            tmp = staging / target.name
-            shutil.copytree(source, tmp)
-            os.rename(tmp, target)
-            shutil.rmtree(staging, ignore_errors=True)
+            try:
+                os.rename(source, target)
+            except OSError:
+                # Different filesystem: copy into a sibling staging dir, then
+                # rename, so the commit is still atomic even though the
+                # transfer is not.
+                staging = self._incoming()
+                staging.mkdir(parents=True, exist_ok=True)
+                tmp = staging / target.name
+                shutil.copytree(source, tmp)
+                os.rename(tmp, target)
+                shutil.rmtree(staging, ignore_errors=True)
+        except BaseException:
+            if retired is not None and not target.exists():
+                os.rename(retired, target)
+            raise
+        if retired is not None:
+            shutil.rmtree(retired, ignore_errors=True)
 
     def stat(self, artifact_id: str) -> ArtifactMeta:
         target = self.get(artifact_id)

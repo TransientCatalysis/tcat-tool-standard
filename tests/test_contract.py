@@ -191,6 +191,40 @@ def test_a_cache_hit_short_circuits(capsys, tmp_path):
     assert len(set(out.out.split())) == 1, "every run prints the same id"
 
 
+def test_the_cache_survives_a_date_change(capsys, tmp_path, monkeypatch):
+    """The mint date is unhashed, so the same command on a later day computes
+    the same hash under a new date. That must be a cache hit under the ORIGINAL
+    id -- otherwise the cache expires at midnight, every consumer's hash shifts
+    with its input strings, and an unchanged pipeline recomputes end to end."""
+    import datetime
+
+    from tcat_analysis.sdk import ids as sdk_ids
+
+    calls = {"n": 0}
+
+    def counting(ctx: RunContext) -> None:
+        calls["n"] += 1
+        (ctx.workdir / "out.csv").write_text("x\n", encoding="utf-8")
+
+    tool = _toy(run=counting)
+    tool.main(["--store", str(tmp_path)])
+    first = capsys.readouterr().out.strip()
+
+    monkeypatch.setattr(sdk_ids, "today_utc",
+                        lambda: datetime.date(2099, 1, 2))
+    tool.main(["--store", str(tmp_path)])
+    out = capsys.readouterr()
+    assert calls["n"] == 1
+    assert out.out.strip() == first, (
+        "the hit is reported under the id downstream records already cite")
+    assert "same computation" in out.err
+
+    code = tool.main(["--store", str(tmp_path), "--dry-run"])
+    out = capsys.readouterr()
+    assert code == 0 and out.out.strip() == first, (
+        "--dry-run plans with the id the run would actually return")
+
+
 def test_force_recomputes(tmp_path):
     calls = {"n": 0}
 
