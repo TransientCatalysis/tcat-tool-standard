@@ -206,6 +206,23 @@ def _node_attributes(node: Node) -> dict[str, str]:
     }
 
 
+def _spec_flavor(node: Node, nodes: dict[str, Node]) -> tuple[str, str]:
+    """(spec artifact id, human name) of the specification a node consumed.
+
+    Two fits of different mechanisms are different computations wearing the
+    same tool name; the spec input is what distinguishes them, and it is
+    already in the DAG -- so the block face shows it rather than making a
+    reader open Edit Data to learn which flavor of tcat-fit this was.
+    """
+    for src in node.inputs:
+        if src.split("-", 1)[0] == "spec" and src in nodes:
+            try:
+                return src, parse_artifact_id(src).name
+            except ValueError:
+                return src, src
+    return "", ""
+
+
 def _model_skeleton() -> tuple[ET.Element, ET.Element]:
     mxfile = ET.Element("mxfile", host="tcat-diagram",
                         agent=f"tcat-diagram {__version__}")
@@ -253,8 +270,14 @@ def render_instance_drawio(nodes: dict[str, Node], target: str, *,
         y = 120 + rows.get(d, 0) * (NODE_H + GAP_Y)
         rows[d] = rows.get(d, 0) + 1
         node = nodes[aid]
-        _add_vertex(root, aid, _label(node), _style(node), x, y,
-                    attributes=_node_attributes(node))
+        label = _label(node)
+        attributes = _node_attributes(node)
+        spec_id, spec_name = _spec_flavor(node, nodes)
+        if spec_id:
+            label += f"<br><font color='#4A2E7A'><i>spec: {spec_name}</i></font>"
+            attributes["model_spec"] = spec_id
+        _add_vertex(root, aid, label, _style(node), x, y,
+                    attributes=attributes)
 
     for aid, node in nodes.items():
         # Input ORDER is hashed into the consumer's id, so the numeric label is
@@ -315,6 +338,10 @@ def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
         node = nodes[aid]
         label = _label(node)
         attributes = _node_attributes(node)
+        spec_id, spec_name = _spec_flavor(node, nodes)
+        if spec_id:
+            label += f"<br><font color='#4A2E7A'><i>spec: {spec_name}</i></font>"
+            attributes["model_spec"] = spec_id
         if aid in roles:
             # The campaign's own vocabulary, on the block that plays the part.
             label += (f"<br><font color='#7A5C00'><b>&#9656; "
@@ -481,6 +508,11 @@ def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
             line2, line3 = parsed.name, parsed.date
         except ValueError:
             line2, line3 = aid, ""
+        spec_id, spec_name = _spec_flavor(node, nodes)
+        spec_line = (
+            f'<text x="{x + 10}" y="{y + 78}" fill="#4A2E7A" font-size="10" '
+            f'font-style="italic">spec: {spec_name}</text>'
+        ) if spec_id else ""
         parts.append(
             f'<g data-artifact-id="{aid}"><title>{aid}\n'
             f'{json.dumps(node.parameters, sort_keys=True)}</title>'
@@ -489,7 +521,8 @@ def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
             f'<text x="{x + 10}" y="{y + 22}" font-weight="bold">'
             f'{node.tool.get("name", prefix)}</text>'
             f'<text x="{x + 10}" y="{y + 42}">{line2}</text>'
-            f'<text x="{x + 10}" y="{y + 62}" fill="#666">{line3}</text></g>')
+            f'<text x="{x + 10}" y="{y + 62}" fill="#666">{line3}</text>'
+            f'{spec_line}</g>')
     parts.append("</svg>")
     return "\n".join(parts)
 

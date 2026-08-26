@@ -13,6 +13,7 @@ to (1 vs 1.0, 1e-08 vs 0.00000001).
 from __future__ import annotations
 
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -495,6 +496,43 @@ def test_the_spoke_rides_on_every_block(store, tmp_path):
     doctored = xml.replace('spoke="tcat-analysis-coox"', 'spoke="somewhere-else"')
     path.write_text(doctored, encoding="utf-8")
     assert any("spoke" in p for p in diagram.check(path, store))
+
+
+def test_a_spec_input_names_the_flavor_on_the_block_face(store, tmp_path):
+    """Two fits of different mechanisms wear the same tool name; the spec input
+    is what distinguishes them, and it is already in the DAG -- so the block
+    shows it rather than making a reader open Edit Data to find out which
+    flavor of tcat-fit ran."""
+    spec = _commit(store, _mint("spec", "co-ox-5step-thermo-consistent",
+                                tool_name="tcat-spec", inputs=[],
+                                parameters={}),
+                   tool_name="tcat-spec", inputs=[], parameters={})
+    conc = _commit(store, _mint("conc", "runa", tool_name="tcat-calibrate",
+                                inputs=[], parameters={}),
+                   tool_name="tcat-calibrate", inputs=[], parameters={})
+    fit = _commit(store, _mint("fit", "campaign", tool_name="tcat-fit",
+                               inputs=[spec, conc], parameters=FIT_PARAMS),
+                  tool_name="tcat-fit", inputs=[spec, conc],
+                  parameters=FIT_PARAMS)
+
+    nodes = diagram.collect(chain(store, fit))
+    xml = diagram.render_instance_drawio(nodes, fit)
+    assert "spec: co-ox-5step-thermo-consistent" in xml
+    assert f'model_spec="{spec}"' in xml
+    # The flavor line rides only on the consumer, never on the spec itself or
+    # on blocks with no spec input.
+    root = ET.fromstring(xml)
+    flavored = [o.get("artifact_id") for o in root.iter("object")
+                if o.get("model_spec")]
+    assert flavored == [fit]
+
+    svg = diagram.render_instance_svg(nodes, fit)
+    assert "spec: co-ox-5step-thermo-consistent" in svg
+
+    # A derived label must never break the audit round trip.
+    path = tmp_path / "run.drawio"
+    path.write_text(xml, encoding="utf-8")
+    assert diagram.check(path, store) == []
 
 
 # ----------------------------------------------------------- schema stages
