@@ -261,6 +261,125 @@ def _flavor_text(spec_ids: tuple[str, ...]) -> str:
     return " + ".join(names)
 
 
+#: Width in characters a block label line can hold before it needs wrapping.
+LABEL_WRAP = 34
+
+
+def _disambiguators(nodes: dict[str, Node]) -> dict[str, tuple[str, ...]]:
+    """artifact id -> "key=value" for the parameters that distinguish it.
+
+    Same tool, same spec, same day, different ANSWER: a Ds-optimal design and
+    a max-discrimination design are one tool reading one posterior under
+    different criteria, and two joint fits differ only by which start family
+    found the basin. Both pairs were indistinguishable on the canvas while
+    being different computations -- the sort of thing a reader is entitled to
+    see without opening Edit Data, since it is exactly what the id's hash
+    covers.
+
+    Only parameters that actually DIFFER among blocks of the same tool are
+    shown, so the line answers "what makes this one different from its
+    siblings" rather than dumping a settings table onto every block. That
+    makes the line scope-dependent -- a block drawn alone has no siblings and
+    so no line -- which is why the authoritative full parameter set stays in
+    the block's `parameters` attribute, where --check reads it. The label is a
+    view; the attributes are the record.
+    """
+    by_tool: dict[str, list[str]] = {}
+    for aid, node in nodes.items():
+        by_tool.setdefault(node.tool.get("name", ""), []).append(aid)
+
+    out: dict[str, tuple[str, ...]] = {aid: () for aid in nodes}
+    for siblings in by_tool.values():
+        if len(siblings) < 2:
+            continue
+        keys = sorted({k for aid in siblings for k in nodes[aid].parameters})
+        differing = [
+            k for k in keys
+            if len({json.dumps(nodes[aid].parameters.get(k), sort_keys=True)
+                    for aid in siblings}) > 1
+            and _is_worth_showing(k, siblings, nodes)
+        ]
+        for aid in siblings:
+            params = nodes[aid].parameters
+            out[aid] = tuple(
+                f"{k}={_short_value(params[k])}" if k in params
+                else f"{k}=(default)"
+                for k in differing
+            )
+    return out
+
+
+def _is_worth_showing(key: str, siblings: list[str],
+                      nodes: dict[str, Node]) -> bool:
+    """Suppress the two kinds of difference that carry no information HERE.
+
+    A parameter can differ across siblings and still be worthless on the face:
+
+    * a document body or checksum list (`specification`, `source_sha256`)
+      differs by construction, is unreadable at a glance, and is what the id's
+      hash already stands for;
+    * an identifier that echoes the block's own name (`dataset_id`,
+      `spec_id`) repeats the line directly above it.
+
+    Both stay in the block's attributes; only the face is spared.
+    """
+    echoes_everywhere = True
+    for aid in siblings:
+        params = nodes[aid].parameters
+        if key not in params:
+            continue
+        value = params[key]
+        if isinstance(value, (dict, list)):
+            return False
+        try:
+            name = parse_artifact_id(aid).name
+        except ValueError:
+            name = ""
+        text = value if isinstance(value, str) else json.dumps(value)
+        if not (name and (name in text or text in name)):
+            echoes_everywhere = False
+    return not echoes_everywhere
+
+
+def _short_value(value: Any, limit: int = 18) -> str:
+    text = value if isinstance(value, str) else json.dumps(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _wrap(text: str, width: int = LABEL_WRAP) -> list[str]:
+    """Greedy wrap on the separator, so a long parameter line is never clipped.
+
+    Silent clipping is the failure mode this project keeps meeting (reveal.js
+    slides did it too): the text is present in the file, absent from the
+    picture, and nothing reports it.
+    """
+    lines: list[str] = []
+    for part in text.split(" · "):
+        if lines and len(lines[-1]) + 3 + len(part) <= width:
+            lines[-1] += " · " + part
+        else:
+            lines.append(part)
+    return lines
+
+
+def _extra_lines(nodes: dict[str, Node], flavor_map: dict[str, tuple[str, ...]],
+                 param_map: dict[str, tuple[str, ...]],
+                 roles: dict[str, str] | None = None) -> int:
+    """How many label lines beyond the base three any block needs, so every
+    box in the diagram is tall enough for the tallest label."""
+    worst = 0
+    for aid in nodes:
+        lines = 0
+        if aid.split("-", 1)[0] != "spec" and flavor_map.get(aid):
+            lines += len(_wrap("spec: " + _flavor_text(flavor_map[aid])))
+        if param_map.get(aid):
+            lines += len(_wrap(" · ".join(param_map[aid])))
+        if roles and aid in roles:
+            lines += len(_wrap(roles[aid]))
+        worst = max(worst, lines)
+    return worst
+
+
 def _model_skeleton() -> tuple[ET.Element, ET.Element]:
     mxfile = ET.Element("mxfile", host="tcat-diagram",
                         agent=f"tcat-diagram {__version__}")
@@ -297,26 +416,41 @@ def _add_edge(root: ET.Element, source: str, target: str, index: int,
     ET.SubElement(cell, "mxGeometry", relative="1", **{"as": "geometry"})
 
 
+def _face(aid: str, flavor_map: dict[str, tuple[str, ...]],
+          param_map: dict[str, tuple[str, ...]],
+          attributes: dict[str, str]) -> str:
+    """The derived label lines: which specification, and what distinguishes
+    this block from its same-tool siblings. Both are read off the DAG and the
+    records, never authored."""
+    suffix = ""
+    spec_ids = () if aid.split("-", 1)[0] == "spec" else flavor_map.get(aid, ())
+    if spec_ids:
+        for line in _wrap("spec: " + _flavor_text(spec_ids)):
+            suffix += f"<br><font color='#4A2E7A'><i>{line}</i></font>"
+        attributes["model_spec"] = " ".join(spec_ids)
+    if param_map.get(aid):
+        for line in _wrap(" · ".join(param_map[aid])):
+            suffix += f"<br><font color='#12626E'>{line}</font>"
+    return suffix
+
+
 def render_instance_drawio(nodes: dict[str, Node], target: str, *,
                            site: str = "local") -> str:
     mxfile, root = _model_skeleton()
     depths = _depths(nodes)
     flavor_map = _spec_flavors(nodes)
+    param_map = _disambiguators(nodes)
+    node_h = NODE_H + 14 * _extra_lines(nodes, flavor_map, param_map)
     rows: dict[int, int] = {}
     for aid in sorted(nodes, key=lambda a: (depths[a], a)):
         d = depths[aid]
         x = 40 + d * (NODE_W + GAP_X)
-        y = 120 + rows.get(d, 0) * (NODE_H + GAP_Y)
+        y = 120 + rows.get(d, 0) * (node_h + GAP_Y)
         rows[d] = rows.get(d, 0) + 1
         node = nodes[aid]
-        label = _label(node)
         attributes = _node_attributes(node)
-        spec_ids = () if aid.split("-", 1)[0] == "spec" else flavor_map.get(aid, ())
-        if spec_ids:
-            label += (f"<br><font color='#4A2E7A'><i>spec: "
-                      f"{_flavor_text(spec_ids)}</i></font>")
-            attributes["model_spec"] = " ".join(spec_ids)
-        _add_vertex(root, aid, label, _style(node), x, y,
+        label = _label(node) + _face(aid, flavor_map, param_map, attributes)
+        _add_vertex(root, aid, label, _style(node), x, y, h=node_h,
                     attributes=attributes)
 
     for aid, node in nodes.items():
@@ -370,26 +504,25 @@ def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
     mxfile, root = _model_skeleton()
     depths = _depths(nodes)
     flavor_map = _spec_flavors(nodes)
+    param_map = _disambiguators(nodes)
+    node_h = NODE_H + 14 * _extra_lines(nodes, flavor_map, param_map, roles)
     rows: dict[int, int] = {}
     for aid in sorted(nodes, key=lambda a: (depths[a], a)):
         d = depths[aid]
         x = 40 + d * (NODE_W + GAP_X)
-        y = 170 + rows.get(d, 0) * (NODE_H + GAP_Y)
+        y = 170 + rows.get(d, 0) * (node_h + GAP_Y)
         rows[d] = rows.get(d, 0) + 1
         node = nodes[aid]
-        label = _label(node)
         attributes = _node_attributes(node)
-        spec_ids = () if aid.split("-", 1)[0] == "spec" else flavor_map.get(aid, ())
-        if spec_ids:
-            label += (f"<br><font color='#4A2E7A'><i>spec: "
-                      f"{_flavor_text(spec_ids)}</i></font>")
-            attributes["model_spec"] = " ".join(spec_ids)
+        label = _label(node) + _face(aid, flavor_map, param_map, attributes)
         if aid in roles:
             # The campaign's own vocabulary, on the block that plays the part.
-            label += (f"<br><font color='#7A5C00'><b>&#9656; "
-                      f"{roles[aid]}</b></font>")
+            for i, line in enumerate(_wrap(roles[aid])):
+                marker = "&#9656; " if i == 0 else ""
+                label += f"<br><font color='#7A5C00'><b>{marker}{line}</b></font>"
             attributes["campaign_role"] = roles[aid]
-        _add_vertex(root, aid, label, _style(node), x, y, attributes=attributes)
+        _add_vertex(root, aid, label, _style(node), x, y, h=node_h,
+                    attributes=attributes)
 
     for aid, node in nodes.items():
         for index, src in enumerate(node.inputs):
@@ -512,15 +645,17 @@ def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
     """
     depths = _depths(nodes)
     flavor_map = _spec_flavors(nodes)
+    param_map = _disambiguators(nodes)
+    node_h = NODE_H + 14 * _extra_lines(nodes, flavor_map, param_map)
     rows: dict[int, int] = {}
     pos: dict[str, tuple[float, float]] = {}
     for aid in sorted(nodes, key=lambda a: (depths[a], a)):
         d = depths[aid]
         pos[aid] = (40 + d * (NODE_W + GAP_X),
-                    60 + rows.get(d, 0) * (NODE_H + GAP_Y))
+                    60 + rows.get(d, 0) * (node_h + GAP_Y))
         rows[d] = rows.get(d, 0) + 1
     width = 80 + (max(depths.values()) + 1) * (NODE_W + GAP_X)
-    height = 120 + max(rows.values()) * (NODE_H + GAP_Y)
+    height = 120 + max(rows.values()) * (node_h + GAP_Y)
 
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
@@ -535,8 +670,8 @@ def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
         for index, src in enumerate(node.inputs):
             if src not in pos:
                 continue
-            x1, y1 = pos[src][0] + NODE_W, pos[src][1] + NODE_H / 2
-            x2, y2 = pos[aid][0], pos[aid][1] + NODE_H / 2
+            x1, y1 = pos[src][0] + NODE_W, pos[src][1] + node_h / 2
+            x2, y2 = pos[aid][0], pos[aid][1] + node_h / 2
             parts.append(
                 f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
                 f'stroke="#555" marker-end="url(#arr)"/>')
@@ -552,20 +687,26 @@ def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
         except ValueError:
             line2, line3 = aid, ""
         spec_ids = () if aid.split("-", 1)[0] == "spec" else flavor_map.get(aid, ())
-        spec_line = (
-            f'<text x="{x + 10}" y="{y + 78}" fill="#4A2E7A" font-size="10" '
-            f'font-style="italic">spec: {_flavor_text(spec_ids)}</text>'
-        ) if spec_ids else ""
+        extra, offset = "", y + 78
+        for line in (_wrap("spec: " + _flavor_text(spec_ids)) if spec_ids else []):
+            extra += (f'<text x="{x + 10}" y="{offset}" fill="#4A2E7A" '
+                      f'font-size="10" font-style="italic">{line}</text>')
+            offset += 14
+        for line in (_wrap(" · ".join(param_map[aid]))
+                     if param_map.get(aid) else []):
+            extra += (f'<text x="{x + 10}" y="{offset}" fill="#12626E" '
+                      f'font-size="10">{line}</text>')
+            offset += 14
         parts.append(
             f'<g data-artifact-id="{aid}"><title>{aid}\n'
             f'{json.dumps(node.parameters, sort_keys=True)}</title>'
-            f'<rect x="{x}" y="{y}" width="{NODE_W}" height="{NODE_H}" rx="8" '
+            f'<rect x="{x}" y="{y}" width="{NODE_W}" height="{node_h}" rx="8" '
             f'fill="{fill}" stroke="#555"{dash}/>'
             f'<text x="{x + 10}" y="{y + 22}" font-weight="bold">'
             f'{node.tool.get("name", prefix)}</text>'
             f'<text x="{x + 10}" y="{y + 42}">{line2}</text>'
             f'<text x="{x + 10}" y="{y + 62}" fill="#666">{line3}</text>'
-            f'{spec_line}</g>')
+            f'{extra}</g>')
     parts.append("</svg>")
     return "\n".join(parts)
 

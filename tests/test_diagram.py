@@ -543,6 +543,51 @@ def test_a_spec_input_names_the_flavor_on_the_block_face(store, tmp_path):
     assert diagram.check(path, store) == []
 
 
+def test_same_tool_siblings_show_what_makes_them_different(store, tmp_path):
+    """Two designs off one fit, differing only in criterion, were pixel-wise
+    identical on the canvas while being different computations -- the exact
+    thing the id's hash covers. The differing parameter now rides on the face;
+    parameters they AGREE on stay off it, so the line reads as "what makes
+    this one different" rather than as a settings dump."""
+    fit = _commit(store, _mint("fit", "campaign", tool_name="tcat-fit",
+                               inputs=[], parameters=FIT_PARAMS),
+                  tool_name="tcat-fit", inputs=[], parameters=FIT_PARAMS)
+    made = {}
+    for criterion in ("ds-optimal", "max-discrimination"):
+        params = {"criterion": criterion, "n_candidates": 60}
+        made[criterion] = _commit(
+            store, _mint("design", "campaign-next", tool_name="tcat-design",
+                         inputs=[fit], parameters=params),
+            tool_name="tcat-design", inputs=[fit], parameters=params)
+
+    nodes = diagram.collect(chain(store, made["ds-optimal"]))
+    nodes.update(diagram.collect(chain(store, made["max-discrimination"])))
+    xml = diagram.render_instance_drawio(nodes, made["max-discrimination"])
+
+    assert "criterion=ds-optimal" in xml
+    assert "criterion=max-discrimination" in xml
+
+    shown = diagram._disambiguators(nodes)
+    assert shown[made["ds-optimal"]] == ("criterion=ds-optimal",)
+    assert shown[made["max-discrimination"]] == ("criterion=max-discrimination",)
+    # An overlong value is elided rather than dropped or left to overflow.
+    assert diagram._short_value("a" * 40).endswith("…")
+    assert len(diagram._short_value("a" * 40)) == 18
+    assert all("n_candidates" not in entry for entry in shown[fit]
+               + shown[made["ds-optimal"]]), (
+        "a parameter both designs share is not a disambiguator")
+    # The fit has no sibling, so nothing distinguishes it and it gets no line.
+    assert shown[fit] == ()
+
+    # Derived lines must never break the audit round trip.
+    path = tmp_path / "run.drawio"
+    path.write_text(xml, encoding="utf-8")
+    assert diagram.check(path, store) == []
+
+    svg = diagram.render_instance_svg(nodes, made["max-discrimination"])
+    assert "criterion=ds-optimal" in svg
+
+
 # ----------------------------------------------------------- schema stages
 
 
