@@ -1,115 +1,121 @@
 {
-  "contract_version": "0.1.0",
-  "name": "tcat-design",
-  "prefix": "design",
-  "summary": "Score and rank candidate experiments against an uncertainty ensemble using a named criterion.",
-  "description": "Consumes an uncertainty ensemble plus a candidate experiment space; the criterion is a named argument recorded in provenance.\n\nThe consequence is worth stating plainly: swapping D-optimal for expected information gain is a NEW ARTIFACT, not a code change. Designs from different criteria become comparable against the same posterior, which is what makes it possible to find out which criterion is worth using rather than defending whichever got implemented first.\n\nA candidate experiment is a named PROTOCOL plus its parameters, never a raw time series. Transient experiments make the design space a function space, since one of the knobs is when transients fire -- but real transient experiments are parameterised, so the parameterisation is the representation. The protocol object emitted here is the same object stored alongside the executed data, which is what makes closing the loop plumbing rather than translation.\n\nOptimises WITHIN one protocol at a time. Comparing across protocols is running the criterion per protocol and ranking, which answers the question for far less machinery than a single objective over a union of differently-shaped parameter spaces.\n\nAgainst an arrhenius-detailed-balance posterior, TEMPERATURE becomes a design variable: (log10A, Ea, dH, dS) predict every temperature, dH and dS are separated by the slope of dG against T, and the Ds targets default to the thermochemistry block -- the physical constants are the deliverable, so an all-parameter criterion would spend the budget on pre-exponentials. Only ds-optimal is implemented for that posterior; the report carries the ranking, a greedy multi-run sequence, and predicted tau-honest interval widths.",
-  "inputs": {
-    "min": 1,
-    "max": 2,
-    "roles": [
-      {
-        "role": "ensemble",
-        "accepts": "uncertainty-ensemble",
-        "description": "The current parameter uncertainty. Position 0. Criteria consume the ensemble rather than a covariance matrix because a Gaussian summary discards the correlation structure that drives design."
-      },
-      {
-        "role": "candidate_space",
-        "accepts": "protocol",
-        "optional": true,
-        "description": "The candidate space to search. Position 1. Absent means enumerate a grid from the protocol's declared design space."
-      }
-    ]
+ "contract_version": "0.1.0",
+ "name": "tcat-design",
+ "prefix": "design",
+ "summary": "Score and rank candidate experiments against an uncertainty ensemble using a named criterion.",
+ "description": "Consumes an uncertainty ensemble plus a candidate experiment space; the criterion is a named argument recorded in provenance.\n\nThe consequence is worth stating plainly: swapping D-optimal for expected information gain is a NEW ARTIFACT, not a code change. Designs from different criteria become comparable against the same posterior, which is what makes it possible to find out which criterion is worth using rather than defending whichever got implemented first.\n\nA candidate experiment is a named PROTOCOL plus its parameters, never a raw time series. Transient experiments make the design space a function space, since one of the knobs is when transients fire -- but real transient experiments are parameterised, so the parameterisation is the representation. The protocol object emitted here is the same object stored alongside the executed data, which is what makes closing the loop plumbing rather than translation.\n\nOptimises WITHIN one protocol at a time. Comparing across protocols is running the criterion per protocol and ranking, which answers the question for far less machinery than a single objective over a union of differently-shaped parameter spaces.\n\nAgainst an arrhenius-detailed-balance posterior, TEMPERATURE becomes a design variable: (log10A, Ea, dH, dS) predict every temperature, dH and dS are separated by the slope of dG against T, and the Ds targets default to the thermochemistry block -- the physical constants are the deliverable, so an all-parameter criterion would spend the budget on pre-exponentials. Only ds-optimal is implemented for that posterior; the report carries the ranking, a greedy multi-run sequence, and predicted tau-honest interval widths.\n\ncriterion=max-discrimination takes TWO fits -- the competing hypotheses, which may be two mechanisms or two basins of one mechanism -- and ranks candidates by predicted divergence between their outlet traces, all measurable channels, in noise units. It exists because parameter-precision criteria see one posterior at a time, and a candidate carrying no information about the fitted channel (a zero-O2 CO dose, invisible in CO2) can still be the decisive experiment on another channel.",
+ "inputs": {
+  "min": 1,
+  "max": 3,
+  "roles": [
+   {
+    "role": "ensemble",
+    "accepts": "uncertainty-ensemble",
+    "description": "The current parameter uncertainty. Position 0. Criteria consume the ensemble rather than a covariance matrix because a Gaussian summary discards the correlation structure that drives design."
+   },
+   {
+    "role": "competitor",
+    "accepts": "uncertainty-ensemble",
+    "optional": true,
+    "description": "Second fitted posterior, for criterion=max-discrimination only: the competing hypothesis. Position 1. The two competitors may be different mechanisms or different basins of the same mechanism -- either way each is a fit artifact, so the comparison is recorded in provenance."
+   },
+   {
+    "role": "candidate_space",
+    "accepts": "protocol",
+    "optional": true,
+    "description": "The candidate space to search. Position 1. Absent means enumerate a grid from the protocol's declared design space."
+   }
+  ]
+ },
+ "output": {
+  "kind": "protocol",
+  "quantity_change": "none",
+  "validates_against": "protocol",
+  "description": "The ranked candidates, with scores. The top one is a protocol document ready to execute -- the same shape a spoke stores alongside the resulting data."
+ },
+ "parameters": [
+  {
+   "name": "criterion",
+   "type": "enum",
+   "capability": "design-criteria",
+   "hashed": true,
+   "description": "Which design criterion. Required: there is no defensible default, and picking one silently would hide the choice this tool exists to expose."
   },
-  "output": {
-    "kind": "protocol",
-    "quantity_change": "none",
-    "validates_against": "protocol",
-    "description": "The ranked candidates, with scores. The top one is a protocol document ready to execute -- the same shape a spoke stores alongside the resulting data."
+  {
+   "name": "protocol",
+   "type": "enum",
+   "capability": "protocols",
+   "hashed": true,
+   "description": "Which protocol family to optimise within."
   },
-  "parameters": [
+  {
+   "name": "n_candidates",
+   "type": "integer",
+   "default": 100,
+   "hashed": true,
+   "description": "Grid or search budget. Hashed because it bounds the answer."
+  }
+ ],
+ "agent": {
+  "when_to_use": "After a fit, to choose the next experiment. Also useful before running anything expensive, to find out whether a planned experiment is informative at all. On a ridge-dominated fit, pin the low-sensitivity or correlated parameters at their estimates first (the ensemble's covariance names them) and design for the rest -- see the ds-optimal registry entry for the recipe.",
+  "when_not_to_use": "Not with an asymptotic ensemble if the criterion needs a sampled posterior -- the criterion refuses rather than silently treating a Laplace approximation as one. Not for comparing protocol families in one call: run it per protocol and rank.",
+  "cost": "minutes",
+  "prefer_instead": [
+   "tcat-fit, if the current ensemble is too poorly constrained for any design to be meaningful"
+  ],
+  "runs_after": [
+   "tcat-fit"
+  ],
+  "runs_before": [
+   "tcat-ingest"
+  ]
+ },
+ "status": "conforming",
+ "implementations": [
+  {
+   "spoke": "tcat-analysis-coox",
+   "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+   "status": "conforming",
+   "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off.",
+   "language": "python",
+   "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+   "uses_sdk": true,
+   "conformance": {
+    "command": "tcat-design-coox",
+    "checked": "2026-08-25"
+   },
+   "stages": [
     {
-      "name": "criterion",
-      "type": "enum",
-      "capability": "design-criteria",
-      "hashed": true,
-      "description": "Which design criterion. Required: there is no defensible default, and picking one silently would hide the choice this tool exists to expose."
+     "name": "fix-and-design pins",
+     "module": "tcat_coox/design.py",
+     "summary": "Near-perfect correlations and zero-information directions read off the fitted covariance and pinned, with the correlation quoted as the reason."
     },
     {
-      "name": "protocol",
-      "type": "enum",
-      "capability": "protocols",
-      "hashed": true,
-      "description": "Which protocol family to optimise within."
+     "name": "candidate grid",
+     "module": "tcat_coox/waveform.py",
+     "summary": "LFSR candidates synthesized within the declared reactor bounds, smoothed by the measured inlet mixing lag.",
+     "hashed_choices": [
+      "n_candidates",
+      "seed"
+     ]
     },
     {
-      "name": "n_candidates",
-      "type": "integer",
-      "default": 100,
-      "hashed": true,
-      "description": "Grid or search budget. Hashed because it bounds the answer."
-    }
-  ],
-  "agent": {
-    "when_to_use": "After a fit, to choose the next experiment. Also useful before running anything expensive, to find out whether a planned experiment is informative at all. On a ridge-dominated fit, pin the low-sensitivity or correlated parameters at their estimates first (the ensemble's covariance names them) and design for the rest -- see the ds-optimal registry entry for the recipe.",
-    "when_not_to_use": "Not with an asymptotic ensemble if the criterion needs a sampled posterior -- the criterion refuses rather than silently treating a Laplace approximation as one. Not for comparing protocol families in one call: run it per protocol and rank.",
-    "cost": "minutes",
-    "prefer_instead": [
-      "tcat-fit, if the current ensemble is too poorly constrained for any design to be meaningful"
-    ],
-    "runs_after": [
-      "tcat-fit"
-    ],
-    "runs_before": [
-      "tcat-ingest"
-    ]
-  },
-  "status": "conforming",
-  "implementations": [
+     "name": "score + rank",
+     "module": "tcat_coox/design.py",
+     "summary": "Bayesian-augmented information per candidate via exact jax sensitivities; D, Ds or E ranking of the posterior.",
+     "hashed_choices": [
+      "criterion"
+     ]
+    },
     {
-      "spoke": "tcat-analysis-coox",
-      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
-      "status": "conforming",
-      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off.",
-      "language": "python",
-      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
-      "uses_sdk": true,
-      "conformance": {
-        "command": "tcat-design-coox",
-        "checked": "2026-08-25"
-      },
-      "stages": [
-        {
-          "name": "fix-and-design pins",
-          "module": "tcat_coox/design.py",
-          "summary": "Near-perfect correlations and zero-information directions read off the fitted covariance and pinned, with the correlation quoted as the reason."
-        },
-        {
-          "name": "candidate grid",
-          "module": "tcat_coox/waveform.py",
-          "summary": "LFSR candidates synthesized within the declared reactor bounds, smoothed by the measured inlet mixing lag.",
-          "hashed_choices": [
-            "n_candidates",
-            "seed"
-          ]
-        },
-        {
-          "name": "score + rank",
-          "module": "tcat_coox/design.py",
-          "summary": "Bayesian-augmented information per candidate via exact jax sensitivities; D, Ds or E ranking of the posterior.",
-          "hashed_choices": [
-            "criterion"
-          ]
-        },
-        {
-          "name": "thermo posterior path",
-          "module": "tcat_coox/campaign.py",
-          "summary": "Ds over the (dH, dS) block with temperature in the candidate grid; zero-curvature targets dropped visibly; greedy sequence against the accumulating posterior."
-        }
-      ]
+     "name": "thermo posterior path",
+     "module": "tcat_coox/campaign.py",
+     "summary": "Ds over the (dH, dS) block with temperature in the candidate grid; zero-curvature targets dropped visibly; greedy sequence against the accumulating posterior."
     }
-  ],
-  "durability_default": "durable",
-  "resumable": false,
-  "notes": "Two cheap pre-design diagnostics from the group's identifiability draft, worth implementing alongside any criterion. (1) Dynamic Information Ratio: max |y(c) - y(c_end)| / sigma over a candidate's predicted observables -- a candidate whose observables never move more than ~1 sigma cannot identify anything, and computing DIR needs only the forward model. (2) Ds-gain ratio per target parameter: a predicted gain of exactly 1.000 is a machine-checkable proof an experiment is predetermined to be uninformative for that parameter, before anyone runs it. The draft's SSITKA example gained exactly 1.000 for a barrier at every temperature tested.\n\nVALIDATED BY A CLOSED LOOP, not by assertion: pipeline/run_doe_loop.py in the implementing spoke designs, simulates the designed experiment through the real ingest/calibrate/fit chain, and scores predicted against realized information gain -- Yonge's protocol. First result on the real B29 posterior: the ORDERING holds (the top-ranked candidate delivered more information than the bottom-ranked one), while absolute magnitudes do not, because the refit moved 1.5-2.5 decades from the point the Fisher prediction was evaluated at. That drift is measured and reported rather than assumed away, and it is the local design's validity condition made visible."
+   ]
+  }
+ ],
+ "durability_default": "durable",
+ "resumable": false,
+ "notes": "Two cheap pre-design diagnostics from the group's identifiability draft, worth implementing alongside any criterion. (1) Dynamic Information Ratio: max |y(c) - y(c_end)| / sigma over a candidate's predicted observables -- a candidate whose observables never move more than ~1 sigma cannot identify anything, and computing DIR needs only the forward model. (2) Ds-gain ratio per target parameter: a predicted gain of exactly 1.000 is a machine-checkable proof an experiment is predetermined to be uninformative for that parameter, before anyone runs it. The draft's SSITKA example gained exactly 1.000 for a barrier at every temperature tested.\n\nVALIDATED BY A CLOSED LOOP, not by assertion: pipeline/run_doe_loop.py in the implementing spoke designs, simulates the designed experiment through the real ingest/calibrate/fit chain, and scores predicted against realized information gain -- Yonge's protocol. First result on the real B29 posterior: the ORDERING holds (the top-ranked candidate delivered more information than the bottom-ranked one), while absolute magnitudes do not, because the refit moved 1.5-2.5 decades from the point the Fisher prediction was evaluated at. That drift is measured and reported rather than assumed away, and it is the local design's validity condition made visible."
 }
