@@ -379,6 +379,38 @@
           },
           "notes": {
             "type": "string"
+          },
+          "stages": {
+            "type": "array",
+            "description": "The implementation's internal computational stages, in execution order -- what one block-flow box hides. DOCUMENTATION-GRADE, deliberately: runtime identity stays at the tool boundary (these stages run thousands of times inside one optimisation, so making them artifact-producing steps would be the wrong granularity). Auditable against the declaration, rendered by tcat-diagram as an expandable group.",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "summary"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "One sentence: what this stage does and the load-bearing choice inside it."
+                },
+                "module": {
+                  "type": "string",
+                  "description": "Where the code lives, e.g. 'tcat_coox/fit.py'."
+                },
+                "hashed_choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Which of the tool's hashed parameters this stage consumes -- the link from picture to identity."
+                }
+              }
+            }
           }
         },
         "additionalProperties": false

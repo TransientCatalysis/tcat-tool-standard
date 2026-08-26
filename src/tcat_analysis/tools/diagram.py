@@ -84,8 +84,9 @@ GAP_X, GAP_Y = 120, 40
 
 #: Attributes each block carries. This tuple is the round-trip contract between
 #: the writer, --check and --replay; adding a field here extends all three.
-NODE_ATTRS = ("artifact_id", "tool", "tool_version", "git_sha", "parameters",
-              "durability", "created_at", "conforming", "data_schema_version")
+NODE_ATTRS = ("artifact_id", "tool", "tool_version", "git_sha", "spoke",
+              "parameters", "durability", "created_at", "conforming",
+              "data_schema_version")
 
 
 # ------------------------------------------------------------------ collect
@@ -181,6 +182,9 @@ def _label(node: Node) -> str:
         body = f"{parsed.name}<br>{parsed.date} · {node.artifact_id.rsplit('-', 1)[-1]}"
     except ValueError:
         head, body = f"<b>{node.tool.get('name', '?')}</b>", node.artifact_id
+    # The analysis spoke on the block face: which repository's code ran.
+    if node.tool.get("spoke"):
+        head += f" <font color='#555555'>@ {node.tool['spoke']}</font>"
     sha = node.tool.get("git_sha")
     if sha in ("dirty", "unknown"):
         head += f" <font color='#B03030'>[{sha}]</font>"
@@ -193,6 +197,7 @@ def _node_attributes(node: Node) -> dict[str, str]:
         "tool": node.tool.get("name", ""),
         "tool_version": node.tool.get("version", ""),
         "git_sha": node.tool.get("git_sha", ""),
+        "spoke": node.tool.get("spoke", ""),
         "parameters": json.dumps(node.parameters, sort_keys=True),
         "durability": node.durability,
         "created_at": node.created_at,
@@ -215,10 +220,11 @@ def _model_skeleton() -> tuple[ET.Element, ET.Element]:
 
 def _add_vertex(root: ET.Element, cell_id: str, label: str, style: str,
                 x: float, y: float, w: float = NODE_W, h: float = NODE_H,
-                attributes: dict[str, str] | None = None) -> None:
+                attributes: dict[str, str] | None = None,
+                parent: str = "1") -> None:
     obj = ET.SubElement(root, "object", id=cell_id, label=label,
                         **(attributes or {}))
-    cell = ET.SubElement(obj, "mxCell", style=style, vertex="1", parent="1")
+    cell = ET.SubElement(obj, "mxCell", style=style, vertex="1", parent=parent)
     ET.SubElement(cell, "mxGeometry", x=str(int(x)), y=str(int(y)),
                   width=str(int(w)), height=str(int(h)),
                   **{"as": "geometry"})
@@ -273,6 +279,78 @@ def render_instance_drawio(nodes: dict[str, Node], target: str, *,
     return ET.tostring(mxfile, encoding="unicode", xml_declaration=True)
 
 
+def campaign_roots(record: dict[str, Any]) -> list[tuple[str, str]]:
+    """(ref, role) for every member that lives in a store.
+
+    External members are named in the record but cannot be walked; they are
+    listed in the title block rather than silently dropped.
+    """
+    return [(m["ref"].removeprefix("art://"), m.get("role", ""))
+            for m in record.get("artifacts", [])
+            if m.get("kind") != "external"]
+
+
+def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
+    """One diagram for a whole STUDY: the union of every member's chain.
+
+    This is the zoomed-out view a single artifact's cone cannot give -- three
+    competing fits visibly sharing the same five concentrations, the designed
+    next experiment hanging off one of them. collect() already de-duplicates
+    by id, so shared lineage merges by construction.
+    """
+    nodes: dict[str, Node] = {}
+    roles: dict[str, str] = {}
+    for ref, role in campaign_roots(record):
+        nodes.update(collect(chain(store, ref)))
+        roles[ref] = role
+
+    mxfile, root = _model_skeleton()
+    depths = _depths(nodes)
+    rows: dict[int, int] = {}
+    for aid in sorted(nodes, key=lambda a: (depths[a], a)):
+        d = depths[aid]
+        x = 40 + d * (NODE_W + GAP_X)
+        y = 170 + rows.get(d, 0) * (NODE_H + GAP_Y)
+        rows[d] = rows.get(d, 0) + 1
+        node = nodes[aid]
+        label = _label(node)
+        attributes = _node_attributes(node)
+        if aid in roles:
+            # The campaign's own vocabulary, on the block that plays the part.
+            label += (f"<br><font color='#7A5C00'><b>&#9656; "
+                      f"{roles[aid]}</b></font>")
+            attributes["campaign_role"] = roles[aid]
+        _add_vertex(root, aid, label, _style(node), x, y, attributes=attributes)
+
+    for aid, node in nodes.items():
+        for index, src in enumerate(node.inputs):
+            if src in nodes:
+                _add_edge(root, src, aid, index,
+                          label=str(index) if len(node.inputs) > 1 else "")
+
+    external = [m for m in record.get("artifacts", [])
+                if m.get("kind") == "external"]
+    external_note = ("<br>external members: "
+                     + "; ".join(m["ref"] for m in external)) if external else ""
+    _add_vertex(
+        root, "meta", (
+            f"<b>campaign: {record.get('title', record['campaign_id'])}</b><br>"
+            f"{record.get('description', '')}<br>"
+            f"id {record['campaign_id']} · status {record.get('status', '?')}"
+            + (f" · milestone {record.get('milestone')}" if record.get("milestone") else "")
+            + f"<br>tcat-diagram {__version__} · site {store.site} · "
+              f"generated {utc_now()}{external_note}"
+        ),
+        "shape=note;whiteSpace=wrap;html=1;fillColor=#FFFDF0;strokeColor=#999999",
+        40, 16, w=760, h=132,
+        attributes={"diagram_kind": "campaign",
+                    "campaign_id": record["campaign_id"],
+                    "generator_version": __version__},
+    )
+    ET.indent(mxfile)
+    return ET.tostring(mxfile, encoding="unicode", xml_declaration=True)
+
+
 def render_schema_drawio() -> str:
     """The generic pipeline, generated from the hub's tool declarations.
 
@@ -299,23 +377,48 @@ def render_schema_drawio() -> str:
         _add_vertex(root, f"kind:{kind}", f"<i>{kind}</i>", style,
                     x, y, w=200, h=56, attributes={"artifact_kind": kind})
 
-    for i, (name, doc) in enumerate(sorted(tools.items())):
-        x, y = 460, 120 + i * (NODE_H + 28)
+    y = 120.0
+    for name, doc in sorted(tools.items()):
         status = doc.get("status", "declared")
-        style = ("rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE0C8;"
-                 "strokeColor=#555555")
+        # The implementation's declared internal stages -- what one block-flow
+        # box hides. Documentation-grade by design: runtime identity stays at
+        # the tool boundary, so these are auditable against the DECLARATION.
+        stages = next((impl.get("stages", []) for impl in
+                       doc.get("implementations", []) if impl.get("stages")), [])
+        spoke = next((impl.get("spoke", "") for impl in
+                      doc.get("implementations", [])), "")
+        width = NODE_W + 150
+        height = 46 + len(stages) * 32 if stages else 56
+        style = (f"swimlane;startSize=26;whiteSpace=wrap;html=1;"
+                 f"fillColor=#FCE0C8;strokeColor=#555555;collapsible=1")
         if status != "conforming":
             style += ";dashed=1"
+        header = f"<b>{name}</b> · {status} · emits {doc['output']['kind']}"
+        if spoke:
+            header += f" · {spoke}"
         _add_vertex(
-            root, f"tool:{name}",
-            f"<b>{name}</b><br>{status} · emits {doc['output']['kind']}",
-            style, x, y,
+            root, f"tool:{name}", header, style, 460, y, w=width, h=height,
             attributes={"tool": name, "status": status,
                         "output_kind": doc["output"]["kind"],
                         "summary": doc.get("summary", "")})
+        for j, stage in enumerate(stages):
+            _add_vertex(
+                root, f"stage:{name}:{j}", stage["name"],
+                "rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;"
+                "strokeColor=#999999;fontSize=10",
+                8, 32 + j * 32, w=width - 16, h=26,
+                attributes={"stage": stage["name"],
+                            "summary": stage.get("summary", ""),
+                            "module": stage.get("module", ""),
+                            "hashed_choices": json.dumps(
+                                stage.get("hashed_choices", [])),
+                            # draw.io shows this attribute on hover.
+                            "tooltip": stage.get("summary", "")},
+                parent=f"tool:{name}")
         for j, role in enumerate(doc["inputs"].get("roles", [])):
             _add_edge(root, f"kind:{role['accepts']}", f"tool:{name}", j,
                       label=role["role"])
+        y += height + 26
 
     _add_vertex(
         root, "meta", (
@@ -415,6 +518,7 @@ def parse_drawio(path: Path) -> tuple[dict[str, Node], dict[str, list[tuple[int,
                 tool={"name": attrs.get("tool", ""),
                       "version": attrs.get("tool_version", ""),
                       "git_sha": attrs.get("git_sha", ""),
+                      "spoke": attrs.get("spoke", ""),
                       "conforming": json.loads(attrs.get("conforming", "true"))},
                 parameters=json.loads(attrs.get("parameters", "{}")),
                 durability=attrs.get("durability", ""),
@@ -470,6 +574,7 @@ def check(path: Path, store: LocalStore) -> list[str]:
              tool.get("version") or ""),
             ("git_sha", node.tool.get("git_sha") or "",
              tool.get("git_sha") or ""),
+            ("spoke", node.tool.get("spoke") or "", tool.get("spoke") or ""),
             ("conforming", node.tool.get("conforming"),
              tool.get("conforming", True)),
             ("durability", node.durability, record.get("durability") or ""),
@@ -618,9 +723,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--in", dest="artifact_id", metavar="ARTIFACT_ID",
                    help="generate an instance diagram of this artifact's chain")
+    p.add_argument("--campaign", metavar="RECORD.json",
+                   help="generate one diagram for a whole campaign record: the "
+                        "union of every member's chain, with roles badged")
     p.add_argument("--schema", action="store_true",
                    help="generate the generic pipeline diagram from the hub's "
-                        "tool declarations")
+                        "tool declarations, with declared implementation stages")
     p.add_argument("--check", metavar="FILE.drawio",
                    help="verify a diagram still matches the store; exits "
                         "non-zero on any drift")
@@ -642,10 +750,11 @@ def main(argv: list[str] | None = None) -> int:
                    version=f"tcat-diagram {__version__}")
     args = p.parse_args(argv)
 
-    modes = [bool(args.artifact_id), args.schema, bool(args.check),
-             bool(args.replay)]
+    modes = [bool(args.artifact_id), bool(args.campaign), args.schema,
+             bool(args.check), bool(args.replay)]
     if sum(modes) != 1:
-        p.error("choose exactly one of --in, --schema, --check, --replay")
+        p.error("choose exactly one of --in, --campaign, --schema, --check, "
+                "--replay")
 
     command_map: dict[str, str] = {}
     for item in args.map:
@@ -664,6 +773,37 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.schema:
         return emit(render_schema_drawio())
+
+    if args.campaign:
+        record = json.loads(Path(args.campaign).read_text(encoding="utf-8"))
+        try:
+            # Validate when the installed standard knows the kind; a diagram of
+            # an invalid record would lend it a credibility it has not earned.
+            from tcat_standard import validate as _validate
+
+            report = _validate(record, "campaign")
+            if not report.ok:
+                print(f"tcat-diagram: {args.campaign} is not a valid campaign "
+                      f"record:\n{report.render()}", file=sys.stderr)
+                return 2
+        except (ImportError, ValueError):
+            print("tcat-diagram: installed tcat-data-standard predates the "
+                  "campaign kind; diagramming without validation",
+                  file=sys.stderr)
+        store = LocalStore(args.store)
+        missing_roots = [ref for ref, _ in campaign_roots(record)
+                         if not store.exists(ref)]
+        if missing_roots:
+            print("tcat-diagram: campaign members not in the store at "
+                  f"{store.root}: {', '.join(missing_roots)}", file=sys.stderr)
+            return 1
+        if args.format == "svg":
+            union: dict[str, Node] = {}
+            for ref, _role in campaign_roots(record):
+                union.update(collect(chain(store, ref)))
+            return emit(render_instance_svg(
+                union, f"campaign {record['campaign_id']}"))
+        return emit(render_campaign_drawio(record, store))
 
     if args.artifact_id:
         try:

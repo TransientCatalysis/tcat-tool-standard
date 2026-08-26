@@ -391,3 +391,128 @@ def test_a_fresh_store_replay_rebases_consumers_visibly(diamond, tmp_path, capsy
     problems = diagram.execute_replay(prerequisites, commands, store)
     assert problems == [], problems
     assert "REBASED" in capsys.readouterr().err
+
+
+# ----------------------------------------------------------------- campaign
+
+
+@pytest.fixture
+def campaign_record(diamond):
+    """Two competing fits sharing the diamond's inputs, plus the record that
+    names them a study."""
+    store, fit, cal, concs = diamond
+    rival_params = {**FIT_PARAMS, "multistart": 24}
+    rival = _commit(store, _mint("fit", "rival", tool_name="tcat-fit",
+                                 inputs=concs, parameters=rival_params),
+                    tool_name="tcat-fit", inputs=concs,
+                    parameters=rival_params)
+    record = {
+        "schema_version": "0.1.0",
+        "campaign_id": "test-diamond",
+        "title": "Diamond test campaign",
+        "description": "Do two fits share their lineage in one picture?",
+        "status": "active",
+        "artifacts": [
+            {"ref": fit, "kind": "artifact", "role": "baseline fit"},
+            {"ref": rival, "kind": "artifact", "role": "rival fit"},
+            {"ref": "10.0000/external", "kind": "external",
+             "role": "reference dataset"},
+        ],
+    }
+    return store, record, fit, rival, cal
+
+
+def test_a_campaign_diagram_unions_chains_and_badges_roles(campaign_record, tmp_path):
+    """The zoomed-out view: two fits, one shared lineage, each root badged
+    with the role the campaign record assigns it -- and the shared
+    calibration appears exactly once."""
+    store, record, fit, rival, cal = campaign_record
+    xml = diagram.render_campaign_drawio(record, store)
+    path = tmp_path / "campaign.drawio"
+    path.write_text(xml, encoding="utf-8")
+
+    nodes, edges, meta = diagram.parse_drawio(path)
+    assert meta["diagram_kind"] == "campaign"
+    assert meta["campaign_id"] == "test-diamond"
+    assert fit in nodes and rival in nodes
+    assert xml.count(f'artifact_id="{cal}"') == 1
+    assert 'campaign_role="baseline fit"' in xml
+    assert 'campaign_role="rival fit"' in xml
+    # External members are named in the title block, never silently dropped.
+    assert "10.0000/external" in xml
+
+
+def test_a_campaign_diagram_checks_and_replays_like_any_other(campaign_record, tmp_path, capsys):
+    store, record, fit, rival, _cal = campaign_record
+    rec_path = tmp_path / "campaign.json"
+    rec_path.write_text(json.dumps(record), encoding="utf-8")
+    out = tmp_path / "campaign.drawio"
+    assert diagram.main(["--campaign", str(rec_path), "--store",
+                         str(store.root), "-o", str(out)]) == 0
+    assert diagram.main(["--check", str(out), "--store", str(store.root)]) == 0
+    assert diagram.main(["--replay", str(out), "--store", str(store.root)]) == 0
+    printed = capsys.readouterr().out
+    assert printed.count("tcat-fit ") == 2, "both fits replay"
+
+
+def test_a_campaign_with_an_absent_member_is_refused_by_name(campaign_record, tmp_path):
+    store, record, _fit, _rival, _cal = campaign_record
+    record["artifacts"].append(
+        {"ref": "fit-ghost-2026-08-26-abcdef", "kind": "artifact",
+         "role": "vanished"})
+    rec_path = tmp_path / "campaign.json"
+    rec_path.write_text(json.dumps(record), encoding="utf-8")
+    assert diagram.main(["--campaign", str(rec_path), "--store",
+                         str(store.root), "-o", str(tmp_path / "x.drawio")]) == 1
+
+
+# -------------------------------------------------------- spoke attribution
+
+
+def test_the_spoke_rides_on_every_block(store, tmp_path):
+    """tool.spoke, when the record carries it, must survive the round trip and
+    be checked like any other field -- it is how a reader sees WHICH analysis
+    spoke's code produced a block without parsing free-text notes."""
+    aid = _mint("conc", "attributed", tool_name="tcat-calibrate",
+                inputs=[], parameters={})
+    with store.staging() as work:
+        (work / "payload.json").write_text("{}", encoding="utf-8")
+        record = prov.build_record(
+            artifact_id=aid, tool_name="tcat-calibrate", inputs=[],
+            parameters={}, durability="durable", site=store.site,
+            spoke="tcat-analysis-coox")
+        prov.write_record(record, work)
+        store.put(work, aid, durability="durable")
+
+    nodes = diagram.collect(chain(store, aid))
+    assert nodes[aid].tool["spoke"] == "tcat-analysis-coox"
+    xml = diagram.render_instance_drawio(nodes, aid)
+    assert 'spoke="tcat-analysis-coox"' in xml
+    assert "@ tcat-analysis-coox" in xml
+    path = tmp_path / "run.drawio"
+    path.write_text(xml, encoding="utf-8")
+    assert diagram.check(path, store) == []
+    doctored = xml.replace('spoke="tcat-analysis-coox"', 'spoke="somewhere-else"')
+    path.write_text(doctored, encoding="utf-8")
+    assert any("spoke" in p for p in diagram.check(path, store))
+
+
+# ----------------------------------------------------------- schema stages
+
+
+def test_declared_stages_render_inside_their_tool_container():
+    """The transparency the campaign view cannot give: what one tool box
+    HIDES, drawn from the declaration's stages -- documentation-grade by
+    design, since runtime identity stays at the tool boundary."""
+    xml = diagram.render_schema_drawio()
+    assert 'id="stage:tcat-fit:0"' in xml
+    assert "swimlane" in xml
+    root = __import__("xml.etree.ElementTree", fromlist=["ET"]).fromstring(xml)
+    stages = [o for o in root.iter("object")
+              if o.get("id", "").startswith("stage:tcat-fit:")]
+    assert len(stages) >= 5, "the fit declares its internal pipeline"
+    for stage in stages:
+        cell = stage.find("mxCell")
+        assert cell.get("parent") == "tool:tcat-fit", (
+            "stages are children of their tool container, not free-floating")
+        assert stage.get("summary"), "a stage without a summary is a shrug"

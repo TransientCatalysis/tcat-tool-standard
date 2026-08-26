@@ -3,7 +3,7 @@
   "name": "tcat-diagram",
   "prefix": "diag",
   "summary": "Generate, audit, and replay block-flow diagrams derived from provenance records.",
-  "description": "Infrastructure, not science, and implemented in the hub for the same reason tcat-provenance is: it reads the contract's own records and every institution needs the same picture from it.\n\nTHE DIAGRAM IS DERIVED, NEVER DRAWN. An instance diagram is generated from an artifact's provenance chain, with every block carrying the full machine-readable record (id, tool, version, git sha, hashed parameters, durability) as draw.io object attributes. That makes the .drawio file a specification rather than an illustration: --check verifies it still matches the store, field by field; --replay reconstructs the exact command sequence it encodes; --execute runs that sequence and verifies every minted artifact id equals the id drawn. Content addressing is what makes the verification exact. A schema diagram, generated from these declarations, shows the generic pipeline the same way.\n\nBoundary and manual artifacts (path-input tools, conforming:false deposits) are replay PREREQUISITES, not steps -- provenance records ids, not the files they came from -- and are verified present by id.\n\nLike tcat-provenance, this tool deliberately does NOT obey the full tool contract: it produces no store artifact. It writes the file you asked for by name. `prefix` is declared for completeness and unused.",
+  "description": "Infrastructure, not science, and implemented in the hub for the same reason tcat-provenance is: it reads the contract's own records and every institution needs the same picture from it.\n\nTHE DIAGRAM IS DERIVED, NEVER DRAWN. An instance diagram is generated from an artifact's provenance chain, with every block carrying the full machine-readable record (id, tool, version, git sha, hashed parameters, durability) as draw.io object attributes. That makes the .drawio file a specification rather than an illustration: --check verifies it still matches the store, field by field; --replay reconstructs the exact command sequence it encodes; --execute runs that sequence and verifies every minted artifact id equals the id drawn. Content addressing is what makes the verification exact. A schema diagram, generated from these declarations, shows the generic pipeline the same way.\n\nBoundary and manual artifacts (path-input tools, conforming:false deposits) are replay PREREQUISITES, not steps -- provenance records ids, not the files they came from -- and are verified present by id.\n\nLike tcat-provenance, this tool deliberately does NOT obey the full tool contract: it produces no store artifact. It writes the file you asked for by name. `prefix` is declared for completeness and unused.\n\nA CAMPAIGN diagram (--campaign, from a campaign record) is the zoomed-out view a single artifact's cone cannot give: competing fits visibly sharing their inputs, the designed next experiment hanging off the posterior that proposed it. --check and --replay work on campaign diagrams unchanged, since their blocks are ordinary provenance-backed blocks.",
   "inputs": {
     "min": 0,
     "max": 1,
@@ -32,6 +32,14 @@
       "hashed": false,
       "hashed_exception_reason": "This tool commits no artifact, so nothing is hashed. drawio is the round-trip source of truth; svg is a view-only rendering for embedding.",
       "description": "Instance-diagram output format."
+    },
+    {
+      "name": "campaign",
+      "type": "string",
+      "default": null,
+      "hashed": false,
+      "hashed_exception_reason": "No artifact is committed.",
+      "description": "Path to a campaign record: one diagram for the whole study -- the union of every member's provenance chain, with each member's role badged on its block. External members are listed in the title block rather than silently dropped."
     },
     {
       "name": "schema",

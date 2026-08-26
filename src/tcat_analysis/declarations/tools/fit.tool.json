@@ -108,7 +108,57 @@
         "command": "tcat-fit-coox",
         "checked": "2026-08-24"
       },
-      "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against the real PSU B27 campaign at five temperatures: R2 0.85-0.91. Only 1-2 of 8 constants are identifiable, and the emitted ensemble says so."
+      "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against the real PSU B27 campaign at five temperatures: R2 0.85-0.91. Only 1-2 of 8 constants are identifiable, and the emitted ensemble says so.",
+      "stages": [
+        {
+          "name": "resample",
+          "module": "tcat_coox/data.py",
+          "summary": "Irregular MS channels onto the integrator's uniform grid; the censoring mask resampled conservatively (AND of bracketing samples).",
+          "hashed_choices": [
+            "dt"
+          ]
+        },
+        {
+          "name": "integrate",
+          "module": "tcat_coox/integrate.py",
+          "summary": "Fixed-step backward-Euler coverage ODE under jax.lax.scan -- L-stable where the trapezoid rule rings on stiff modes; verified against discopt's Radau, not trusted.",
+          "hashed_choices": [
+            "solver",
+            "rtol",
+            "dt"
+          ]
+        },
+        {
+          "name": "residual",
+          "module": "tcat_coox/fit.py",
+          "summary": "Plain or one-sided (censored) residual against the CO2 channel; R2 always from the plain residual so treatments stay comparable.",
+          "hashed_choices": [
+            "censoring"
+          ]
+        },
+        {
+          "name": "multistart optimise",
+          "module": "tcat_coox/fit.py",
+          "summary": "Trust-region least squares from crc32-seeded starts in log10 space; the campaign shares one site-count scale fitted at the hottest run.",
+          "hashed_choices": [
+            "multistart",
+            "max_nfev"
+          ]
+        },
+        {
+          "name": "laplace covariance",
+          "module": "tcat_coox/fit.py",
+          "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars.",
+          "hashed_choices": [
+            "method"
+          ]
+        },
+        {
+          "name": "arrhenius + report",
+          "module": "tcat_coox/fit.py",
+          "summary": "Weighted ln k vs 1/T per constant, flagged NOT PHYSICALLY RECONCILED where it is not; derived closure constants reported with fit and table uncertainties separated."
+        }
+      ]
     }
   ],
   "durability_default": "durable",
