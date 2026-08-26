@@ -206,21 +206,59 @@ def _node_attributes(node: Node) -> dict[str, str]:
     }
 
 
-def _spec_flavor(node: Node, nodes: dict[str, Node]) -> tuple[str, str]:
-    """(spec artifact id, human name) of the specification a node consumed.
+def _spec_flavors(nodes: dict[str, Node]) -> dict[str, tuple[str, ...]]:
+    """artifact id -> the spec ids in its ANCESTRY, in first-seen order.
 
     Two fits of different mechanisms are different computations wearing the
     same tool name; the spec input is what distinguishes them, and it is
     already in the DAG -- so the block face shows it rather than making a
-    reader open Edit Data to learn which flavor of tcat-fit this was.
+    reader open Edit Data to learn which flavor of tcat-fit this was. The
+    flavor is transitive: a design built on a fit is as spec-specific as the
+    fit itself, so consumers inherit their inputs' flavors (a block comparing
+    two specs shows both). Two deliberate cut-offs keep the line meaningful:
+    a spec node carries no line (its name IS the spec), and a DIRECT spec
+    input short-circuits inheritance -- a fit's mechanism is the spec it was
+    given, and its warm-start anchor's mechanism is lineage, not identity.
     """
-    for src in node.inputs:
-        if src.split("-", 1)[0] == "spec" and src in nodes:
-            try:
-                return src, parse_artifact_id(src).name
-            except ValueError:
-                return src, src
-    return "", ""
+    memo: dict[str, tuple[str, ...]] = {}
+
+    def flavors(aid: str) -> tuple[str, ...]:
+        if aid in memo:
+            return memo[aid]
+        memo[aid] = ()          # cycle guard; provenance should be acyclic
+        node = nodes[aid]
+        if aid.split("-", 1)[0] == "spec":
+            out: tuple[str, ...] = (aid,)
+        else:
+            direct = [s for s in node.inputs
+                      if s.split("-", 1)[0] == "spec" and s in nodes]
+            if direct:
+                out = tuple(dict.fromkeys(direct))
+            else:
+                seen: list[str] = []
+                for src in node.inputs:
+                    if src not in nodes:
+                        continue
+                    for spec in flavors(src):
+                        if spec not in seen:
+                            seen.append(spec)
+                out = tuple(seen)
+        memo[aid] = out
+        return out
+
+    for aid in nodes:
+        flavors(aid)
+    return memo
+
+
+def _flavor_text(spec_ids: tuple[str, ...]) -> str:
+    names = []
+    for spec in spec_ids:
+        try:
+            names.append(parse_artifact_id(spec).name)
+        except ValueError:
+            names.append(spec)
+    return " + ".join(names)
 
 
 def _model_skeleton() -> tuple[ET.Element, ET.Element]:
@@ -263,6 +301,7 @@ def render_instance_drawio(nodes: dict[str, Node], target: str, *,
                            site: str = "local") -> str:
     mxfile, root = _model_skeleton()
     depths = _depths(nodes)
+    flavor_map = _spec_flavors(nodes)
     rows: dict[int, int] = {}
     for aid in sorted(nodes, key=lambda a: (depths[a], a)):
         d = depths[aid]
@@ -272,10 +311,11 @@ def render_instance_drawio(nodes: dict[str, Node], target: str, *,
         node = nodes[aid]
         label = _label(node)
         attributes = _node_attributes(node)
-        spec_id, spec_name = _spec_flavor(node, nodes)
-        if spec_id:
-            label += f"<br><font color='#4A2E7A'><i>spec: {spec_name}</i></font>"
-            attributes["model_spec"] = spec_id
+        spec_ids = () if aid.split("-", 1)[0] == "spec" else flavor_map.get(aid, ())
+        if spec_ids:
+            label += (f"<br><font color='#4A2E7A'><i>spec: "
+                      f"{_flavor_text(spec_ids)}</i></font>")
+            attributes["model_spec"] = " ".join(spec_ids)
         _add_vertex(root, aid, label, _style(node), x, y,
                     attributes=attributes)
 
@@ -329,6 +369,7 @@ def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
 
     mxfile, root = _model_skeleton()
     depths = _depths(nodes)
+    flavor_map = _spec_flavors(nodes)
     rows: dict[int, int] = {}
     for aid in sorted(nodes, key=lambda a: (depths[a], a)):
         d = depths[aid]
@@ -338,10 +379,11 @@ def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
         node = nodes[aid]
         label = _label(node)
         attributes = _node_attributes(node)
-        spec_id, spec_name = _spec_flavor(node, nodes)
-        if spec_id:
-            label += f"<br><font color='#4A2E7A'><i>spec: {spec_name}</i></font>"
-            attributes["model_spec"] = spec_id
+        spec_ids = () if aid.split("-", 1)[0] == "spec" else flavor_map.get(aid, ())
+        if spec_ids:
+            label += (f"<br><font color='#4A2E7A'><i>spec: "
+                      f"{_flavor_text(spec_ids)}</i></font>")
+            attributes["model_spec"] = " ".join(spec_ids)
         if aid in roles:
             # The campaign's own vocabulary, on the block that plays the part.
             label += (f"<br><font color='#7A5C00'><b>&#9656; "
@@ -469,6 +511,7 @@ def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
     remains the round-trip source of truth.
     """
     depths = _depths(nodes)
+    flavor_map = _spec_flavors(nodes)
     rows: dict[int, int] = {}
     pos: dict[str, tuple[float, float]] = {}
     for aid in sorted(nodes, key=lambda a: (depths[a], a)):
@@ -508,11 +551,11 @@ def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
             line2, line3 = parsed.name, parsed.date
         except ValueError:
             line2, line3 = aid, ""
-        spec_id, spec_name = _spec_flavor(node, nodes)
+        spec_ids = () if aid.split("-", 1)[0] == "spec" else flavor_map.get(aid, ())
         spec_line = (
             f'<text x="{x + 10}" y="{y + 78}" fill="#4A2E7A" font-size="10" '
-            f'font-style="italic">spec: {spec_name}</text>'
-        ) if spec_id else ""
+            f'font-style="italic">spec: {_flavor_text(spec_ids)}</text>'
+        ) if spec_ids else ""
         parts.append(
             f'<g data-artifact-id="{aid}"><title>{aid}\n'
             f'{json.dumps(node.parameters, sort_keys=True)}</title>'

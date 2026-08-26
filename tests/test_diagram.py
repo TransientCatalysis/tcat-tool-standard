@@ -515,19 +515,27 @@ def test_a_spec_input_names_the_flavor_on_the_block_face(store, tmp_path):
                   tool_name="tcat-fit", inputs=[spec, conc],
                   parameters=FIT_PARAMS)
 
-    nodes = diagram.collect(chain(store, fit))
-    xml = diagram.render_instance_drawio(nodes, fit)
-    assert "spec: co-ox-5step-thermo-consistent" in xml
-    assert f'model_spec="{spec}"' in xml
-    # The flavor line rides only on the consumer, never on the spec itself or
-    # on blocks with no spec input.
-    root = ET.fromstring(xml)
-    flavored = [o.get("artifact_id") for o in root.iter("object")
-                if o.get("model_spec")]
-    assert flavored == [fit]
+    design = _commit(store, _mint("design", "campaign-next",
+                                  tool_name="tcat-design", inputs=[fit],
+                                  parameters={"criterion": "ds-optimal"}),
+                     tool_name="tcat-design", inputs=[fit],
+                     parameters={"criterion": "ds-optimal"})
 
-    svg = diagram.render_instance_svg(nodes, fit)
-    assert "spec: co-ox-5step-thermo-consistent" in svg
+    nodes = diagram.collect(chain(store, design))
+    xml = diagram.render_instance_drawio(nodes, design)
+    assert xml.count("spec: co-ox-5step-thermo-consistent") == 2, (
+        "the flavor is transitive: the design built on the fit is as "
+        "spec-specific as the fit itself")
+    assert f'model_spec="{spec}"' in xml
+    # The flavor rides on consumers -- direct and downstream -- never on the
+    # spec itself or on blocks with no spec in their ancestry.
+    root = ET.fromstring(xml)
+    flavored = sorted(o.get("artifact_id") for o in root.iter("object")
+                      if o.get("model_spec"))
+    assert flavored == sorted([fit, design])
+
+    svg = diagram.render_instance_svg(nodes, design)
+    assert svg.count("spec: co-ox-5step-thermo-consistent") == 2
 
     # A derived label must never break the audit round trip.
     path = tmp_path / "run.drawio"
