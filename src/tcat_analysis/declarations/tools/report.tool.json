@@ -50,7 +50,22 @@
         "command": "tcat-report-coox",
         "checked": "2026-08-25"
       },
-      "notes": "Reads a publication document -- a boundary exception like tcat-spec's --spec, since a manuscript record is authored rather than produced -- and walks provenance backwards from every artifact it names. On the real CO-oxidation publication record it reaches 17 artifacts at depth 3 and returns 10 satisfied, 3 partial, 5 gaps.\n\nIT LIVES IN A SPOKE, AND ARGUABLY SHOULD NOT. There is no chemistry in it; it is infrastructure like tcat-provenance, and the data standard's own profiles/trace-ai/enforcement.md says it lives at tcat-analysis/report/trace_ai.py -- in the hub. Two tests here assert the opposite. The disagreement is real and is a meeting item; it was implemented in the spoke so that neither test had to be silently overturned to ship a draft."
+      "notes": "Reads a publication document -- a boundary exception like tcat-spec's --spec, since a manuscript record is authored rather than produced -- and walks provenance backwards from every artifact it names. On the real CO-oxidation publication record it reaches 17 artifacts at depth 3 and returns 10 satisfied, 3 partial, 5 gaps.\n\nIT LIVES IN A SPOKE, AND ARGUABLY SHOULD NOT. There is no chemistry in it; it is infrastructure like tcat-provenance, and the data standard's own profiles/trace-ai/enforcement.md says it lives at tcat-analysis/report/trace_ai.py -- in the hub. Two tests here assert the opposite. The disagreement is real and is a meeting item; it was implemented in the spoke so that neither test had to be silently overturned to ship a draft.",
+      "stages": [
+        {
+          "name": "corpus",
+          "module": "tcat_coox/report.py",
+          "summary": "Every artifact the publication record cites, resolved to depth and indexed by document kind -- one artifact may hold several."
+        },
+        {
+          "name": "claims rules",
+          "module": "tcat_coox/report.py",
+          "summary": "Each TRACE-AI item scored by its declared rule (structural, generated, manuscript, out-of-scope); never N/A, gaps carry reasons.",
+          "hashed_choices": [
+            "checklist_version"
+          ]
+        }
+      ]
     }
   ],
   "durability_default": "ephemeral",

@@ -194,9 +194,9 @@ def test_the_interpolation_rule_is_hashed():
 
 
 def test_a_tool_that_commits_nothing_hashes_nothing():
-    """tcat-provenance and tcat-store produce no artifact, so no parameter of
-    theirs can affect one."""
-    for name in ("tcat-provenance", "tcat-store"):
+    """tcat-provenance, tcat-store and tcat-diagram produce no artifact, so no
+    parameter of theirs can affect one."""
+    for name in ("tcat-provenance", "tcat-store", "tcat-diagram"):
         assert hashed_parameters(name) == []
 
 
@@ -231,8 +231,12 @@ def test_the_hub_implements_only_infrastructure():
         name for name in ALL_TOOLS
         if any(i["spoke"] == "tcat-analysis" for i in tool(name).get("implementations", []))
     }
-    assert hub_implemented == {"tcat-provenance", "tcat-store"}, (
-        f"the hub implements science tools: {hub_implemented - {'tcat-provenance', 'tcat-store'}}"
+    # tcat-diagram qualifies by the same argument as tcat-provenance: it reads
+    # the contract's own records and every institution needs the same picture
+    # from it. No chemistry, no fitting method, no sensor model.
+    infrastructure = {"tcat-provenance", "tcat-store", "tcat-diagram"}
+    assert hub_implemented == infrastructure, (
+        f"the hub implements science tools: {hub_implemented - infrastructure}"
     )
 
 

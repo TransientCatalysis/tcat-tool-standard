@@ -159,6 +159,12 @@ class Tool:
     notes: str = ""
     """Recorded in provenance for every run of this tool."""
 
+    spoke: str = ""
+    """The repository implementing this tool, recorded as provenance
+    tool.spoke. Informational, never identity -- (name, version, git_sha)
+    identify the code; this says where it lives, as a typed field a reader
+    or a diagram can use without parsing notes."""
+
     epilog: str = ""
 
     # -- parser -----------------------------------------------------------
@@ -375,6 +381,7 @@ class Tool:
                 inputs=inputs,
                 parameters=parameters,
                 durability=durability,
+                spoke=self.spoke or None,
                 site=store.site,
                 runtime_s=time.monotonic() - started,
                 notes=self.notes or None,

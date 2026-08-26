@@ -48,6 +48,7 @@ def build_record(
     durability: str,
     tool_version: str = __version__,
     autonomy_level: str = DEFAULT_AUTONOMY_LEVEL,
+    spoke: str | None = None,
     site: str | None = None,
     runtime_s: float | None = None,
     notes: str | None = None,
@@ -76,6 +77,11 @@ def build_record(
         "created_at": utc_now(),
         "host": socket.gethostname() or "unknown",
     }
+    if spoke:
+        # Informational, never identity: (name, version, git_sha) identify the
+        # code; spoke says which repository it lives in, so a reader tracing a
+        # result -- or a diagram drawing one -- need not parse free-text notes.
+        record["tool"]["spoke"] = spoke
     if site:
         record["site"] = site
     if runtime_s is not None:

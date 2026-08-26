@@ -1,0 +1,96 @@
+{
+  "contract_version": "0.1.0",
+  "name": "tcat-diagram",
+  "prefix": "diag",
+  "summary": "Generate, audit, and replay block-flow diagrams derived from provenance records.",
+  "description": "Infrastructure, not science, and implemented in the hub for the same reason tcat-provenance is: it reads the contract's own records and every institution needs the same picture from it.\n\nTHE DIAGRAM IS DERIVED, NEVER DRAWN. An instance diagram is generated from an artifact's provenance chain, with every block carrying the full machine-readable record (id, tool, version, git sha, hashed parameters, durability) as draw.io object attributes. That makes the .drawio file a specification rather than an illustration: --check verifies it still matches the store, field by field; --replay reconstructs the exact command sequence it encodes; --execute runs that sequence and verifies every minted artifact id equals the id drawn. Content addressing is what makes the verification exact. A schema diagram, generated from these declarations, shows the generic pipeline the same way.\n\nBoundary and manual artifacts (path-input tools, conforming:false deposits) are replay PREREQUISITES, not steps -- provenance records ids, not the files they came from -- and are verified present by id.\n\nLike tcat-provenance, this tool deliberately does NOT obey the full tool contract: it produces no store artifact. It writes the file you asked for by name. `prefix` is declared for completeness and unused.\n\nA CAMPAIGN diagram (--campaign, from a campaign record) is the zoomed-out view a single artifact's cone cannot give: competing fits visibly sharing their inputs, the designed next experiment hanging off the posterior that proposed it. --check and --replay work on campaign diagrams unchanged, since their blocks are ordinary provenance-backed blocks.",
+  "inputs": {
+    "min": 0,
+    "max": 1,
+    "roles": [
+      {
+        "role": "artifact",
+        "accepts": "artifact",
+        "description": "The artifact whose chain to diagram (instance mode). Absent for --schema, --check, and --replay, which take a file or nothing."
+      }
+    ]
+  },
+  "output": {
+    "kind": "report",
+    "quantity_change": "none",
+    "description": "A .drawio (or svg) file written where -o says, or to stdout. No artifact is committed."
+  },
+  "parameters": [
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "drawio",
+        "svg"
+      ],
+      "default": "drawio",
+      "hashed": false,
+      "hashed_exception_reason": "This tool commits no artifact, so nothing is hashed. drawio is the round-trip source of truth; svg is a view-only rendering for embedding.",
+      "description": "Instance-diagram output format."
+    },
+    {
+      "name": "campaign",
+      "type": "string",
+      "default": null,
+      "hashed": false,
+      "hashed_exception_reason": "No artifact is committed.",
+      "description": "Path to a campaign record: one diagram for the whole study -- the union of every member's provenance chain, with each member's role badged on its block. External members are listed in the title block rather than silently dropped."
+    },
+    {
+      "name": "schema",
+      "type": "boolean",
+      "default": false,
+      "hashed": false,
+      "hashed_exception_reason": "No artifact is committed.",
+      "description": "Generate the generic pipeline diagram from the hub's tool declarations instead of an instance diagram."
+    },
+    {
+      "name": "check",
+      "type": "string",
+      "default": null,
+      "hashed": false,
+      "hashed_exception_reason": "No artifact is committed.",
+      "description": "Verify a generated .drawio still matches the store; exits non-zero listing every drift by node and field."
+    },
+    {
+      "name": "replay",
+      "type": "string",
+      "default": null,
+      "hashed": false,
+      "hashed_exception_reason": "No artifact is committed by this tool itself; the commands it prints or runs mint their own ids under their own contracts.",
+      "description": "Reconstruct the command sequence a diagram encodes; with --execute, run it and verify every minted id equals the id drawn."
+    },
+    {
+      "name": "map",
+      "type": "string",
+      "default": null,
+      "hashed": false,
+      "hashed_exception_reason": "No artifact is committed.",
+      "description": "DECLARED=COMMAND binding for replay (repeatable), e.g. tcat-fit=tcat-fit-coox -- provenance records declared tool names, installed commands are spoke-suffixed."
+    }
+  ],
+  "agent": {
+    "when_to_use": "To hand a human a picture of how an artifact was produced that is guaranteed to match the records; to CI-check committed diagrams against the store; to verify a diagram still reconstructs its analysis before presenting it as documentation.",
+    "when_not_to_use": "Not an editor: changing a parameter inside a block does not change any analysis -- it makes --check fail and --execute mint a different id, which is the system working. Authoring new runs stays in the CLI. Reads the local store only. --execute costs whatever the replayed tools cost (cache hits when the store already holds the chain).",
+    "cost": "instant"
+  },
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-analysis",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis",
+      "language": "python",
+      "install": "pip install tcat-analysis",
+      "status": "conforming",
+      "uses_sdk": true,
+      "notes": "Hub infrastructure, stdlib-only. Lives here because every institution needs the same picture from it."
+    }
+  ],
+  "durability_default": "ephemeral",
+  "resumable": false
+}

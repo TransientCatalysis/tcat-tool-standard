@@ -77,7 +77,31 @@
       "conformance": {
         "command": "tcat-design-coox",
         "checked": "2026-08-25"
-      }
+      },
+      "stages": [
+        {
+          "name": "fix-and-design pins",
+          "module": "tcat_coox/design.py",
+          "summary": "Near-perfect correlations and zero-information directions read off the fitted covariance and pinned, with the correlation quoted as the reason."
+        },
+        {
+          "name": "candidate grid",
+          "module": "tcat_coox/waveform.py",
+          "summary": "LFSR candidates synthesized within the declared reactor bounds, smoothed by the measured inlet mixing lag.",
+          "hashed_choices": [
+            "n_candidates",
+            "seed"
+          ]
+        },
+        {
+          "name": "score + rank",
+          "module": "tcat_coox/design.py",
+          "summary": "Bayesian-augmented information per candidate via exact jax sensitivities; D, Ds or E ranking of the posterior.",
+          "hashed_choices": [
+            "criterion"
+          ]
+        }
+      ]
     }
   ],
   "durability_default": "durable",

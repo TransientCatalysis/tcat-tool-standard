@@ -53,7 +53,19 @@
         "command": "tcat-spec-coox",
         "checked": "2026-08-24"
       },
-      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body."
+      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body.",
+      "stages": [
+        {
+          "name": "schema validation",
+          "module": "tcat_coox/tools.py",
+          "summary": "The mechanism document validated against the data standard's model-spec schema."
+        },
+        {
+          "name": "balance check",
+          "module": "tcat_coox/mechanism.py",
+          "summary": "discopt-mkm's element and site balance run before an id is minted -- a mechanism that does not balance never becomes an artifact."
+        }
+      ]
     }
   ],
   "description": "A mechanism is the thing under study, not a setting. Making it an artifact rather than a name in a capability registry is what lets a mechanism be swapped, compared, or generated: `--in <other spec id>` instead of a pull request against the hub. It follows the same reasoning the data standard already applied to calibrations -- revised independently, depended on by many results, and revision has to be able to say what went stale."

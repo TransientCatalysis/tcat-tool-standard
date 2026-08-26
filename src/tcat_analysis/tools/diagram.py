@@ -1,0 +1,875 @@
+"""``tcat-diagram``: block-flow diagrams derived from provenance. WORKING.
+
+    tcat-diagram --in fit-campaign-2026-08-26-a8da17 --store /tmp/coox -o run.drawio
+    tcat-diagram --check run.drawio --store /tmp/coox
+    tcat-diagram --replay run.drawio --map tcat-fit=tcat-fit-coox
+    tcat-diagram --schema -o pipeline.drawio
+
+THE DIAGRAM IS DERIVED, NEVER DRAWN. Every block and edge comes from the
+provenance records the store already holds, so the picture cannot start out
+disagreeing with the analysis -- and ``--check`` proves it has not drifted
+since. Each block is a draw.io ``<object>`` carrying the full machine-readable
+record (artifact id, tool, version, git sha, hashed parameters, durability), so
+the .drawio file is not an illustration of the run: it is a specification of
+it. ``--replay`` reconstructs the exact command sequence from those attributes,
+and ``--execute`` runs it and verifies that the minted artifact ids equal the
+ids drawn. Content addressing is what makes that verification exact.
+
+WHAT EDITING A DIAGRAM MEANS. Changing a parameter inside a block does not
+change any analysis; it makes ``--check`` fail and ``--execute`` mint a
+DIFFERENT id than the block claims -- which is the system working. Authoring
+new runs stays in the CLI; the diagram is evidence, not an editor.
+
+TWO VERIFICATION REGIMES for ``--execute``, selected by the calendar rather
+than a flag. An artifact id embeds its MINT DATE, which is deliberately not
+hashed -- so on the day a diagram was generated, replaying against the same
+store is all cache hits (cheap: verifies the recorded tool/parameters/inputs
+reproduce each id), while on any later day the same command mints a fresh id
+and therefore genuinely re-runs (expensive: verifies the pipeline itself).
+Identity is compared on (prefix, name, hash); a new mint date is reported as a
+note. Consumers keep their DRAWN input ids wherever the target store holds
+them, because a consumer's hash covers its input ids as strings -- only when a
+drawn input is absent (a fresh store) is the re-minted id substituted, and
+that step is reported as REBASED with its hash comparison honestly waived,
+since it cannot match by construction. Every non-rebased step must reproduce
+its hash, or the diagram no longer describes the pipeline.
+
+BOUNDARY AND MANUAL NODES ARE PREREQUISITES, NOT STEPS. An artifact deposited
+by hand (``conforming: false``) or produced by a path-input boundary tool
+(``tcat-ingest``, ``tcat-spec`` -- their inputs were files, and provenance
+records artifact ids, not file paths) cannot be reconstructed from provenance
+alone. Replay lists them as "must already exist in the target store" and
+``--execute`` verifies their presence by id. The diagram replays from the
+boundary inward, which is exactly the part of the analysis the records fully
+determine.
+
+Like ``tcat-provenance``, this tool does not follow the standard contract:
+it produces no store artifact. It reads records and writes a file you asked
+for by name.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from tcat_standard.ids import parse_artifact_id
+
+from .. import declare
+from ..sdk.provenance import chain, utc_now
+from ..sdk.store import LocalStore
+from ..version import __version__
+
+# Okabe-Ito derived fills, keyed by the store's own shard prefixes. Unknown
+# prefixes fall back to a neutral fill rather than an error: the diagram must
+# render any conforming store, including ones whose prefixes this file has
+# never heard of.
+PREFIX_FILL = {
+    "cal": "#FCEFC7",     # calibrations
+    "canon": "#D6E8F7",   # canonical ingests
+    "conc": "#D9EAD9",    # derived concentrations
+    "spec": "#E8DAEF",    # model specifications
+    "fit": "#FCE0C8",     # fits
+    "design": "#F5D5D0",  # designed experiments
+}
+DEFAULT_FILL = "#F2F2F2"
+NODE_W, NODE_H = 260, 84
+GAP_X, GAP_Y = 120, 40
+
+#: Attributes each block carries. This tuple is the round-trip contract between
+#: the writer, --check and --replay; adding a field here extends all three.
+NODE_ATTRS = ("artifact_id", "tool", "tool_version", "git_sha", "spoke",
+              "parameters", "durability", "created_at", "conforming",
+              "data_schema_version")
+
+
+# ------------------------------------------------------------------ collect
+
+
+@dataclass
+class Node:
+    artifact_id: str
+    tool: dict = field(default_factory=dict)
+    parameters: dict = field(default_factory=dict)
+    durability: str = ""
+    created_at: str = ""
+    data_schema_version: str = ""
+    inputs: list = field(default_factory=list)
+    missing: bool = False
+    cycle: bool = False
+
+
+def collect(tree: dict[str, Any]) -> dict[str, Node]:
+    """Flatten a provenance chain into a DAG keyed by artifact id.
+
+    ``chain()`` returns a TREE: an artifact feeding two consumers appears once
+    under each. A diagram must show it once, so nodes are de-duplicated by id
+    -- safe because provenance is immutable, so every appearance carries the
+    identical record.
+    """
+    nodes: dict[str, Node] = {}
+
+    def visit(item: dict[str, Any]) -> None:
+        aid = item["artifact_id"]
+        if aid not in nodes:
+            nodes[aid] = Node(
+                artifact_id=aid,
+                tool=dict(item.get("tool") or {}),
+                parameters=dict(item.get("parameters") or {}),
+                durability=item.get("durability") or "",
+                created_at=item.get("created_at") or "",
+                data_schema_version=item.get("data_schema_version") or "",
+                inputs=[c["artifact_id"] for c in item.get("inputs") or []],
+                missing=bool(item.get("missing")),
+                cycle=bool(item.get("cycle")),
+            )
+        for child in item.get("inputs") or []:
+            visit(child)
+
+    visit(tree)
+    return nodes
+
+
+def _depths(nodes: dict[str, Node]) -> dict[str, int]:
+    """Longest path from a source, so the target sits in the rightmost column."""
+    memo: dict[str, int] = {}
+
+    def depth(aid: str) -> int:
+        if aid in memo:
+            return memo[aid]
+        node = nodes.get(aid)
+        ins = [i for i in (node.inputs if node else []) if i in nodes]
+        memo[aid] = 0 if not ins else 1 + max(depth(i) for i in ins)
+        return memo[aid]
+
+    for aid in nodes:
+        depth(aid)
+    return memo
+
+
+# ------------------------------------------------------------ drawio writing
+
+
+def _style(node: Node) -> str:
+    prefix = node.artifact_id.split("-", 1)[0]
+    fill = PREFIX_FILL.get(prefix, DEFAULT_FILL)
+    stroke = "#555555"
+    parts = [f"rounded=1;whiteSpace=wrap;html=1;fillColor={fill};strokeColor={stroke}"]
+    if node.missing:
+        parts = ["rounded=1;whiteSpace=wrap;html=1;fillColor=none;"
+                 "strokeColor=#B03030;dashed=1"]
+    elif node.tool.get("conforming") is False:
+        # A hand-deposited or lab-script artifact: real, but not reproducible
+        # from records. Dashed is the conventional "trust boundary" line.
+        parts.append("dashed=1")
+    return ";".join(parts)
+
+
+def _label(node: Node) -> str:
+    if node.missing:
+        return f"{node.artifact_id}<br><i>[not in this store]</i>"
+    if node.cycle:
+        return f"{node.artifact_id}<br><i>[cycle]</i>"
+    try:
+        parsed = parse_artifact_id(node.artifact_id)
+        head = f"<b>{node.tool.get('name', parsed.tool)}</b>"
+        body = f"{parsed.name}<br>{parsed.date} · {node.artifact_id.rsplit('-', 1)[-1]}"
+    except ValueError:
+        head, body = f"<b>{node.tool.get('name', '?')}</b>", node.artifact_id
+    # The analysis spoke on the block face: which repository's code ran.
+    if node.tool.get("spoke"):
+        head += f" <font color='#555555'>@ {node.tool['spoke']}</font>"
+    sha = node.tool.get("git_sha")
+    if sha in ("dirty", "unknown"):
+        head += f" <font color='#B03030'>[{sha}]</font>"
+    return f"{head}<br>{body}"
+
+
+def _node_attributes(node: Node) -> dict[str, str]:
+    return {
+        "artifact_id": node.artifact_id,
+        "tool": node.tool.get("name", ""),
+        "tool_version": node.tool.get("version", ""),
+        "git_sha": node.tool.get("git_sha", ""),
+        "spoke": node.tool.get("spoke", ""),
+        "parameters": json.dumps(node.parameters, sort_keys=True),
+        "durability": node.durability,
+        "created_at": node.created_at,
+        "conforming": json.dumps(node.tool.get("conforming", True)),
+        "data_schema_version": node.data_schema_version,
+    }
+
+
+def _model_skeleton() -> tuple[ET.Element, ET.Element]:
+    mxfile = ET.Element("mxfile", host="tcat-diagram",
+                        agent=f"tcat-diagram {__version__}")
+    diagram = ET.SubElement(mxfile, "diagram", id="tcat", name="workflow")
+    model = ET.SubElement(diagram, "mxGraphModel", grid="1", gridSize="10",
+                          page="1", pageWidth="1600", pageHeight="1000")
+    root = ET.SubElement(model, "root")
+    ET.SubElement(root, "mxCell", id="0")
+    ET.SubElement(root, "mxCell", id="1", parent="0")
+    return mxfile, root
+
+
+def _add_vertex(root: ET.Element, cell_id: str, label: str, style: str,
+                x: float, y: float, w: float = NODE_W, h: float = NODE_H,
+                attributes: dict[str, str] | None = None,
+                parent: str = "1") -> None:
+    obj = ET.SubElement(root, "object", id=cell_id, label=label,
+                        **(attributes or {}))
+    cell = ET.SubElement(obj, "mxCell", style=style, vertex="1", parent=parent)
+    ET.SubElement(cell, "mxGeometry", x=str(int(x)), y=str(int(y)),
+                  width=str(int(w)), height=str(int(h)),
+                  **{"as": "geometry"})
+
+
+def _add_edge(root: ET.Element, source: str, target: str, index: int,
+              label: str = "") -> None:
+    obj = ET.SubElement(root, "object",
+                        id=f"e:{source}->{target}#{index}",
+                        label=label, input_index=str(index))
+    cell = ET.SubElement(obj, "mxCell",
+                         style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;"
+                               "strokeColor=#555555",
+                         edge="1", parent="1", source=source, target=target)
+    ET.SubElement(cell, "mxGeometry", relative="1", **{"as": "geometry"})
+
+
+def render_instance_drawio(nodes: dict[str, Node], target: str, *,
+                           site: str = "local") -> str:
+    mxfile, root = _model_skeleton()
+    depths = _depths(nodes)
+    rows: dict[int, int] = {}
+    for aid in sorted(nodes, key=lambda a: (depths[a], a)):
+        d = depths[aid]
+        x = 40 + d * (NODE_W + GAP_X)
+        y = 120 + rows.get(d, 0) * (NODE_H + GAP_Y)
+        rows[d] = rows.get(d, 0) + 1
+        node = nodes[aid]
+        _add_vertex(root, aid, _label(node), _style(node), x, y,
+                    attributes=_node_attributes(node))
+
+    for aid, node in nodes.items():
+        # Input ORDER is hashed into the consumer's id, so the numeric label is
+        # part of the specification rather than decoration.
+        for index, src in enumerate(node.inputs):
+            if src in nodes:
+                _add_edge(root, src, aid,
+                          index, label=str(index) if len(node.inputs) > 1 else "")
+
+    _add_vertex(
+        root, "meta", (
+            f"<b>tcat-diagram {__version__}</b><br>root: {target}<br>"
+            f"site: {site} · generated {utc_now()}<br>"
+            "Blocks carry the full provenance record (Edit &gt; Edit Data)."
+        ),
+        "shape=note;whiteSpace=wrap;html=1;fillColor=#FFFDF0;strokeColor=#999999",
+        40, 16, w=560, h=88,
+        attributes={"diagram_kind": "instance", "root_artifact_id": target,
+                    "generator_version": __version__},
+    )
+    ET.indent(mxfile)
+    return ET.tostring(mxfile, encoding="unicode", xml_declaration=True)
+
+
+def campaign_roots(record: dict[str, Any]) -> list[tuple[str, str]]:
+    """(ref, role) for every member that lives in a store.
+
+    External members are named in the record but cannot be walked; they are
+    listed in the title block rather than silently dropped.
+    """
+    return [(m["ref"].removeprefix("art://"), m.get("role", ""))
+            for m in record.get("artifacts", [])
+            if m.get("kind") != "external"]
+
+
+def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
+    """One diagram for a whole STUDY: the union of every member's chain.
+
+    This is the zoomed-out view a single artifact's cone cannot give -- three
+    competing fits visibly sharing the same five concentrations, the designed
+    next experiment hanging off one of them. collect() already de-duplicates
+    by id, so shared lineage merges by construction.
+    """
+    nodes: dict[str, Node] = {}
+    roles: dict[str, str] = {}
+    for ref, role in campaign_roots(record):
+        nodes.update(collect(chain(store, ref)))
+        roles[ref] = role
+
+    mxfile, root = _model_skeleton()
+    depths = _depths(nodes)
+    rows: dict[int, int] = {}
+    for aid in sorted(nodes, key=lambda a: (depths[a], a)):
+        d = depths[aid]
+        x = 40 + d * (NODE_W + GAP_X)
+        y = 170 + rows.get(d, 0) * (NODE_H + GAP_Y)
+        rows[d] = rows.get(d, 0) + 1
+        node = nodes[aid]
+        label = _label(node)
+        attributes = _node_attributes(node)
+        if aid in roles:
+            # The campaign's own vocabulary, on the block that plays the part.
+            label += (f"<br><font color='#7A5C00'><b>&#9656; "
+                      f"{roles[aid]}</b></font>")
+            attributes["campaign_role"] = roles[aid]
+        _add_vertex(root, aid, label, _style(node), x, y, attributes=attributes)
+
+    for aid, node in nodes.items():
+        for index, src in enumerate(node.inputs):
+            if src in nodes:
+                _add_edge(root, src, aid, index,
+                          label=str(index) if len(node.inputs) > 1 else "")
+
+    external = [m for m in record.get("artifacts", [])
+                if m.get("kind") == "external"]
+    external_note = ("<br>external members: "
+                     + "; ".join(m["ref"] for m in external)) if external else ""
+    _add_vertex(
+        root, "meta", (
+            f"<b>campaign: {record.get('title', record['campaign_id'])}</b><br>"
+            f"{record.get('description', '')}<br>"
+            f"id {record['campaign_id']} · status {record.get('status', '?')}"
+            + (f" · milestone {record.get('milestone')}" if record.get("milestone") else "")
+            + f"<br>tcat-diagram {__version__} · site {store.site} · "
+              f"generated {utc_now()}{external_note}"
+        ),
+        "shape=note;whiteSpace=wrap;html=1;fillColor=#FFFDF0;strokeColor=#999999",
+        40, 16, w=760, h=132,
+        attributes={"diagram_kind": "campaign",
+                    "campaign_id": record["campaign_id"],
+                    "generator_version": __version__},
+    )
+    ET.indent(mxfile)
+    return ET.tostring(mxfile, encoding="unicode", xml_declaration=True)
+
+
+def render_schema_drawio() -> str:
+    """The generic pipeline, generated from the hub's tool declarations.
+
+    Tools are blocks; the artifact KINDS they consume and emit are ellipses;
+    path inputs (the world outside the store) are parallelograms. Nothing here
+    is drawn by hand, so the picture updates when a declaration does.
+    """
+    mxfile, root = _model_skeleton()
+    tools = declare.tools()
+    kinds: dict[str, None] = {}
+    for doc in tools.values():
+        for role in doc["inputs"].get("roles", []):
+            kinds.setdefault(role["accepts"], None)
+        kinds.setdefault(doc["output"]["kind"], None)
+
+    kind_pos: dict[str, tuple[float, float]] = {}
+    for i, kind in enumerate(sorted(kinds)):
+        x, y = 40, 120 + i * (56 + 24)
+        kind_pos[kind] = (x, y)
+        style = ("shape=parallelogram;whiteSpace=wrap;html=1;fillColor=#F2F2F2;"
+                 "strokeColor=#777777" if kind == "path" else
+                 "ellipse;whiteSpace=wrap;html=1;fillColor=#EDEDF7;"
+                 "strokeColor=#555555")
+        _add_vertex(root, f"kind:{kind}", f"<i>{kind}</i>", style,
+                    x, y, w=200, h=56, attributes={"artifact_kind": kind})
+
+    y = 120.0
+    for name, doc in sorted(tools.items()):
+        status = doc.get("status", "declared")
+        # The implementation's declared internal stages -- what one block-flow
+        # box hides. Documentation-grade by design: runtime identity stays at
+        # the tool boundary, so these are auditable against the DECLARATION.
+        stages = next((impl.get("stages", []) for impl in
+                       doc.get("implementations", []) if impl.get("stages")), [])
+        spoke = next((impl.get("spoke", "") for impl in
+                      doc.get("implementations", [])), "")
+        width = NODE_W + 150
+        height = 46 + len(stages) * 32 if stages else 56
+        style = (f"swimlane;startSize=26;whiteSpace=wrap;html=1;"
+                 f"fillColor=#FCE0C8;strokeColor=#555555;collapsible=1")
+        if status != "conforming":
+            style += ";dashed=1"
+        header = f"<b>{name}</b> · {status} · emits {doc['output']['kind']}"
+        if spoke:
+            header += f" · {spoke}"
+        _add_vertex(
+            root, f"tool:{name}", header, style, 460, y, w=width, h=height,
+            attributes={"tool": name, "status": status,
+                        "output_kind": doc["output"]["kind"],
+                        "summary": doc.get("summary", "")})
+        for j, stage in enumerate(stages):
+            _add_vertex(
+                root, f"stage:{name}:{j}", stage["name"],
+                "rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;"
+                "strokeColor=#999999;fontSize=10",
+                8, 32 + j * 32, w=width - 16, h=26,
+                attributes={"stage": stage["name"],
+                            "summary": stage.get("summary", ""),
+                            "module": stage.get("module", ""),
+                            "hashed_choices": json.dumps(
+                                stage.get("hashed_choices", [])),
+                            # draw.io shows this attribute on hover.
+                            "tooltip": stage.get("summary", "")},
+                parent=f"tool:{name}")
+        for j, role in enumerate(doc["inputs"].get("roles", [])):
+            _add_edge(root, f"kind:{role['accepts']}", f"tool:{name}", j,
+                      label=role["role"])
+        y += height + 26
+
+    _add_vertex(
+        root, "meta", (
+            f"<b>tcat-diagram {__version__}</b> — pipeline schema<br>"
+            f"generated {utc_now()} from declarations "
+            f"(contract {declare.CONTRACT_VERSION})"
+        ),
+        "shape=note;whiteSpace=wrap;html=1;fillColor=#FFFDF0;strokeColor=#999999",
+        40, 16, w=560, h=64,
+        attributes={"diagram_kind": "schema",
+                    "generator_version": __version__},
+    )
+    ET.indent(mxfile)
+    return ET.tostring(mxfile, encoding="unicode", xml_declaration=True)
+
+
+def render_instance_svg(nodes: dict[str, Node], target: str) -> str:
+    """The same layout as SVG, for embedding where draw.io is not running.
+
+    Metadata rides in data- attributes and <title> tooltips; the .drawio form
+    remains the round-trip source of truth.
+    """
+    depths = _depths(nodes)
+    rows: dict[int, int] = {}
+    pos: dict[str, tuple[float, float]] = {}
+    for aid in sorted(nodes, key=lambda a: (depths[a], a)):
+        d = depths[aid]
+        pos[aid] = (40 + d * (NODE_W + GAP_X),
+                    60 + rows.get(d, 0) * (NODE_H + GAP_Y))
+        rows[d] = rows.get(d, 0) + 1
+    width = 80 + (max(depths.values()) + 1) * (NODE_W + GAP_X)
+    height = 120 + max(rows.values()) * (NODE_H + GAP_Y)
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'font-family="Helvetica, Arial, sans-serif" font-size="11">',
+        '<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" '
+        'refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#555"/>'
+        "</marker></defs>",
+        f'<text x="40" y="30" font-size="13" font-weight="bold">'
+        f"Provenance of {target}</text>",
+    ]
+    for aid, node in nodes.items():
+        for index, src in enumerate(node.inputs):
+            if src not in pos:
+                continue
+            x1, y1 = pos[src][0] + NODE_W, pos[src][1] + NODE_H / 2
+            x2, y2 = pos[aid][0], pos[aid][1] + NODE_H / 2
+            parts.append(
+                f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
+                f'stroke="#555" marker-end="url(#arr)"/>')
+    for aid, (x, y) in pos.items():
+        node = nodes[aid]
+        prefix = aid.split("-", 1)[0]
+        fill = "none" if node.missing else PREFIX_FILL.get(prefix, DEFAULT_FILL)
+        dash = ' stroke-dasharray="6,4"' if (
+            node.missing or node.tool.get("conforming") is False) else ""
+        try:
+            parsed = parse_artifact_id(aid)
+            line2, line3 = parsed.name, parsed.date
+        except ValueError:
+            line2, line3 = aid, ""
+        parts.append(
+            f'<g data-artifact-id="{aid}"><title>{aid}\n'
+            f'{json.dumps(node.parameters, sort_keys=True)}</title>'
+            f'<rect x="{x}" y="{y}" width="{NODE_W}" height="{NODE_H}" rx="8" '
+            f'fill="{fill}" stroke="#555"{dash}/>'
+            f'<text x="{x + 10}" y="{y + 22}" font-weight="bold">'
+            f'{node.tool.get("name", prefix)}</text>'
+            f'<text x="{x + 10}" y="{y + 42}">{line2}</text>'
+            f'<text x="{x + 10}" y="{y + 62}" fill="#666">{line3}</text></g>')
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+# ------------------------------------------------------------------ parsing
+
+
+def parse_drawio(path: Path) -> tuple[dict[str, Node], dict[str, list[tuple[int, str]]], dict[str, str]]:
+    """Read a generated .drawio back into (nodes, edges-by-target, meta).
+
+    Edges come back as ``target -> [(input_index, source), ...]`` so --check
+    can compare the ORDERED input list against the store's record.
+    """
+    tree = ET.parse(path)
+    nodes: dict[str, Node] = {}
+    edges: dict[str, list[tuple[int, str]]] = {}
+    meta: dict[str, str] = {}
+    for obj in tree.iter("object"):
+        attrs = obj.attrib
+        if attrs.get("diagram_kind"):
+            meta = dict(attrs)
+        elif "artifact_id" in attrs:
+            label = attrs.get("label", "")
+            nodes[attrs["artifact_id"]] = Node(
+                artifact_id=attrs["artifact_id"],
+                tool={"name": attrs.get("tool", ""),
+                      "version": attrs.get("tool_version", ""),
+                      "git_sha": attrs.get("git_sha", ""),
+                      "spoke": attrs.get("spoke", ""),
+                      "conforming": json.loads(attrs.get("conforming", "true"))},
+                parameters=json.loads(attrs.get("parameters", "{}")),
+                durability=attrs.get("durability", ""),
+                created_at=attrs.get("created_at", ""),
+                data_schema_version=attrs.get("data_schema_version", ""),
+                missing="[not in this store]" in label,
+            )
+        elif "input_index" in attrs:
+            cell = obj.find("mxCell")
+            if cell is not None and cell.get("source") and cell.get("target"):
+                edges.setdefault(cell.get("target"), []).append(
+                    (int(attrs["input_index"]), cell.get("source")))
+    for target in edges:
+        edges[target].sort()
+    for node in nodes.values():
+        node.inputs = [src for _, src in edges.get(node.artifact_id, [])]
+    return nodes, edges, meta
+
+
+# -------------------------------------------------------------------- check
+
+
+def check(path: Path, store: LocalStore) -> list[str]:
+    """Every way a diagram can disagree with the store, each named by node and
+    field. An empty list means the picture is still the truth."""
+    nodes, _edges, meta = parse_drawio(path)
+    problems: list[str] = []
+    if meta.get("diagram_kind") == "schema":
+        return [f"{path.name}: schema diagrams describe declarations, not a "
+                "store; --check applies to instance diagrams"]
+    if not nodes:
+        return [f"{path.name}: no tcat-diagram blocks found"]
+
+    for aid, node in sorted(nodes.items()):
+        if node.missing:
+            # It was drawn as absent; absence now is agreement, presence is a
+            # (welcome) drift worth reporting so the diagram gets regenerated.
+            if store.exists(aid):
+                problems.append(f"{aid}: drawn as missing but now in the store "
+                                "-- regenerate the diagram")
+            continue
+        if not store.exists(aid):
+            problems.append(f"{aid}: not in the store at {store.root}")
+            continue
+        record = store.provenance(aid)
+        tool = record.get("tool") or {}
+        # Absent optional fields serialise as "" in the diagram, so the stored
+        # side is normalised the same way -- a manual deposit without a git_sha
+        # is agreement, not drift.
+        pairs = [
+            ("tool", node.tool.get("name") or "", tool.get("name") or ""),
+            ("tool_version", node.tool.get("version") or "",
+             tool.get("version") or ""),
+            ("git_sha", node.tool.get("git_sha") or "",
+             tool.get("git_sha") or ""),
+            ("spoke", node.tool.get("spoke") or "", tool.get("spoke") or ""),
+            ("conforming", node.tool.get("conforming"),
+             tool.get("conforming", True)),
+            ("durability", node.durability, record.get("durability") or ""),
+            ("created_at", node.created_at, record.get("created_at") or ""),
+            ("parameters", node.parameters, record.get("parameters") or {}),
+            ("inputs", node.inputs, list(record.get("inputs") or [])),
+        ]
+        for name, drawn, stored in pairs:
+            if drawn != stored:
+                problems.append(
+                    f"{aid}: {name}: diagram={drawn!r} store={stored!r}")
+    return problems
+
+
+# ------------------------------------------------------------------- replay
+
+
+def _boundary_tools() -> set[str]:
+    """Tools whose inputs were file paths: their runs cannot be reconstructed
+    from artifact ids alone, so their outputs are replay prerequisites."""
+    out = set()
+    for name, doc in declare.tools().items():
+        if any(r.get("accepts") == "path" for r in doc["inputs"].get("roles", [])):
+            out.add(name)
+    return out
+
+
+def plan_replay(nodes: dict[str, Node], *, command_map: dict[str, str],
+                store_arg: str | None) -> tuple[list[str], list[tuple[str, list[str]]]]:
+    """(prerequisite ids, ordered [(artifact id, argv), ...]).
+
+    Values are re-serialised with json.dumps because ``--param`` parses values
+    AS JSON -- so the round trip is exact by construction, including the
+    int/float distinction the artifact hash is sensitive to.
+    """
+    declared = declare.tools()
+    boundary = _boundary_tools()
+    depths = _depths(nodes)
+    prerequisites: list[str] = []
+    commands: list[tuple[str, list[str]]] = []
+
+    for aid in sorted(nodes, key=lambda a: (depths[a], a)):
+        node = nodes[aid]
+        name = node.tool.get("name", "")
+        replayable = (not node.missing
+                      and node.tool.get("conforming", True) is not False
+                      and name in declared
+                      and name not in boundary)
+        if not replayable:
+            prerequisites.append(aid)
+            continue
+        argv = [command_map.get(name, name)]
+        for src in node.inputs:
+            argv += ["--in", src]
+        for key in sorted(node.parameters):
+            argv += ["--param", f"{key}={json.dumps(node.parameters[key])}"]
+        if store_arg:
+            argv += ["--store", store_arg]
+        commands.append((aid, argv))
+    return prerequisites, commands
+
+
+def _identity(artifact_id: str) -> tuple[str, str, str]:
+    """(prefix, name, hash) -- the parts of an id that ARE the identity.
+
+    The date records when the artifact was minted and is deliberately not
+    hashed (see tcat_standard.ids), so replaying the same command tomorrow
+    mints the same hash under a new date. Verifying the date would make every
+    replay fail one day after generation, for a field that carries no
+    identity. Its drift is reported as information, never as failure.
+    """
+    parsed = parse_artifact_id(artifact_id)
+    return parsed.tool, parsed.name, parsed.short_hash
+
+
+def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]]],
+                   store: LocalStore) -> list[str]:
+    """Run the plan; every minted id must carry the identity the diagram drew."""
+    problems = [f"prerequisite {aid} is not in the store at {store.root}"
+                for aid in prerequisites if not store.exists(aid)]
+    if problems:
+        return problems
+    # Drawn id -> re-minted id. A cross-day replay mints the same hash under a
+    # new date. A consumer's hash covers its input ids AS STRINGS, so exact
+    # hash verification is only possible with the DRAWN inputs -- measured on
+    # the first real cross-day --execute, where five calibrates reproduced
+    # their hashes and the fit then "failed" purely because it was handed the
+    # re-dated conc ids. So: use the drawn id whenever the target store holds
+    # it (exact check), substitute the re-mint only when it does not (a
+    # REBASE, reported, with the hash comparison honestly waived -- it cannot
+    # match, by construction).
+    reminted: dict[str, str] = {}
+    for expected, argv in commands:
+        rebased = False
+        resolved = []
+        for arg in argv:
+            if arg in reminted and not store.exists(arg):
+                resolved.append(reminted[arg])
+                rebased = True
+            else:
+                resolved.append(arg)
+        done = subprocess.run(resolved, capture_output=True, text=True)
+        if done.returncode != 0:
+            problems.append(f"{expected}: {resolved[0]} exited "
+                            f"{done.returncode}: {done.stderr.strip()[:400]}")
+            break
+        minted = done.stdout.strip()
+        if minted != expected:
+            reminted[expected] = minted
+        if rebased:
+            print(f"note: {expected} REBASED onto re-minted inputs; minted "
+                  f"{minted} (its hash is new by construction)",
+                  file=sys.stderr)
+            continue
+        try:
+            same = _identity(minted) == _identity(expected)
+        except ValueError:
+            same = False
+        if not same:
+            problems.append(
+                f"{resolved[0]} minted {minted} where the diagram says "
+                f"{expected} -- the diagram no longer describes this pipeline")
+            break
+        if minted != expected:
+            print(f"note: {expected} re-minted as {minted} (same identity "
+                  "hash, new mint date)", file=sys.stderr)
+    return problems
+
+
+# --------------------------------------------------------------------- main
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        prog="tcat-diagram",
+        description="Generate, audit, and replay workflow diagrams derived "
+                    "from provenance records.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Examples:\n"
+            "  tcat-diagram --in fit-x-2026-09-01-abc123 -o run.drawio\n"
+            "  tcat-diagram --check run.drawio\n"
+            "  tcat-diagram --replay run.drawio --map tcat-fit=tcat-fit-coox\n"
+            "  tcat-diagram --schema -o pipeline.drawio\n"
+        ),
+    )
+    p.add_argument("--in", dest="artifact_id", metavar="ARTIFACT_ID",
+                   help="generate an instance diagram of this artifact's chain")
+    p.add_argument("--campaign", metavar="RECORD.json",
+                   help="generate one diagram for a whole campaign record: the "
+                        "union of every member's chain, with roles badged")
+    p.add_argument("--schema", action="store_true",
+                   help="generate the generic pipeline diagram from the hub's "
+                        "tool declarations, with declared implementation stages")
+    p.add_argument("--check", metavar="FILE.drawio",
+                   help="verify a diagram still matches the store; exits "
+                        "non-zero on any drift")
+    p.add_argument("--replay", metavar="FILE.drawio",
+                   help="print the command sequence the diagram encodes")
+    p.add_argument("--execute", action="store_true",
+                   help="with --replay: run the commands and verify every "
+                        "minted id equals the id drawn")
+    p.add_argument("--map", action="append", default=[], metavar="DECLARED=CMD",
+                   help="bind a declared tool name to an installed command, "
+                        "e.g. tcat-fit=tcat-fit-coox (repeatable)")
+    p.add_argument("-o", "--out", metavar="FILE",
+                   help="output path (default: stdout)")
+    p.add_argument("--format", default="drawio", choices=["drawio", "svg"],
+                   help="instance output format (svg is view-only; drawio is "
+                        "the round-trip source)")
+    p.add_argument("--store", default=None, metavar="DIR")
+    p.add_argument("--version", action="version",
+                   version=f"tcat-diagram {__version__}")
+    args = p.parse_args(argv)
+
+    modes = [bool(args.artifact_id), bool(args.campaign), args.schema,
+             bool(args.check), bool(args.replay)]
+    if sum(modes) != 1:
+        p.error("choose exactly one of --in, --campaign, --schema, --check, "
+                "--replay")
+
+    command_map: dict[str, str] = {}
+    for item in args.map:
+        if "=" not in item:
+            p.error(f"--map expects DECLARED=COMMAND, got {item!r}")
+        declared_name, _, cmd = item.partition("=")
+        command_map[declared_name] = cmd
+
+    def emit(text: str) -> int:
+        if args.out:
+            Path(args.out).write_text(text + "\n", encoding="utf-8")
+            print(f"wrote {args.out}", file=sys.stderr)
+        else:
+            print(text)
+        return 0
+
+    if args.schema:
+        return emit(render_schema_drawio())
+
+    if args.campaign:
+        record = json.loads(Path(args.campaign).read_text(encoding="utf-8"))
+        try:
+            # Validate when the installed standard knows the kind; a diagram of
+            # an invalid record would lend it a credibility it has not earned.
+            from tcat_standard import validate as _validate
+
+            report = _validate(record, "campaign")
+            if not report.ok:
+                print(f"tcat-diagram: {args.campaign} is not a valid campaign "
+                      f"record:\n{report.render()}", file=sys.stderr)
+                return 2
+        except (ImportError, ValueError):
+            print("tcat-diagram: installed tcat-data-standard predates the "
+                  "campaign kind; diagramming without validation",
+                  file=sys.stderr)
+        store = LocalStore(args.store)
+        missing_roots = [ref for ref, _ in campaign_roots(record)
+                         if not store.exists(ref)]
+        if missing_roots:
+            print("tcat-diagram: campaign members not in the store at "
+                  f"{store.root}: {', '.join(missing_roots)}", file=sys.stderr)
+            return 1
+        if args.format == "svg":
+            union: dict[str, Node] = {}
+            for ref, _role in campaign_roots(record):
+                union.update(collect(chain(store, ref)))
+            return emit(render_instance_svg(
+                union, f"campaign {record['campaign_id']}"))
+        return emit(render_campaign_drawio(record, store))
+
+    if args.artifact_id:
+        try:
+            parse_artifact_id(args.artifact_id)
+        except ValueError as exc:
+            print(f"tcat-diagram: {exc}", file=sys.stderr)
+            return 2
+        store = LocalStore(args.store)
+        tree = chain(store, args.artifact_id)
+        if tree.get("missing"):
+            print(f"tcat-diagram: {args.artifact_id} is not in the store at "
+                  f"{store.root}", file=sys.stderr)
+            return 1
+        nodes = collect(tree)
+        if args.format == "svg":
+            return emit(render_instance_svg(nodes, args.artifact_id))
+        return emit(render_instance_drawio(nodes, args.artifact_id,
+                                           site=store.site))
+
+    if args.check:
+        store = LocalStore(args.store)
+        problems = check(Path(args.check), store)
+        for line in problems:
+            print(line, file=sys.stderr)
+        if problems:
+            print(f"{len(problems)} problem(s): the diagram no longer matches "
+                  f"the store", file=sys.stderr)
+            return 1
+        print("diagram matches the store", file=sys.stderr)
+        return 0
+
+    nodes, _edges, meta = parse_drawio(Path(args.replay))
+    if meta.get("diagram_kind") == "schema":
+        print("tcat-diagram: schema diagrams describe the pipeline in general; "
+              "only instance diagrams replay", file=sys.stderr)
+        return 2
+    if not nodes:
+        print(f"tcat-diagram: no tcat-diagram blocks in {args.replay}",
+              file=sys.stderr)
+        return 2
+    prerequisites, commands = plan_replay(
+        nodes, command_map=command_map, store_arg=args.store)
+
+    if not args.execute:
+        if prerequisites:
+            print("# prerequisites -- must already exist in the target store")
+            print("# (boundary or manual artifacts; provenance records ids, "
+                  "not the files they came from)")
+            for aid in prerequisites:
+                print(f"#   {aid}")
+        print("# commands, in dependency order")
+        for _aid, argv_ in commands:
+            print(" ".join(argv_))
+        return 0
+
+    store = LocalStore(args.store)
+    problems = execute_replay(prerequisites, commands, store)
+    for line in problems:
+        print(line, file=sys.stderr)
+    if problems:
+        return 1
+    print(f"replayed {len(commands)} step(s); every minted id matches the "
+          f"diagram ({len(prerequisites)} prerequisite(s) verified present)",
+          file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
