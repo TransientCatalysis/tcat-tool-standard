@@ -177,17 +177,19 @@
         },
         {
           "name": "axial reactor path (spec-selected)",
-          "summary": "Method of lines with a Strang split: Crank-Nicolson on the linear transport operator, backward Euler on the stiff surface, node-local and vmapped. Each half is solved where its own stability argument holds -- backward Euler applied to advection at the data timestep carries a numerical diffusion several times the physical dispersion, which would silently turn the bed into a smeared CSTR. The transport propagator depends on no fitted constant, so it is factorised once outside the optimiser. Verified against PSU's saved MATLAB fit workspace across the whole space-time field, not only at the outlet. NOTE: the expansion correction is explicit and so carries a Courant condition -- REFINING the grid at fixed dt can destabilise it, and the implementation refuses rather than returning NaN, because a NaN residual reaches the optimiser as one failed multistart.",
+          "summary": "Method of lines with a Strang split: Crank-Nicolson on the linear transport operator, backward Euler on the stiff surface, node-local and vmapped. Each half is solved where its own stability argument holds -- backward Euler applied to advection at the data timestep carries a numerical diffusion several times the physical dispersion, which would silently turn the bed into a smeared CSTR. The transport propagator depends on no fitted constant, so it is factorised once outside the optimiser. Verified against PSU's saved MATLAB fit workspace across the whole space-time field, not only at the outlet. NOTE: the expansion correction is explicit and so carries a Courant condition -- REFINING the grid at fixed dt can destabilise it, and the implementation refuses rather than returning NaN, because a NaN residual reaches the optimiser as one failed multistart. The reactor block composes with the thermodynamics block: both present is the JOINT axial fit -- the (dH, dS) parameterisation over the bed, the same physical parameters as the gradientless joint fit, with no fitted scale because the bed's measured site density supplies the coupling. `channels` selects the scored outlet set (co2, or co-and-co2 -- the reference's own objective, oxygen excluded); it is hashed when passed and canonicalised away at its default, like `start`.",
           "module": "tcat_coox/axial.py",
           "hashed_choices": [
-            "reactor.kind",
-            "reactor.nodes",
+            "channels",
+            "dt",
             "reactor.convection",
-            "reactor.outlet",
-            "reactor.velocity",
             "reactor.dispersion",
             "reactor.inlet_reconstruction.method",
-            "dt"
+            "reactor.kind",
+            "reactor.nodes",
+            "reactor.outlet",
+            "reactor.rate_basis",
+            "reactor.velocity"
           ]
         }
       ]
