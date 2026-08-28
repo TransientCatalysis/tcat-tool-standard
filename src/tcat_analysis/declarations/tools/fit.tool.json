@@ -133,7 +133,7 @@
         {
           "name": "integrate",
           "module": "tcat_coox/integrate.py",
-          "summary": "Fixed-step backward-Euler coverage ODE under jax.lax.scan -- L-stable where the trapezoid rule rings on stiff modes; verified against discopt's Radau, not trusted.",
+          "summary": "Fixed-step backward-Euler coverage ODE under jax.lax.scan -- L-stable where the trapezoid rule rings on stiff modes; verified against discopt's Radau, not trusted. Derivatives go through the implicit function theorem at each solved step (solver backward-euler-ift), not through the unrolled Newton iterations: the unrolled tangent recursion has its own stability boundary, and past it the AD Jacobian reached 1e150 where finite differences give 1e-2. The solver name changed WITH the derivative rule because it is hashed -- the two rules are different computations.",
           "hashed_choices": [
             "solver",
             "rtol",
