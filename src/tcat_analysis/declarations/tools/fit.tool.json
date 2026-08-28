@@ -1,184 +1,199 @@
 {
- "contract_version": "0.1.0",
- "name": "tcat-fit",
- "prefix": "fit",
- "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
- "description": "Dispatches over the graded palette, from neural ODEs to reduced microkinetic models. WHAT is fitted is an input artifact -- a model-spec at position 0 -- not a code path and not a name in a registry. So swapping a mechanism is `--in <other id>`, comparing two is running this twice, and both fits stay in the store with the provenance chain recording which hypothesis produced which result. A mechanism proposed by a discovery run is registered and fitted like any other; nothing has to be added to the hub for it to exist.\n\nEmits a SAMPLE, not a summary. Even a maximum-likelihood fit emits its point estimate plus a Laplace or bootstrap ensemble in the same shape a sampler would use, so experiment design consumes one shape regardless of how the fit was done and there is no need for two design pathways. A covariance matrix is a derived summary artifact, because Gaussian summaries discard exactly the correlation structure design needs.\n\nStiff integration, and resumable. A killed solver must never poison the cache with a partial artifact under a valid id -- that failure is silent and it propagates, which makes it the worst one available. The contract's atomic commit provides this; an implementation must not work around it by writing into the store directly.\n\nMust read the CENSORING a dataset declares on the channel it fits. A clamped point is not a measurement, and an implementation that cannot tell the difference reports narrower intervals than the data support -- silently, and in the direction that flatters the result. Reading the declaration is not optional even for an implementation that then chooses to ignore it: the choice has to be recorded and hashed.\n\nTHE PARAMETERISATION IS SPECIFICATION CONTENT. A model-spec carrying thermodynamics.parameterisation = 'arrhenius-detailed-balance' switches this tool to the JOINT path: free parameters become physical -- (log10A, Ea) per step, (dH_ads, dS_ads) per adsorbate with entropy bounded non-positive -- every reverse constant follows from detailed balance against the spec's named gas source, and ALL provided traces are fitted as one model across temperature. Those constants are the M9 deliverable. Switching treatments is a different spec id, never a tool flag, so the choice is hashed through input 0. The joint path accepts one OPTIONAL extra input: a per-temperature fit artifact whose optimum anchors the warm start (routed by document kind; an Arrhenius line through per-temperature constants is a measured failure, recorded in campaign.warm_start). The report carries a MEASURED residual autocorrelation time and tau-inflated errors beside the raw ones; the ensemble uses parameter_transform 'mixed'.",
- "inputs": {
-  "min": 2,
-  "max": null,
-  "roles": [
-   {
-    "role": "model_spec",
-    "accepts": "model-spec",
-    "description": "WHAT to fit, at position 0. A mechanism, an architecture, or a term library, as a content-addressed artifact. First rather than last because the trailing positions are a variable number of traces, and a variable-length tail cannot also carry an optional head. Putting it first also reads correctly: fit THIS model to THESE traces."
-   },
-   {
-    "role": "concentrations",
-    "accepts": "dataset",
-    "layer": "derived",
-    "description": "A concentration trace. Position 1. Further positions are additional traces to fit jointly -- an implementation accepting them must say in its own docs what their order means."
-   },
-   {
-    "role": "anchor",
-    "accepts": "uncertainty-ensemble",
-    "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains."
-   }
-  ]
- },
- "output": {
-  "kind": "uncertainty-ensemble",
-  "quantity_change": "none",
-  "validates_against": "uncertainty-ensemble",
-  "description": "Parameter samples plus a point estimate, with `method` and `method_family` set so an asymptotic approximation cannot be read as a sampled posterior. A `model` document citing this ensemble is emitted alongside where the fit is a distributable product. A `model` document -- the fitted model as a distributable product, validating against the model schema -- is emitted alongside the ensemble in the same artifact. A conscious contract choice: the artifact's KIND stays uncertainty-ensemble, and the product wrapper rides with it the way run reports already do, because splitting them into two artifacts would let a registry list a model whose parameters artifact had been swept."
- },
- "parameters": [
-  {
-   "name": "model",
-   "type": "enum",
-   "capability": "models",
-   "hashed": true,
-   "description": "The model FAMILY -- microkinetic, neural_ode, rnn, sparse_regression -- from the `models` registry. Which specific mechanism is fitted comes from the model-spec input, not from here. Families are few, stable and shared, which is what makes them a registry's business; mechanisms are none of those and are artifacts instead."
+  "contract_version": "0.1.0",
+  "name": "tcat-fit",
+  "prefix": "fit",
+  "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
+  "description": "Dispatches over the graded palette, from neural ODEs to reduced microkinetic models. WHAT is fitted is an input artifact -- a model-spec at position 0 -- not a code path and not a name in a registry. So swapping a mechanism is `--in <other id>`, comparing two is running this twice, and both fits stay in the store with the provenance chain recording which hypothesis produced which result. A mechanism proposed by a discovery run is registered and fitted like any other; nothing has to be added to the hub for it to exist.\n\nEmits a SAMPLE, not a summary. Even a maximum-likelihood fit emits its point estimate plus a Laplace or bootstrap ensemble in the same shape a sampler would use, so experiment design consumes one shape regardless of how the fit was done and there is no need for two design pathways. A covariance matrix is a derived summary artifact, because Gaussian summaries discard exactly the correlation structure design needs.\n\nStiff integration, and resumable. A killed solver must never poison the cache with a partial artifact under a valid id -- that failure is silent and it propagates, which makes it the worst one available. The contract's atomic commit provides this; an implementation must not work around it by writing into the store directly.\n\nMust read the CENSORING a dataset declares on the channel it fits. A clamped point is not a measurement, and an implementation that cannot tell the difference reports narrower intervals than the data support -- silently, and in the direction that flatters the result. Reading the declaration is not optional even for an implementation that then chooses to ignore it: the choice has to be recorded and hashed.\n\nTHE PARAMETERISATION IS SPECIFICATION CONTENT. A model-spec carrying thermodynamics.parameterisation = 'arrhenius-detailed-balance' switches this tool to the JOINT path: free parameters become physical -- (log10A, Ea) per step, (dH_ads, dS_ads) per adsorbate with entropy bounded non-positive -- every reverse constant follows from detailed balance against the spec's named gas source, and ALL provided traces are fitted as one model across temperature. Those constants are the M9 deliverable. Switching treatments is a different spec id, never a tool flag, so the choice is hashed through input 0. The joint path accepts one OPTIONAL extra input: a per-temperature fit artifact whose optimum anchors the warm start (routed by document kind; an Arrhenius line through per-temperature constants is a measured failure, recorded in campaign.warm_start). The report carries a MEASURED residual autocorrelation time and tau-inflated errors beside the raw ones; the ensemble uses parameter_transform 'mixed'.\n\n**THE REACTOR MODEL IS SPECIFICATION CONTENT TOO.** A model-spec carrying a `reactor` block switches this tool from the gradientless treatment -- catalyst sees one gas composition, gas is an input, observable is a per-site rate times a fitted scale -- to a reactor with a spatial coordinate, where the gas is a STATE and the observable is the outlet composition. The ABSENCE of the block is the gradientless meaning, unchanged, so no existing specification moves. This matters beyond convenience: a rate constant fitted in a dispersed bed is not the same quantity as one fitted at a point, so the two must not share an artifact id, and the reactor choice is hashed through input 0 rather than being a tool flag. It also changes the PARAMETER SET -- under a bed model the site-count scale factor is not fitted, because the bed's measured site density supplies it.",
+  "inputs": {
+    "min": 2,
+    "max": null,
+    "roles": [
+      {
+        "role": "model_spec",
+        "accepts": "model-spec",
+        "description": "WHAT to fit, at position 0. A mechanism, an architecture, or a term library, as a content-addressed artifact. First rather than last because the trailing positions are a variable number of traces, and a variable-length tail cannot also carry an optional head. Putting it first also reads correctly: fit THIS model to THESE traces."
+      },
+      {
+        "role": "concentrations",
+        "accepts": "dataset",
+        "layer": "derived",
+        "description": "A concentration trace. Position 1. Further positions are additional traces to fit jointly -- an implementation accepting them must say in its own docs what their order means."
+      },
+      {
+        "role": "anchor",
+        "accepts": "uncertainty-ensemble",
+        "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains."
+      }
+    ]
   },
-  {
-   "name": "method",
-   "type": "enum",
-   "capability": "uncertainty-methods",
-   "default": "laplace",
-   "hashed": true,
-   "description": "How to produce the ensemble. Determines `method_family` on the output, which is what keeps an asymptotic approximation from being mistaken for a posterior."
+  "output": {
+    "kind": "uncertainty-ensemble",
+    "quantity_change": "none",
+    "validates_against": "uncertainty-ensemble",
+    "description": "Parameter samples plus a point estimate, with `method` and `method_family` set so an asymptotic approximation cannot be read as a sampled posterior. A `model` document citing this ensemble is emitted alongside where the fit is a distributable product. A `model` document -- the fitted model as a distributable product, validating against the model schema -- is emitted alongside the ensemble in the same artifact. A conscious contract choice: the artifact's KIND stays uncertainty-ensemble, and the product wrapper rides with it the way run reports already do, because splitting them into two artifacts would let a registry list a model whose parameters artifact had been swept."
   },
-  {
-   "name": "solver",
-   "type": "string",
-   "default": "radau",
-   "hashed": true,
-   "description": "Stiff ODE integrator. Hashed because for a stiff problem the solver is not incidental to the answer."
-  },
-  {
-   "name": "rtol",
-   "type": "number",
-   "default": 1e-08,
-   "hashed": true,
-   "units": "1",
-   "description": "Relative tolerance. Hashed for the same reason: it changes the result."
-  },
-  {
-   "name": "seed",
-   "type": "integer",
-   "hashed": true,
-   "description": "Random seed, where the method uses one. Hashed, so two seeds are two artifacts rather than one that quietly changed."
-  },
-  {
-   "name": "resume_from",
-   "type": "string",
-   "hashed": false,
-   "hashed_exception_reason": "A fit resumed from hour six and one run straight through are the SAME computation and must land on the same id. Hashing the checkpoint would silently fork the result space and the cache would stop meaning anything.",
-   "description": "Artifact id of an ephemeral checkpoint to resume from."
-  },
-  {
-   "name": "censoring",
-   "type": "enum",
-   "enum": [
-    "ignore",
-    "one_sided"
-   ],
-   "default": "ignore",
-   "hashed": true,
-   "description": "How to score a residual at an observation the upstream dataset declares CENSORED -- a value that is a bound rather than a measurement. `ignore` treats the bound as exact, which is what ordinary least squares does and what biases the estimate toward it: a censored point can be missed from above but never from below, so the pull does not average out. `one_sided` penalises only predictions ABOVE the bound, which is what the datum asserts. MUST be hashed: on the PSU CO-oxidation corpus 18.4% of the fitted channel is censored, and the two treatments give materially different confidence intervals, so an unhashed choice would let them collide on one artifact id. A fit MUST report which treatment it used and, under `ignore`, MUST say that it is treating bounds as measurements -- an uncertainty computed over censored data without that statement claims a precision the instrument did not deliver."
-  },
-  {
-   "name": "start",
-   "type": "enum",
-   "default": "best",
-   "hashed": true,
-   "description": "arrhenius-detailed-balance fits only: which deterministic warm-start family to run -- 'best' (both, keep the lower residual), 'anchored', or 'physical-scale'. Hashed because it selects the BASIN: on a ridged landscape the families converge to different local optima (anchored to interior/textbook thermochemistry, physical-scale to a better-fitting bound-pinned corner), and which basin an artifact reports must be readable from its id. Each family always gets multistart/2 jittered starts, so a single-family artifact reproduces the corresponding attempt of a 'best' run exactly."
-  }
- ],
- "agent": {
-  "when_to_use": "Once concentrations exist. Start at the data-driven end of the palette for a prediction question and the physics-based end for a mechanism question -- but score on held-out data either way, because that is what distinguishes a recovered mechanism from a decorative one.",
-  "when_not_to_use": "Not on raw ion currents; calibrate first. Not for choosing the next experiment -- that is tcat-design. Do not reach for the most physical model first: the cheapest representation that still generalises is the one to want, and an over-parameterised microkinetic model returns twelve rate constants when the data constrains four.",
-  "cost": "hours",
-  "runs_after": [
-   "tcat-calibrate"
-  ],
-  "runs_before": [
-   "tcat-design",
-   "tcat-report"
-  ]
- },
- "status": "conforming",
- "implementations": [
-  {
-   "spoke": "tcat-analysis-coox",
-   "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
-   "language": "python",
-   "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
-   "status": "conforming",
-   "uses_sdk": true,
-   "conformance": {
-    "command": "tcat-fit-coox",
-    "checked": "2026-08-24"
-   },
-   "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against the real PSU B27 campaign at five temperatures: R2 0.85-0.91. Only 1-2 of 8 constants are identifiable, and the emitted ensemble says so.",
-   "stages": [
+  "parameters": [
     {
-     "name": "resample",
-     "module": "tcat_coox/data.py",
-     "summary": "Irregular MS channels onto the integrator's uniform grid; the censoring mask resampled conservatively (AND of bracketing samples).",
-     "hashed_choices": [
-      "dt"
-     ]
+      "name": "model",
+      "type": "enum",
+      "capability": "models",
+      "hashed": true,
+      "description": "The model FAMILY -- microkinetic, neural_ode, rnn, sparse_regression -- from the `models` registry. Which specific mechanism is fitted comes from the model-spec input, not from here. Families are few, stable and shared, which is what makes them a registry's business; mechanisms are none of those and are artifacts instead."
     },
     {
-     "name": "integrate",
-     "module": "tcat_coox/integrate.py",
-     "summary": "Fixed-step backward-Euler coverage ODE under jax.lax.scan -- L-stable where the trapezoid rule rings on stiff modes; verified against discopt's Radau, not trusted.",
-     "hashed_choices": [
-      "solver",
-      "rtol",
-      "dt"
-     ]
+      "name": "method",
+      "type": "enum",
+      "capability": "uncertainty-methods",
+      "default": "laplace",
+      "hashed": true,
+      "description": "How to produce the ensemble. Determines `method_family` on the output, which is what keeps an asymptotic approximation from being mistaken for a posterior."
     },
     {
-     "name": "residual",
-     "module": "tcat_coox/fit.py",
-     "summary": "Plain or one-sided (censored) residual against the CO2 channel; R2 always from the plain residual so treatments stay comparable.",
-     "hashed_choices": [
-      "censoring"
-     ]
+      "name": "solver",
+      "type": "string",
+      "default": "radau",
+      "hashed": true,
+      "description": "Stiff ODE integrator. Hashed because for a stiff problem the solver is not incidental to the answer."
     },
     {
-     "name": "multistart optimise",
-     "module": "tcat_coox/fit.py",
-     "summary": "Trust-region least squares from crc32-seeded starts in log10 space; the campaign shares one site-count scale fitted at the hottest run.",
-     "hashed_choices": [
-      "multistart",
-      "max_nfev"
-     ]
+      "name": "rtol",
+      "type": "number",
+      "default": 1e-08,
+      "hashed": true,
+      "units": "1",
+      "description": "Relative tolerance. Hashed for the same reason: it changes the result."
     },
     {
-     "name": "laplace covariance",
-     "module": "tcat_coox/fit.py",
-     "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars.",
-     "hashed_choices": [
-      "method"
-     ]
+      "name": "seed",
+      "type": "integer",
+      "hashed": true,
+      "description": "Random seed, where the method uses one. Hashed, so two seeds are two artifacts rather than one that quietly changed."
     },
     {
-     "name": "arrhenius + report",
-     "module": "tcat_coox/fit.py",
-     "summary": "Weighted ln k vs 1/T per constant, flagged NOT PHYSICALLY RECONCILED where it is not; derived closure constants reported with fit and table uncertainties separated."
+      "name": "resume_from",
+      "type": "string",
+      "hashed": false,
+      "hashed_exception_reason": "A fit resumed from hour six and one run straight through are the SAME computation and must land on the same id. Hashing the checkpoint would silently fork the result space and the cache would stop meaning anything.",
+      "description": "Artifact id of an ephemeral checkpoint to resume from."
     },
     {
-     "name": "joint thermo path (spec-selected)",
-     "module": "tcat_coox/campaign.py",
-     "summary": "When the spec declares arrhenius-detailed-balance: one model across all temperatures -- Arrhenius forwards, reverses by detailed balance on fitted (dH, dS), two deterministic anchored starts bracketing the scale degeneracy, tau measured from the fit's own residuals."
+      "name": "censoring",
+      "type": "enum",
+      "enum": [
+        "ignore",
+        "one_sided"
+      ],
+      "default": "ignore",
+      "hashed": true,
+      "description": "How to score a residual at an observation the upstream dataset declares CENSORED -- a value that is a bound rather than a measurement. `ignore` treats the bound as exact, which is what ordinary least squares does and what biases the estimate toward it: a censored point can be missed from above but never from below, so the pull does not average out. `one_sided` penalises only predictions ABOVE the bound, which is what the datum asserts. MUST be hashed: on the PSU CO-oxidation corpus 18.4% of the fitted channel is censored, and the two treatments give materially different confidence intervals, so an unhashed choice would let them collide on one artifact id. A fit MUST report which treatment it used and, under `ignore`, MUST say that it is treating bounds as measurements -- an uncertainty computed over censored data without that statement claims a precision the instrument did not deliver."
+    },
+    {
+      "name": "start",
+      "type": "enum",
+      "default": "best",
+      "hashed": true,
+      "description": "arrhenius-detailed-balance fits only: which deterministic warm-start family to run -- 'best' (both, keep the lower residual), 'anchored', or 'physical-scale'. Hashed because it selects the BASIN: on a ridged landscape the families converge to different local optima (anchored to interior/textbook thermochemistry, physical-scale to a better-fitting bound-pinned corner), and which basin an artifact reports must be readable from its id. Each family always gets multistart/2 jittered starts, so a single-family artifact reproduces the corresponding attempt of a 'best' run exactly."
     }
-   ]
-  }
- ],
- "durability_default": "durable",
- "resumable": true,
- "notes": "To compare mechanisms, register each with tcat-spec and run tcat-fit once per spec against the same traces. The fits differ in input 0, so they get different ids, both stay in the store, and tcat-provenance shows exactly which mechanism produced which result. Nothing needs to be added to the hub to do this."
+  ],
+  "agent": {
+    "when_to_use": "Once concentrations exist. Start at the data-driven end of the palette for a prediction question and the physics-based end for a mechanism question -- but score on held-out data either way, because that is what distinguishes a recovered mechanism from a decorative one.",
+    "when_not_to_use": "Not on raw ion currents; calibrate first. Not for choosing the next experiment -- that is tcat-design. Do not reach for the most physical model first: the cheapest representation that still generalises is the one to want, and an over-parameterised microkinetic model returns twelve rate constants when the data constrains four.",
+    "cost": "hours",
+    "runs_after": [
+      "tcat-calibrate"
+    ],
+    "runs_before": [
+      "tcat-design",
+      "tcat-report"
+    ]
+  },
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-analysis-coox",
+      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "language": "python",
+      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-fit-coox",
+        "checked": "2026-08-24"
+      },
+      "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against the real PSU B27 campaign at five temperatures: R2 0.85-0.91. Only 1-2 of 8 constants are identifiable, and the emitted ensemble says so.",
+      "stages": [
+        {
+          "name": "resample",
+          "module": "tcat_coox/data.py",
+          "summary": "Irregular MS channels onto the integrator's uniform grid; the censoring mask resampled conservatively (AND of bracketing samples).",
+          "hashed_choices": [
+            "dt"
+          ]
+        },
+        {
+          "name": "integrate",
+          "module": "tcat_coox/integrate.py",
+          "summary": "Fixed-step backward-Euler coverage ODE under jax.lax.scan -- L-stable where the trapezoid rule rings on stiff modes; verified against discopt's Radau, not trusted.",
+          "hashed_choices": [
+            "solver",
+            "rtol",
+            "dt"
+          ]
+        },
+        {
+          "name": "residual",
+          "module": "tcat_coox/fit.py",
+          "summary": "Plain or one-sided (censored) residual against the CO2 channel; R2 always from the plain residual so treatments stay comparable.",
+          "hashed_choices": [
+            "censoring"
+          ]
+        },
+        {
+          "name": "multistart optimise",
+          "module": "tcat_coox/fit.py",
+          "summary": "Trust-region least squares from crc32-seeded starts in log10 space; the campaign shares one site-count scale fitted at the hottest run.",
+          "hashed_choices": [
+            "multistart",
+            "max_nfev"
+          ]
+        },
+        {
+          "name": "laplace covariance",
+          "module": "tcat_coox/fit.py",
+          "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars.",
+          "hashed_choices": [
+            "method"
+          ]
+        },
+        {
+          "name": "arrhenius + report",
+          "module": "tcat_coox/fit.py",
+          "summary": "Weighted ln k vs 1/T per constant, flagged NOT PHYSICALLY RECONCILED where it is not; derived closure constants reported with fit and table uncertainties separated."
+        },
+        {
+          "name": "joint thermo path (spec-selected)",
+          "module": "tcat_coox/campaign.py",
+          "summary": "When the spec declares arrhenius-detailed-balance: one model across all temperatures -- Arrhenius forwards, reverses by detailed balance on fitted (dH, dS), two deterministic anchored starts bracketing the scale degeneracy, tau measured from the fit's own residuals."
+        },
+        {
+          "name": "axial reactor path (spec-selected)",
+          "summary": "Method of lines with a Strang split: Crank-Nicolson on the linear transport operator, backward Euler on the stiff surface, node-local and vmapped. Each half is solved where its own stability argument holds -- backward Euler applied to advection at the data timestep carries a numerical diffusion several times the physical dispersion, which would silently turn the bed into a smeared CSTR. The transport propagator depends on no fitted constant, so it is factorised once outside the optimiser. Verified against PSU's saved MATLAB fit workspace across the whole space-time field, not only at the outlet. NOTE: the expansion correction is explicit and so carries a Courant condition -- REFINING the grid at fixed dt can destabilise it, and the implementation refuses rather than returning NaN, because a NaN residual reaches the optimiser as one failed multistart.",
+          "module": "tcat_coox/axial.py",
+          "hashed_choices": [
+            "reactor.kind",
+            "reactor.nodes",
+            "reactor.convection",
+            "reactor.outlet",
+            "reactor.velocity",
+            "reactor.dispersion",
+            "reactor.inlet_reconstruction.method",
+            "dt"
+          ]
+        }
+      ]
+    }
+  ],
+  "durability_default": "durable",
+  "resumable": true,
+  "notes": "To compare mechanisms, register each with tcat-spec and run tcat-fit once per spec against the same traces. The fits differ in input 0, so they get different ids, both stay in the store, and tcat-provenance shows exactly which mechanism produced which result. Nothing needs to be added to the hub to do this."
 }
