@@ -23,6 +23,11 @@
         "role": "anchor",
         "accepts": "uncertainty-ensemble",
         "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains."
+      },
+      {
+        "role": "nuisance",
+        "accepts": "calibration",
+        "description": "DRAFT (2026-08): axial-reworked branch. OPTIONAL, with `marginalize`: the calibration artifact(s) whose coefficients and stated sigmas supply the Type B inputs for a marginalized fit -- routed by document kind exactly as `anchor` is, so the positional contract does not change. The rank-q calibration sensitivity enters here as a cited artifact, NOT as a per-point sigma column: a diagonal sigma cannot represent an error that is fully correlated across every time point."
       }
     ]
   },
@@ -93,6 +98,23 @@
       "default": "best",
       "hashed": true,
       "description": "arrhenius-detailed-balance fits only: which deterministic warm-start family to run -- 'best' (both, keep the lower residual), 'anchored', or 'physical-scale'. Hashed because it selects the BASIN: on a ridged landscape the families converge to different local optima (anchored to interior/textbook thermochemistry, physical-scale to a better-fitting bound-pinned corner), and which basin an artifact reports must be readable from its id. Each family always gets multistart/2 jittered starts, so a single-family artifact reproduces the corresponding attempt of a 'best' run exactly."
+    },
+    {
+      "name": "weighting",
+      "type": "enum",
+      "enum": [
+        "unweighted",
+        "range",
+        "declared_noise_model"
+      ],
+      "hashed": true,
+      "description": "DRAFT (2026-08): axial-reworked branch. How residuals are weighted in the objective -- PEtab's noiseFormula concern, surfaced as a hashed choice because two fits that weight differently are different computations and were previously INDISTINGUISHABLE by artifact id (the worst failure the hashing rule names). NO DEFAULT IS DECLARED AND NONE MAY BE CANONICALISED: today's behavior differs by path (gradientless fits are unweighted, axial fits weight each channel by its range), so absence means 'whatever this path has always done' and every existing id keeps its meaning; an explicit value is hashed whenever passed. `declared_noise_model` weights by the channel's declared noise family (the counting-statistics floor on the counts layer), which is the honest endpoint and requires fitting the layer that declares one."
+    },
+    {
+      "name": "marginalize",
+      "type": "string",
+      "hashed": true,
+      "description": "DRAFT (2026-08): axial-reworked branch. Comma-separated, SORTED-canonical set of nuisance quantities to marginalize the reported intervals over (method laplace_marginalized), e.g. 'bed_geometry,calibration,feed'. Absence -- and the explicit spelling 'none', which implementations must canonicalise away rather than hash -- is today's meaning: intervals conditional on every upstream number, per the ensemble's conditioning block whose absence says exactly that. Hashed when passed because a marginalized and a conditional interval are different computations. Implementations must sort the set before hashing so 'a,b' and 'b,a' are one artifact."
     }
   ],
   "agent": {

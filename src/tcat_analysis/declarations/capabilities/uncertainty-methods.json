@@ -41,7 +41,7 @@
       "status": "declared",
       "family": "asymptotic",
       "blocked_on": "nothing external. It is the M9 answer and the evidence for needing it is now in hand: the Laplace fit on real data returns a 0.999 parameter correlation, so marginal intervals are not a defensible identifiability criterion. Needs a re-optimisation of the remaining constants at each point on a scan of one -- roughly the existing fit loop wrapped in a scan, with the scanned constant pinned.",
-      "notes": "THE PRESCRIBED M9 METHOD, with its recipe now written down from the group's identifiability draft: profile each constant at Delta-chi2 = 3.84 (95%, 1 dof) with ALL nuisance parameters re-optimized at every profile point -- a short re-optimization per point, warm-started from the previous one, which is the existing fit loop wrapped in a scan with one constant pinned. Two disciplines from the same draft: (1) run the PRIOR-FREE profile as the diagnostic -- 'a barrier can look pinned when it is the prior, not the data, doing the pinning'; declare any load-bearing prior. (2) Where the profile is flat, report the one-sided bound honestly rather than an interval. Also note the compensation-pair result: at a single temperature (lnA, Ea) is an exact analytic degeneracy, and the answer is to reparameterize to ln k or add temperatures, not to fight the optimizer."
+      "notes": "THE PRESCRIBED M9 METHOD, with its recipe now written down from the group's identifiability draft: profile each constant at Delta-chi2 = 3.84 (95%, 1 dof) with ALL nuisance parameters re-optimized at every profile point -- a short re-optimization per point, warm-started from the previous one, which is the existing fit loop wrapped in a scan with one constant pinned. Two disciplines from the same draft: (1) run the PRIOR-FREE profile as the diagnostic -- 'a barrier can look pinned when it is the prior, not the data, doing the pinning'; declare any load-bearing prior. (2) Where the profile is flat, report the one-sided bound honestly rather than an interval. Also note the compensation-pair result: at a single temperature (lnA, Ea) is an exact analytic degeneracy, and the answer is to reparameterize to ln k or add temperatures, not to fight the optimizer.\n\nTWO THRESHOLD CORRECTIONS the Delta-chi2 = 3.84 recipe above OMITS, both mandatory here (Kreutz/Raue/Timmer's likelihood-based confidence intervals for ODE models; Simpson & Baker arXiv:2405.08177 -- import the statistics, do not rederive them): (1) sigma is ESTIMATED from the residual, not known, so the cutoff is the F-form RSS(pinned)/RSS(hat) <= 1 + Delta/(n - p), which only tends to Delta-chi2 as n grows with KNOWN sigma; (2) residuals are autocorrelated with measured tau (the joint axial fit measured tau ~ 2.3; gradientless residuals run ~20), so n must be the EFFECTIVE sample size n/tau. Without both, a profile comes out roughly sqrt(tau) too tight -- tighter than the Laplace intervals it replaces, which reads as an improvement and is the opposite."
     },
     {
       "name": "hmc",
@@ -63,6 +63,29 @@
       "status": "declared",
       "family": "sampled",
       "blocked_on": "the fitting-body blocker is satisfied. Remains the fallback for a non-differentiable forward model, which this spoke's is not -- so it is now the least interesting of the sampled methods here, not the most accessible. Still scales badly past roughly ten parameters, which the reversible mechanism already reaches at nine constants plus a scale factor."
+    },
+    {
+      "name": "laplace_marginalized",
+      "description": "Laplace covariance with named upstream nuisance quantities marginalized out by Schur complement on the widened Fisher block, in GUM's terms a combined standard uncertainty: Type A curvature at the optimum combined with Type B inputs on the nuisances.",
+      "status": "prototype",
+      "family": "asymptotic",
+      "notes": "One widened Jacobian at the existing optimum gives three products: V_cond = pinv(F_tt) (the plain laplace entry, reproduced BIT-IDENTICALLY at Lambda -> infinity -- that identity is the absence-means-conditional guarantee and is tested); V_marg = pinv(F_tt - F_tp pinv(F_pp + Lambda) F_pt) against stated Type B priors; and the PRIOR-FREE ENVELOPE at Lambda -> 0, the largest inflation any prior can produce, which needs no prior at all and is the reported answer wherever no record states a nuisance uncertainty. V_cond <= V_marg <= V_env always, so the truth is bracketed by two computable matrices. Keeps the theta-phi cross terms (no independence assumption, unlike a quadrature sum) and is a covariance by construction (cannot produce an imaginary interval). The off-diagonal block -pinv(F_tt) F_tp is the nuisance budget: a ranked, costed ask list of which upstream measurement would tighten which constant. Inherits every laplace caveat -- it is still a local quadratic.",
+      "implementations": [
+        {
+          "spoke": "tcat-analysis-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "license": "MIT",
+          "status": "sandbox",
+          "notes": "Prototype. Gradientless joint path first: AD columns for model-side nuisances, finite differences through the calibration chain for data-side ones -- the Schur algebra does not care how a column was obtained."
+        }
+      ]
+    },
+    {
+      "name": "posterior_mixture",
+      "description": "Weighted resample over the ensembles of competing model structures (mechanisms, thermodynamic basins), carried with a `components` block naming each component ensemble and its weight.",
+      "status": "declared",
+      "family": "sampled",
+      "blocked_on": "component weights. Weights must come from REFITS (BIC with autocorrelation-corrected effective n, or stacking), never from residuals at shared parameters -- divergence at fixed parameters did not survive refitting when that was measured here (2024 negative result). Cheap once the weights exist: competing fits are already cached content-addressed artifacts and the ensemble container is sample-based, so a mixture is a weighted resample."
     }
   ]
 }

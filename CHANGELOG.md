@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — 2026-08-29 (branch axial-reworked)
+
+The uncertainty-conditioning drafts become declarations (SPEC-DELTAS 36–38).
+
+- `tcat-fit` declares hashed `weighting` (`unweighted`/`range`/`declared_noise_model`;
+  NO canonicalised default — today's behavior differs by path, so absence means
+  "what this path has always done" and every existing id keeps its meaning) and
+  hashed `marginalize` (sorted-canonical nuisance set, `none` removed), plus an
+  optional kind-routed `nuisance` input role for the rank-q calibration
+  sensitivity — routed like `anchor`, so the positional contract is unchanged.
+- `tcat-calibrate`'s obligation corrected: calibration uncertainty is a RANK-q
+  systematic (GLS `Sigma = Sigma_iid + J_phi Sigma_phi J_phi^T`), never folded
+  into a per-point sigma — the earlier prescription was the wrong shape and no
+  implementation ever met it.
+- `uncertainty-methods` registry: `laplace_marginalized` (the
+  V_cond <= V_marg <= V_env bracket, with the Lambda->infinity bit-identity as
+  the absence guarantee) and `posterior_mixture` (weights from REFITS, never
+  from residuals at shared parameters); `profile_likelihood`'s note gains the
+  two threshold corrections (F-form for estimated sigma; effective n = n/tau)
+  without which a profile reads ~sqrt(tau) too tight.
+- `ds-optimal` notes record two new USES, no new criterion: robust design over
+  theta with phi marginalized, and Ds over the NUISANCE subset to rank
+  auxiliary measurements.
+- SDK `Ensemble` carries `conditioning`/`parameter_roles`/`approximation`/
+  `nuisance_budget`/`components` end to end.
+
+
 ## 0.2.0 — 2026-08-20
 
 **The analysis hub is now a contract repository, not a code repository.**

@@ -45,6 +45,8 @@ METHOD_FAMILIES: dict[str, str] = {
     "ensemble_mcmc": "sampled",
     "smc": "sampled",
     "variational": "asymptotic",
+    "laplace_marginalized": "asymptotic",
+    "posterior_mixture": "sampled",
 }
 
 SAMPLES_FILENAME = "samples.csv"
@@ -73,6 +75,20 @@ class Ensemble:
     log_density: list[float] | None = None
     identifiability: dict[str, Any] | None = None
     convergence: dict[str, Any] | None = None
+    #: What the spread conditions on (DRAFT 2026-08 schema block). None means
+    #: absent, and absence MEANS conditional -- the pre-existing silent meaning,
+    #: now readable. See the uncertainty-ensemble schema for the field's shape.
+    conditioning: dict[str, Any] | None = None
+    #: Role per parameter ('interest' | 'nuisance' | 'derived'), parallel to
+    #: parameter_names. None means all-interest, the pre-existing meaning.
+    parameter_roles: list[str] | None = None
+    #: Shape assumption behind the spread ('quadratic' | 'profiled' |
+    #: 'sampled' | 'none'), orthogonal to method_family.
+    approximation: str | None = None
+    #: Ranked per-nuisance interval decomposition -- the costed ask list.
+    nuisance_budget: list[dict[str, Any]] | None = None
+    #: Component ensembles and weights, for method='posterior_mixture'.
+    components: list[dict[str, Any]] | None = None
     notes: str | None = None
     extensions: dict[str, Any] = field(default_factory=dict)
 
@@ -101,6 +117,25 @@ class Ensemble:
                 "parameters are routinely fit in log space; leaving that implicit is a "
                 "reliable way to be wrong by orders of magnitude. 'mixed' means "
                 "per-parameter -- read parameter_units."
+            )
+        if self.parameter_roles is not None:
+            if len(self.parameter_roles) != n:
+                raise EnsembleError(
+                    f"parameter_roles has {len(self.parameter_roles)} entries but "
+                    f"there are {n} parameters"
+                )
+            bad = sorted({r for r in self.parameter_roles}
+                         - {"interest", "nuisance", "derived"})
+            if bad:
+                raise EnsembleError(
+                    f"unknown parameter role(s) {bad}; roles are interest, "
+                    "nuisance, derived"
+                )
+        if self.method == "posterior_mixture" and not self.components:
+            raise EnsembleError(
+                "a posterior_mixture must name its components: the samples are "
+                "a weighted resample, and the components block is what makes "
+                "the resample reproducible"
             )
         if self.method not in METHOD_FAMILIES:
             raise EnsembleError(
@@ -164,6 +199,16 @@ class Ensemble:
             document["identifiability"] = self.identifiability
         if self.convergence:
             document["convergence"] = self.convergence
+        if self.conditioning:
+            document["conditioning"] = self.conditioning
+        if self.parameter_roles:
+            document["parameter_roles"] = list(self.parameter_roles)
+        if self.approximation:
+            document["approximation"] = self.approximation
+        if self.nuisance_budget:
+            document["nuisance_budget"] = self.nuisance_budget
+        if self.components:
+            document["components"] = self.components
         if self.notes:
             document["notes"] = self.notes
         if self.extensions:
@@ -223,6 +268,11 @@ class Ensemble:
             parameter_transform=document.get("parameter_transform", "none"),
             identifiability=document.get("identifiability"),
             convergence=document.get("convergence"),
+            conditioning=document.get("conditioning"),
+            parameter_roles=document.get("parameter_roles"),
+            approximation=document.get("approximation"),
+            nuisance_budget=document.get("nuisance_budget"),
+            components=document.get("components"),
             notes=document.get("notes"),
             extensions=document.get("extensions", {}),
         )
