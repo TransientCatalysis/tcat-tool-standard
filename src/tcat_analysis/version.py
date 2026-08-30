@@ -15,7 +15,10 @@ from pathlib import Path
 # every integrator's output under unchanged parameters, so every fresh artifact
 # must hash differently from the pre-audit ones. Bumping the tool version here
 # is the one lever that moves ALL of them at once.
-__version__ = "0.2.0"
+# 0.2.1 (2026-08-30): the derivative audit reaches the JOINT fitters
+# (campaign.fit_joint gains the winner restart + audited covariance;
+# JointFitResult carries jacobian_source/derivative_audit on both paths).
+__version__ = "0.2.1"
 
 
 @functools.lru_cache(maxsize=1)
