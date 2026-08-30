@@ -10,7 +10,12 @@ import functools
 import subprocess
 from pathlib import Path
 
-__version__ = "0.1.0"
+# 0.2.0 (2026-08-29): the implicit-step rework -- converged damped Newton with
+# no in-loop projection (solver ids renamed -ift -> -damped downstream) changes
+# every integrator's output under unchanged parameters, so every fresh artifact
+# must hash differently from the pre-audit ones. Bumping the tool version here
+# is the one lever that moves ALL of them at once.
+__version__ = "0.2.0"
 
 
 @functools.lru_cache(maxsize=1)
