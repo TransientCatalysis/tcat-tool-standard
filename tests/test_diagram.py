@@ -27,8 +27,13 @@ FIT_PARAMS = {"rtol": 1e-08, "dt": 0.05, "multistart": 12, "model": "microkineti
 
 
 def _mint(prefix, name, *, tool_name, inputs, parameters):
+    # The LIVE version, never a literal: the fixture's provenance records are
+    # written under the live version, and the hash must be minted under the
+    # same one or the round-trip test compares two different computations
+    # (caught when 0.1.0 -> 0.2.0 broke the literal).
+    from tcat_analysis.version import __version__
     return make_artifact_id(tool=prefix, name=name, when="2026-08-26",
-                            tool_name=tool_name, tool_version="0.1.0",
+                            tool_name=tool_name, tool_version=__version__,
                             inputs=inputs, parameters=parameters)
 
 
