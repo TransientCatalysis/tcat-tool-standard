@@ -123,21 +123,18 @@ jobs:
         run: python examples/worked_example.py
 
       - name: The hub implements no science
-        # The property this restructure exists for. Checked mechanically because it
-        # erodes one convenient exception at a time.
+        # The property this restructure exists for. Checked mechanically because
+        # it erodes one convenient exception at a time.
+        #
+        # This step used to re-implement the check inline, with its own copy of
+        # the allowlist -- and the two copies drifted the moment `tcat-diagram`
+        # was added to the test and not to the workflow. So it now RUNS the test
+        # instead. One allowlist, in tests/test_declarations.py, where the
+        # comment above it states the standard of proof for adding to it.
         run: |
-          python - <<'PY'
-          from tcat_analysis.declare import tool, tools
-
-          hub = {
-              name for name in tools()
-              if any(i["spoke"] == "tcat-analysis" for i in tool(name).get("implementations", []))
-          }
-          expected = {"tcat-provenance", "tcat-store"}
-          extra = hub - expected
-          assert not extra, f"the hub implements science tools: {sorted(extra)}"
-          print(f"hub implements only infrastructure: {sorted(hub)}")
-          PY
+          python -m pytest -q \
+            tests/test_declarations.py::test_the_hub_implements_only_infrastructure \
+            tests/test_declarations.py::test_the_science_tools_are_not_entry_points_of_the_hub
 
   wheel:
     # Declarations ship as package data. If that breaks, `tcat-tools` and
