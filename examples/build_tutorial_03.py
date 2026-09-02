@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import pathlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -330,19 +331,34 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=600)
     args = parser.parse_args()
 
-    TARGET.write_text(json.dumps(build(), indent=1) + "\n", encoding="utf-8")
-    print(f"wrote {TARGET.name} ({len(CELLS)} cells)")
+    document = json.dumps(build(), indent=1) + "\n"
 
     if args.no_execute:
+        TARGET.write_text(document, encoding="utf-8")
+        print(f"wrote {TARGET.name} ({len(CELLS)} cells, not executed)")
         return
+
+    import tempfile
 
     import nbformat
     from nbclient import NotebookClient
 
-    nb = nbformat.read(TARGET, as_version=4)
-    NotebookClient(nb, timeout=args.timeout, kernel_name="python3",
-                   resources={"metadata": {"path": str(HERE)}}).execute()
-    nbformat.write(nb, TARGET)
+    # Execute from a TEMPORARY file, and only write TARGET at the end.
+    #
+    # Writing the un-executed notebook to its real path first would modify a
+    # TRACKED file, which makes `git status` dirty -- and the tools record
+    # `git_sha: dirty` for the whole run. Every regeneration of a
+    # already-committed notebook then stamps itself as unreproducible, which is
+    # the one thing PROMOTION.md says disqualifies a result. The artifact would
+    # be freshly computed and permanently unpromotable.
+    with tempfile.TemporaryDirectory() as tmp:
+        staging = pathlib.Path(tmp) / TARGET.name
+        staging.write_text(document, encoding="utf-8")
+        nb = nbformat.read(staging, as_version=4)
+        NotebookClient(nb, timeout=args.timeout, kernel_name="python3",
+                       resources={"metadata": {"path": str(HERE)}}).execute()
+        nbformat.write(nb, staging)
+        TARGET.write_text(staging.read_text(encoding="utf-8"), encoding="utf-8")
     print(f"executed and wrote outputs into {TARGET.name}")
 
 
