@@ -116,3 +116,21 @@ def test_no_part_needs_credentials_or_real_data(notebook):
     )
     for forbidden in ("tcat-data-psu-coox", "TCAT_HUB_TOKEN", "psu_b29"):
         assert forbidden not in source, f"the tutorial reaches for {forbidden}"
+
+
+def test_a_committed_tutorial_records_a_recoverable_git_sha(part):
+    """`dirty` means the code that produced these numbers cannot be recovered.
+
+    A tutorial is the worst place for it: part 1 explains that a dirty sha
+    disqualifies a result, and then shows one. It happened -- a builder that
+    writes the un-executed `.ipynb` to its real path before executing modifies a
+    TRACKED file, so the whole run reports dirty. Invisible until the notebook is
+    first committed, because git_sha checks with --untracked-files=no.
+    """
+    name, notebook = part
+    blob = json.dumps(notebook)
+    assert "@dirty" not in blob and '"git_sha": "dirty"' not in blob, (
+        f"{name} records git_sha 'dirty'. Commit the tree, then regenerate -- and "
+        "check the builder executes from a temp file rather than writing the "
+        "tracked .ipynb first."
+    )
