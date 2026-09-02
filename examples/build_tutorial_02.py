@@ -398,6 +398,36 @@ def build() -> dict:
     }
 
 
+def _refuse_if_dirty() -> None:
+    """Refuse to execute while the tree that stamps provenance is dirty.
+
+    `git_sha()` reads the ANALYSIS HUB's working tree, and a tool records
+    `git_sha: dirty` whenever it is modified -- which PROMOTION.md makes
+    disqualifying, because the code behind the number cannot be recovered.
+
+    A pre-flight check rather than a convention, because the convention failed
+    three times in one afternoon and the failure mode is nasty: an edit made
+    ANYWHERE in the hub, at any point during a run that takes half an hour,
+    silently stamps whichever artifacts happen to be minted after it. The result
+    is a notebook that is mostly clean and partly disqualified, and nothing says
+    so. Better to refuse for thirty seconds than to spend thirty minutes
+    producing something unusable.
+    """
+    from tcat_analysis.version import git_sha
+
+    sha = git_sha()
+    if sha in ("dirty", "unknown"):
+        raise SystemExit(
+            f"REFUSING TO EXECUTE: the analysis hub's tree is {sha!r}.\n"
+            "  Every artifact minted now would record git_sha "
+            f"{sha!r}, which disqualifies it -- the code behind the numbers "
+            "cannot be recovered.\n"
+            "  Commit (or stash) in tcat-analysis first, and do not edit it while "
+            "this runs: a change made half-way through stamps only the artifacts "
+            "minted after it, which is worse than failing outright."
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-execute", action="store_true")
@@ -410,6 +440,8 @@ def main() -> None:
         TARGET.write_text(document, encoding="utf-8")
         print(f"wrote {TARGET.name} ({len(CELLS)} cells, not executed)")
         return
+
+    _refuse_if_dirty()
 
     import tempfile
 
