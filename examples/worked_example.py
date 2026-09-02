@@ -201,7 +201,7 @@ def _toy_fit(ctx: RunContext) -> None:
             "identifiable": ["log10_k_rxn"],
             "unidentifiable": ["log10_k_ads", "log10_k_des"],
             "criterion": "none -- these values are fabricated",
-            "notes": "TOY. Present to show the field exists; it is what milestone M9 "
+            "notes": "TOY. Present to show the field exists; it is what an "
                      "is stated in terms of.",
         },
         notes=(

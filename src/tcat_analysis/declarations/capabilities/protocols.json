@@ -24,7 +24,7 @@
       "name": "multi_pulse",
       "description": "Ordered segments with labels, repeated for a cycle count. How chemical-looping operation is expressed: an extended reductant pulse, a purge, an extended re-oxidation pulse.",
       "status": "available",
-      "notes": "The M6 milestone's held-out prediction target.",
+      "notes": "A held-out prediction target for chemical-looping studies.",
       "implementations": [
         {
           "spoke": "tcat-analysis",

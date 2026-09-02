@@ -74,7 +74,8 @@ ranks them.
 
 The gradientless treatment assumes a well-mixed reactor. PSU's published fit
 assumes an **axially-dispersed packed bed**. A rate constant is not portable
-between the two, so milestone M3 could not be evaluated until this existed.
+between the two, so the project's reproduction milestone could not be evaluated
+until this existed.
 
 **Read it for:** how a modelling choice becomes a hashed `reactor` block on a
 model-spec rather than a fork of the tool — and for the section titled *"Are the
@@ -94,7 +95,8 @@ Yao/McAuley ranking and the Wu/McAuley/Harris subset criterion.
 
 **Read it for:** the difference between *"the criterion kept 13 of 18
 parameters"* and *"the covariance could form two determined directions."* Those
-are different questions, and M9 is stated in terms of the second.
+are different questions, and an identifiability claim is stated in terms of the
+second.
 
 ### 4. `prbs_co_oxidation_simultaneous.ipynb` — the same equations, one NLP
 

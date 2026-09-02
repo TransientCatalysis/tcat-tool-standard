@@ -44,7 +44,7 @@ def test_round_trip_through_a_dict():
 
 
 def test_chemical_looping_is_a_multi_pulse_candidate():
-    """The M6 milestone's held-out target: an extended propane pulse followed by
+    """A chemical-looping held-out target: an extended propane pulse followed by
     an extended O2 re-oxidation pulse."""
     looping = Candidate(
         protocol="multi_pulse",

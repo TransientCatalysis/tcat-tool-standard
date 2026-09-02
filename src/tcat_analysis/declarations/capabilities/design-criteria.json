@@ -38,7 +38,7 @@
   },
   {
    "name": "e-optimal",
-   "description": "Maximise the smallest eigenvalue -- attack the worst-constrained direction. The right criterion when the goal is identifiability, and therefore the one most aligned with milestone M9.",
+   "description": "Maximise the smallest eigenvalue -- attack the worst-constrained direction. The right criterion when the goal is identifiability, and therefore the right one when the goal is identifiable constants with bounds.",
    "status": "available",
    "needs_sampled_posterior": false,
    "implementations": [

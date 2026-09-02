@@ -12,7 +12,7 @@
       "family": "data_driven",
       "interpretable": false,
       "stiff": true,
-      "blocked_on": "the same question as rnn: what the M3 neural-network baseline actually is. The CO-oxidation PRBS data is in hand, but the archive's NN work is on a different reaction (CO2 adsorption over ceria) and reports no metrics.",
+      "blocked_on": "the same question as rnn: what the neural-network baseline actually is. The CO-oxidation PRBS data is in hand, but the archive's NN work is on a different reaction (CO2 adsorption over ceria) and reports no metrics.",
       "implementations": [
         {
           "spoke": "cqbax",
@@ -34,7 +34,7 @@
       "family": "data_driven",
       "interpretable": false,
       "stiff": false,
-      "blocked_on": "identifying what the M3 baseline actually is. The archive's neural-network work is not a CO-oxidation surrogate: it is a PyTorch LSTM rolled out node-by-node over the bed (named PINN in the source, though no physics residual appears in its loss) fitted to CO2 ADSORPTION over ceria, on a chronological 40/60 train/test split, with no seed, no validation set, and no saved metrics -- only checkpoints. Two further learned-rate-law variants sit alongside it: a MATLAB dlnetwork embedded in the PDE right-hand side, gradient-estimated by finite differences and initialised to all zeros (which makes its units symmetric and its ReLU branch dead, so it probably does not train), and a fixed-form six-term regression called SINDy that has no sparsity step. None of these is a published CO-oxidation baseline. PSU must say what M3 is measured against before this entry has a target."
+      "blocked_on": "identifying what the neural-network baseline actually is. The archive's neural-network work is not a CO-oxidation surrogate: it is a PyTorch LSTM rolled out node-by-node over the bed (named PINN in the source, though no physics residual appears in its loss) fitted to CO2 ADSORPTION over ceria, on a chronological 40/60 train/test split, with no seed, no validation set, and no saved metrics -- only checkpoints. Two further learned-rate-law variants sit alongside it: a MATLAB dlnetwork embedded in the PDE right-hand side, gradient-estimated by finite differences and initialised to all zeros (which makes its units symmetric and its ReLU branch dead, so it probably does not train), and a fixed-form six-term regression called SINDy that has no sparsity step. None of these is a published CO-oxidation baseline. PSU must say what the baseline is measured against before this entry has a target."
     },
     {
       "name": "reactive-sindy",
@@ -90,7 +90,7 @@
       "references": [
         "10.5281/zenodo.170284"
       ],
-      "notes": "Cantera-compatible on purpose: the mechanism stays a portable artifact rather than a Python object graph, so PSU can inspect and edit one without running GT's code and a published mechanism outlives this codebase. Two things an implementation must get right: identifiability reporting is not optional -- a microkinetic model will happily return twelve rate constants when the data constrains four, which is the failure milestone M9 is worded to exclude -- and thermodynamic consistency belongs in the parameterisation rather than being checked afterwards."
+      "notes": "Cantera-compatible on purpose: the mechanism stays a portable artifact rather than a Python object graph, so PSU can inspect and edit one without running GT's code and a published mechanism outlives this codebase. Two things an implementation must get right: identifiability reporting is not optional -- a microkinetic model will happily return twelve rate constants when the data constrains four, which is the failure an identifiability claim is worded to exclude -- and thermodynamic consistency belongs in the parameterisation rather than being checked afterwards."
     },
     {
       "name": "rmg-scaffold",
@@ -116,7 +116,7 @@
           "spoke": "PSU MATLAB (unversioned, in PRBS_code_data)",
           "license": "none declared",
           "status": "sandbox",
-          "notes": "odefun5step.m plus objlqsf.m: the mechanism inside a 1-D axially-dispersed packed-bed PDE at 101 nodes, ode23tb, lsqnonlin with a five-point MultiStart. Fits ten parameters with k_-4 closed thermodynamically. Not a spoke and not installable -- listed because it is the reference the M3 milestone is stated against. Note it carries an undeclared 1e5 rescaling on three constants inside the objective."
+          "notes": "odefun5step.m plus objlqsf.m: the mechanism inside a 1-D axially-dispersed packed-bed PDE at 101 nodes, ode23tb, lsqnonlin with a five-point MultiStart. Fits ten parameters with k_-4 closed thermodynamically. Not a spoke and not installable -- listed because it is the reference the reproduction comparison is stated against. Note it carries an undeclared 1e5 rescaling on three constants inside the objective."
         },
         {
           "spoke": "tcat-analysis-coox",

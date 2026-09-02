@@ -47,7 +47,7 @@ MINLP solver: spatial branch-and-bound over rigorous convex relaxations, Rust co
 That is not adjacent to what `doe/criteria.py` describes; it is the same list. Three consequences:
 
 1. **MBDoE is much less green-field than the spec assumed.** The spec calls MBDoE "the least developed part of the pathway" and defers it. It should probably be re-scoped as *integration* work against `discopt-doe` rather than implementation.
-2. **Identifiability has an existing implementation.** Milestone M9 is stated in terms of *identifiable* rate constants with uncertainty bounds, which is the hardest claim in the GT scope to substantiate honestly. `discopt` claiming exact Fisher-information Jacobians is directly load-bearing for it.
+2. **Identifiability has an existing implementation.** This project's hardest claim is stated in terms of *identifiable* rate constants with uncertainty bounds, which is the hardest thing in the GT scope to substantiate honestly. `discopt` claiming exact Fisher-information Jacobians is directly load-bearing for it.
 3. **Model discrimination too.** `max-discrimination` — the criterion that matches sub-objective 1b and is least served by standard MBDoE tooling — is on their list.
 
 Also potentially relevant later: neural-network and decision-tree embedding as MINLP constraints, and trainable surrogates that emit symbolic weights so a surrogate can be fit *simultaneously* with a physics model. That last one is close to what the graded tool palette is reaching for at its data-driven end.
@@ -79,7 +79,7 @@ Kitchin's own worked fit therefore bypasses that API: a hand-rolled implicit-tra
 
 Two things to carry forward from it regardless of who wraps what:
 
-- **Only three of eight rate constants came out identifiable** (95% interval half-width under 0.5 decades). M9 asks for at least three with uncertainty bounds, so that is uncomfortably close to the line on data that is cleaner than what M9 will be judged on.
+- **Only three of eight rate constants came out identifiable** (95% interval half-width under 0.5 decades). The project asks for at least three with uncertainty bounds, so that is uncomfortably close to the line on data that is cleaner than what the claim will be judged on.
 - **The fitted site-count factor disagrees with CO chemisorption by 3.5×** (~50 nmol against 14 nmol), unresolved. Whatever wraps this inherits that discrepancy.
 
 ### The Gusmão differentiable-DAE solver (`cqbax`/`cspax` — NAME UNSETTLED) — Gabriel Gusmão
@@ -158,7 +158,7 @@ On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through publi
 | Does `TransientRun` want to grow a fitted `scale` and a mesh strategy for measured (non-square-wave) inlets, or is the custom-integrator path the intended one for data like ours? | Kitchin / Medford |
 | Should the wrapped `tcat-fit-discopt` reuse the notebook's custom integrator, or drive `discopt-mkm`'s packaged transient API once the two limits above are addressed? | Medford / Kitchin |
 | Should MBDoE be re-scoped from "implement" to "wrap `discopt-doe` as a spoke"? | Medford / Kitchin |
-| Does `discopt`'s identifiability analysis meet what milestone M9 needs, or does it need profile likelihood on top? | Medford / Kitchin |
+| Does `discopt`'s identifiability analysis meet what this project's identifiability claim needs, or does it need profile likelihood on top? | Medford / Kitchin |
 | Which of `cqbax` and `pounce` owns the optimisation loop when both are in play — JAX-side optimiser over cqbax gradients, or pounce driving cqbax as a function evaluator? The worked fit is evidence for the JAX side, though it never tried the alternative. | Medford / Kitchin / Gusmão |
 
 The last one is a genuine architectural fork and is worth settling before either stub body is written, since it decides whether the fitting loop lives in JAX or in Rust.
