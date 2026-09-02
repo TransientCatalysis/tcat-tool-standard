@@ -1,5 +1,22 @@
 # tcat-analysis
 
+> ### New here?
+>
+> **Have code that works and want it callable?** Start from
+> [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template)
+> and open its **`START-HERE.md`**. It leads with the question that actually
+> matters — *should you connect anything yet?* — because an unconnected sandbox
+> is often the right answer, and connecting before the interface is obvious
+> means guessing it.
+>
+> **Have data instead?** That is the other side:
+> [`tcat-data-spoke-template`](https://github.com/TransientCatalysis/tcat-data-spoke-template).
+>
+> **Working out how the project runs?**
+> [`COLLABORATION.md`](https://github.com/TransientCatalysis/.github/blob/main/COLLABORATION.md).
+>
+> `CONTRACT.md` below is the rulebook — a reference, not a tutorial.
+
 **The analysis hub. Contracts, not implementations.**
 
 Deliberately symmetric with the data hub:
