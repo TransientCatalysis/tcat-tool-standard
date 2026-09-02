@@ -23,7 +23,7 @@ classifiers = [
 # the store -- must install anywhere, including a login node with no wheels
 # available, so numerics live in extras.
 dependencies = [
-    "tcat-data-standard==0.1.*",
+    "tcat-data-standard>=0.3,<1",
 ]
 
 [project.optional-dependencies]
