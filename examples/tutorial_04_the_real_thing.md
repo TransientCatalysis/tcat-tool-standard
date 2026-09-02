@@ -14,12 +14,13 @@ and pretending otherwise would waste your afternoon:
 - it needs **`tcat-data-psu-coox`**, which holds unreleased PSU data and is
   private to the org;
 - the fits take **six to twelve minutes each**, some of them hours;
-- and the notebooks it points at **already exist, executed, with their outputs
-  committed.** A fifth notebook re-running them would be a slower copy.
+- and the notebook it points at **already exists, executed, with its outputs
+  committed.** Another notebook re-running it would be a slower copy.
 
-So this is a reading guide. The artifacts are in
-[`tcat-analysis-coox/examples/`](https://github.com/TransientCatalysis/tcat-analysis-coox/tree/main/examples).
-Read them in the order below; each assumes the one before it.
+So this is a reading guide. Everything is in
+[`tcat-analysis-coox/examples/`](https://github.com/TransientCatalysis/tcat-analysis-coox/tree/main/examples):
+one committed notebook, and three builders whose executed output is deliberately
+withheld — which turns out to be the most useful thing in this part.
 
 ---
 
@@ -59,74 +60,71 @@ for having a schema.
 
 ---
 
-## The four notebooks, in order
+## The notebook
 
-### 1. `prbs_co_oxidation_from_raw.ipynb` — the pipeline, end to end
+### `prbs_co_oxidation_from_raw.ipynb` — the pipeline, end to end
 
 Workbook → raw counts → calibrated mole fractions → fitted mechanism, on the real
-B27 campaign. This is part 1's notebook with the toys removed.
+B27 campaign. This is part 1's notebook with the toys removed: real ingest, the
+real four-stage calibration and its bit-exact regression, and a fit that compares
+competing mechanisms and ranks them.
 
-**Read it for:** what a real `tcat-ingest` does, the four-stage calibration and
-its bit-exact regression, and a fit that compares two competing mechanisms and
-ranks them.
+It is the one committed executed notebook in the repository, and that is a
+deliberate distinction rather than an accident of what got finished.
 
-### 2. `prbs_co_oxidation_axial.ipynb` — the reactor is part of the hypothesis
+## Three more exist, and are deliberately not published
 
-The gradientless treatment assumes a well-mixed reactor. PSU's published fit
-assumes an **axially-dispersed packed bed**. A rate constant is not portable
-between the two, so the project's reproduction milestone could not be evaluated
-until this existed.
+The axially-dispersed bed, the two beds compared with the estimability work, and
+the simultaneous collocation transcription all have builders in
+`tcat-analysis-coox/examples/` — and their executed notebooks are **not
+committed**:
 
-**Read it for:** how a modelling choice becomes a hashed `reactor` block on a
-model-spec rather than a fork of the tool — and for the section titled *"Are the
-derivatives right?"*, which is the most instructive thing in the repository. It
-audits automatic differentiation against finite differences at a real optimum and
-finds the AD Jacobian **270–660% wrong on the soft directions**, fabricating
-linearized half-widths two orders of magnitude too tight.
+| Builder | What it produces |
+|---|---|
+| `build_axial_notebook.py` | The axially-dispersed packed bed. The gradientless treatment assumes a well-mixed reactor; the published PSU fit assumes a bed. A rate constant is not portable between the two. |
+| `build_bed_comparison.py` | The two reactor treatments side by side, plus which parameters this experiment can actually determine — the Yao/McAuley ranking and the Wu/McAuley/Harris subset criterion. |
+| `build_simultaneous_notebook.py` | The same bed equations transcribed as one NLP over states *and* constants, rather than marched. Same physics, different numerics. |
 
-That audit is why the solver was reworked and why every fit now certifies its own
-derivatives before minting an interval.
+**Why they are withheld is the lesson, so do not skip it.**
 
-### 3. `bed_comparison.ipynb` — which bed, and what it costs
+A committed notebook is read as a result. These have not earned that yet: the
+paths are recent, the derivative audit that reworked the solver post-dates some
+of what they contain, and nobody has gone through their numbers and stood behind
+them.
 
-The two reactor treatments side by side, and the estimability work: **which
-parameters this experiment can actually determine**, by the published
-Yao/McAuley ranking and the Wu/McAuley/Harris subset criterion.
+That is exactly a `sandbox`/`working` record — real work, actively pursued, not
+yet vouched for by a named human. Publishing them anyway, in a repository whose
+whole argument is that maturity should be stated rather than assumed, would make
+the framework's own language a lie the first time it cost anything.
 
-**Read it for:** the difference between *"the criterion kept 13 of 18
-parameters"* and *"the covariance could form two determined directions."* Those
-are different questions, and an identifiability claim is stated in terms of the
-second.
+So: the recipes are public, the unvouched-for numbers are not, and when somebody
+is willing to sign their name to them — the `reviewed` rung — three lines come
+out of a `.gitignore` and they land.
 
-### 4. `prbs_co_oxidation_simultaneous.ipynb` — the same equations, one NLP
-
-The bed transcribed as a simultaneous collocation problem over states *and*
-constants, rather than marched. Same physics, different numerics.
-
-**Read it for:** what it means for two solvers to be *different computations by
-construction* — the solver name is hashed, so their artifacts never collide, and
-comparing them is an experiment rather than a conflict.
-
----
+Run them locally if you are working on that analysis. Start with
+`examples/AXIAL-NOTEBOOK-RUNBOOK.md`, which carries the cache traps and the
+runtimes; several take tens of minutes and one needs a fresh store.
 
 ## Read the caveats too — they are the point
 
-Some numbers in notebooks 1 and 2 are **known to be stale**, and this is worth
-dwelling on rather than skipping.
+The published notebook is re-executed whenever the stack under it changes, so
+its numbers are current. The three withheld ones are withheld precisely because
+theirs are not.
 
-The derivative rework landed *after* those notebooks were executed. Their
-**optima are unaffected** — the primal is exact, so the rate constants and R²
-stand. Their **interval products are not**: every stderr, covariance,
-`identifiable` flag and ensemble in their outputs came from the tangents that
-audit found wrong.
+That distinction is the thing to take away. A derivative audit found the
+automatic-differentiation Jacobian **270–660% wrong on the soft directions** at a
+real optimum, fabricating linearized half-widths two orders of magnitude too
+tight. The **optima were unaffected** — the primal is exact, so constants and R²
+stood — but every stderr, covariance and `identifiable` flag minted before the
+fix was contaminated.
 
-Notice what just happened. Somebody can tell you *exactly which numbers in a
-committed artifact are no longer trustworthy, and exactly why* — eighteen months
-from now, without having been in the room. That is not an embarrassment; it is
-the framework doing the only thing it was built to do.
+Notice what that made possible. Somebody could say *exactly which class of number
+was no longer trustworthy, and exactly why* — and then act on it, by re-executing
+what could be re-executed and withholding what could not.
 
 The alternative is a directory of notebooks where some numbers are stale and
-nobody can say which.
+nobody can say which. That is the normal state of a computational project, and it
+is what all the apparatus in parts 1–3 exists to avoid.
 
 Two more caveats worth carrying:
 
