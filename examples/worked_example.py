@@ -34,6 +34,7 @@ import csv
 import json
 import shutil
 import sys
+import os
 from pathlib import Path
 
 from tcat_analysis.sdk.contract import RunContext, Tool
@@ -42,9 +43,32 @@ from tcat_analysis.sdk.store import LocalStore
 from tcat_analysis.sdk import Ensemble
 
 HERE = Path(__file__).resolve().parent
-# The synthetic dataset and calibration live in the data standard's examples, so
-# there is one synthetic dataset in the project rather than two that can disagree.
-STANDARD_EXAMPLES = HERE.parent.parent / "tcat-data-standard" / "examples"
+
+
+def _standard_examples() -> Path:
+    """Where the data standard's example documents are.
+
+    The synthetic dataset and calibration live in the data standard's examples,
+    so there is ONE synthetic dataset in the project rather than two that can
+    disagree. That is worth the awkwardness of needing a second checkout.
+
+    They are not package data -- `pip install tcat-data-standard` ships the
+    schema tree but not `examples/` -- so having the package is not enough, and
+    this looked only at a sibling directory. That works on a developer's machine,
+    where every repository sits side by side, and never works in CI, where each
+    job checks out one repository. The result was ten errors on every CI run of
+    this repository for eleven days, passing locally the whole time.
+
+    So: an explicit override first, for CI and for anyone whose checkouts are not
+    siblings; then the sibling convention.
+    """
+    override = os.environ.get("TCAT_STANDARD_EXAMPLES")
+    if override:
+        return Path(override).expanduser().resolve()
+    return HERE.parent.parent / "tcat-data-standard" / "examples"
+
+
+STANDARD_EXAMPLES = _standard_examples()
 
 
 # ======================================================================

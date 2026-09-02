@@ -24,16 +24,43 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install the pinned data standard from source
-        # Both repositories move together in 0.x, so CI builds against the data
-        # standard's main branch rather than a release. A schema change that breaks
-        # the contract fails here, in the same afternoon, instead of at a release.
+        # CI builds against the data standard's main branch rather than a
+        # release, so a schema change that breaks the contract fails here, in the
+        # same afternoon, instead of at a release.
         run: |
           python -m pip install --upgrade pip
           python -m pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git@main"
           python -m pip install -e ".[dev]"
 
+      - name: Check out the data standard's example documents
+        # Installing the package is NOT enough: `examples/` is not package data,
+        # and the worked example reads it so that there is one synthetic dataset
+        # in the project rather than two that can disagree. Without this the
+        # worked-example tests skip, and they are the only end-to-end coverage
+        # this repository has.
+        uses: actions/checkout@v4
+        with:
+          repository: TransientCatalysis/tcat-data-standard
+          ref: main
+          path: _tcat-data-standard
+
       - name: Test
+        env:
+          TCAT_STANDARD_EXAMPLES: ${{ github.workspace }}/_tcat-data-standard/examples
         run: python -m pytest -q
+
+      - name: The worked-example tests actually ran
+        # The skip above is for a human who cloned one repository. Here it would
+        # mean the end-to-end tests silently stopped running, which is worse than
+        # a red build -- so assert they did not skip.
+        env:
+          TCAT_STANDARD_EXAMPLES: ${{ github.workspace }}/_tcat-data-standard/examples
+        run: |
+          python -m pytest -q tests/test_worked_example.py -rs 2>&1 | tee /tmp/we.txt
+          if grep -q "skipped" /tmp/we.txt; then
+            echo "::error::the worked-example tests skipped; TCAT_STANDARD_EXAMPLES is wrong"
+            exit 1
+          fi
 
       - name: Every declaration validates and cross-references
         # The check a per-file validation cannot make: a parameter naming a

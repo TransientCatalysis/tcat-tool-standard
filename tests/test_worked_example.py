@@ -19,9 +19,29 @@ import pytest
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 sys.path.insert(0, str(EXAMPLES))
 
+# The worked example reads the data standard's `examples/` directory, which is
+# NOT package data -- installing the package does not bring it. Skip rather than
+# error when it is absent, so someone who cloned only this repository gets a
+# sentence they can act on instead of ten tracebacks. CI sets the variable, and
+# a step there asserts these tests actually ran, so the skip cannot quietly
+# become "we stopped testing the worked example".
 worked_example = pytest.importorskip("worked_example")
 
-pytestmark = pytest.mark.integration
+# Both marks in one list. They were two assignments to `pytestmark` for a moment
+# while this was being written, and the second silently discarded the first --
+# which is the whole failure mode this file is being fixed for, in miniature.
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        not worked_example.STANDARD_EXAMPLES.is_dir(),
+        reason=(
+            f"the data standard's examples are not at "
+            f"{worked_example.STANDARD_EXAMPLES}. Clone tcat-data-standard beside "
+            "this repository, or point TCAT_STANDARD_EXAMPLES at its examples/ "
+            "directory."
+        ),
+    ),
+]
 
 
 @pytest.fixture(scope="module")
