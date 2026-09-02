@@ -16,6 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
+    env:
+      # Set at JOB level, not per step. The worked example and its tests both
+      # need it, and so will the next step somebody adds -- putting it on
+      # individual steps is how this came back a second time within one commit.
+      TCAT_STANDARD_EXAMPLES: ${{ github.workspace }}/_tcat-data-standard/examples
     steps:
       - uses: actions/checkout@v4
 
@@ -45,16 +50,12 @@ jobs:
           path: _tcat-data-standard
 
       - name: Test
-        env:
-          TCAT_STANDARD_EXAMPLES: ${{ github.workspace }}/_tcat-data-standard/examples
         run: python -m pytest -q
 
       - name: The worked-example tests actually ran
         # The skip above is for a human who cloned one repository. Here it would
         # mean the end-to-end tests silently stopped running, which is worse than
         # a red build -- so assert they did not skip.
-        env:
-          TCAT_STANDARD_EXAMPLES: ${{ github.workspace }}/_tcat-data-standard/examples
         run: |
           python -m pytest -q tests/test_worked_example.py -rs 2>&1 | tee /tmp/we.txt
           if grep -q "skipped" /tmp/we.txt; then
