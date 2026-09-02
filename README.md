@@ -2,6 +2,12 @@
 
 > ### New here?
 >
+> **Never seen this before?** Start with
+> [`examples/tutorial_01_the_pipeline.ipynb`](examples/tutorial_01_the_pipeline.ipynb)
+> — twenty minutes, runs on your laptop with synthetic data and no credentials,
+> and ends by breaking a calibration on purpose so you can watch the system name
+> every result that just went stale. That is the argument for all of this.
+>
 > **Have code that works and want it callable?** Start from
 > [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template)
 > and open its **`START-HERE.md`**. It leads with the question that actually
