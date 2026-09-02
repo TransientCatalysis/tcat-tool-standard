@@ -15,10 +15,16 @@ from pathlib import Path
 # every integrator's output under unchanged parameters, so every fresh artifact
 # must hash differently from the pre-audit ones. Bumping the tool version here
 # is the one lever that moves ALL of them at once.
+# 0.3.0 (2026-09-02): a tool's SPOKE and its own VERSION are hashed into every
+#                     artifact id. Two spokes implementing one declared tool no
+#                     longer collide, and a fix inside a spoke now invalidates
+#                     its cached artifacts instead of being silently reused.
+#                     Breaking: every Tool must declare `spoke` and `version`,
+#                     and every artifact id in the project changed.
 # 0.2.1 (2026-08-30): the derivative audit reaches the JOINT fitters
 # (campaign.fit_joint gains the winner restart + audited covariance;
 # JointFitResult carries jacobian_source/derivative_audit on both paths).
-__version__ = "0.2.1"
+__version__ = "0.3.0"
 
 
 @functools.lru_cache(maxsize=1)

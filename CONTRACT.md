@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.1.0 -->
+<!-- VERSION: 0.2.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.1.0
+**Contract version:** 0.2.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---
@@ -196,7 +196,34 @@ Starting in the sandbox is not a lesser option. **Connecting before the interfac
 
 Granularity is yours: per method, per back-end, per student, per lab, or a monorepo. Nothing joins on a spoke's name.
 
-**Two spokes may implement the same declared tool.** That is fine and sometimes desirable — the tool version is hashed, so their outputs stay distinguishable, and comparing two implementations of one interface is a legitimate experiment.
+**Two spokes may implement the same declared tool.** That is fine and sometimes desirable — comparing two implementations of one interface is a legitimate experiment, and their outputs stay distinguishable because **the implementation's identity is hashed**: a tool declares `spoke` and `version`, and the pair goes into every artifact id it mints.
+
+> Until 2026-09-02 this paragraph was **false as implemented**. The hash carried the declared name and the *hub's* version, so two spokes implementing `tcat-fit` produced the same id for the same inputs — and, worse, a fix inside a spoke changed nothing the hash could see, so a warm store returned the pre-fix artifact under an id that looked correct. Both are fixed, and the fix re-hashed every artifact in the project.
+
+### If a change alters what a tool outputs, it needs a new version
+
+The spoke's `version` is hashed into every artifact id its tools mint. So bumping
+it is what makes older artifacts **stale** rather than silently reused — and
+forgetting to bump it is invisible, because the store goes on serving pre-change
+results under ids that still look correct.
+
+That is too important to leave to memory, and it is exactly the kind of thing an
+agent will miss: an agent asked to fix a solver will fix the solver, and will not
+think about artifact identity unless something makes it.
+
+So it is checked. `tcat-spoke fingerprint` records which shipped source produced
+which version; `tcat-spoke fingerprint --check` runs in CI and fails when `src/`
+changed and `__version__` did not. The message distinguishes the two honest
+answers:
+
+- **it can change output** → bump `__version__`, re-run `tcat-spoke fingerprint`,
+  commit both;
+- **it cannot** (a comment, a type annotation, a rename) → just re-run
+  `tcat-spoke fingerprint` and commit. You are recording that you considered it.
+
+**The honest limit:** it watches `src/`. A behaviour change arriving through a
+dependency bump, a data file, or a compiled extension will not trip it. It is a
+floor under the easy-to-miss cases, not a substitute for thinking.
 
 ### Keep the science out of the shell
 

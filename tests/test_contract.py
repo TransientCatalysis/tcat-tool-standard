@@ -25,7 +25,8 @@ def _toy(**overrides) -> Tool:
         ctx.log("working")
         (ctx.workdir / "out.csv").write_text("value\n42\n", encoding="utf-8")
 
-    kwargs = dict(name="tcat-toy", prefix="toy", help="a toy tool", run=run)
+    kwargs = dict(name="tcat-toy", prefix="toy", help="a toy tool", run=run,
+                  spoke="tcat-analysis-test", version="0.1.0")
     kwargs.update(overrides)
     return Tool(**kwargs)
 
@@ -289,7 +290,7 @@ def test_a_non_interactive_run_does_not_block_on_stdin(tmp_path):
         [sys.executable, "-c",
          "from tcat_analysis.sdk.contract import Tool;"
          "import sys;"
-         "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None,"
+         "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None, spoke='tcat-analysis-test', version='0.1.0',"
          " stub_reason='test').main(['--dry-run', '--store', %r]))" % str(tmp_path)],
         stdin=subprocess.PIPE,   # a pipe, deliberately: this is the hanging case
         capture_output=True,
@@ -305,7 +306,7 @@ def test_stdin_is_read_when_asked_explicitly(tmp_path):
     script = (
         "from tcat_analysis.sdk.contract import Tool;"
         "import sys;"
-        "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None,"
+        "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None, spoke='tcat-analysis-test', version='0.1.0',"
         " stub_reason='test', min_inputs=1).main(['--in','-','--dry-run','--store', %r]))"
         % str(tmp_path)
     )

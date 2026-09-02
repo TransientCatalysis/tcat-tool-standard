@@ -54,6 +54,8 @@ def _run(ctx: RunContext) -> None:
 
 
 TOOL = Tool(
+    spoke="tcat-analysis-fixture",
+    version="0.1.0",
     name="tcat-fit",
     prefix="fit",
     help="Toy conforming implementation of tcat-fit, for conformance tests.",

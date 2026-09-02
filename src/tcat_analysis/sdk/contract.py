@@ -193,10 +193,30 @@ class Tool:
     """Recorded in provenance for every run of this tool."""
 
     spoke: str = ""
-    """The repository implementing this tool, recorded as provenance
-    tool.spoke. Informational, never identity -- (name, version, git_sha)
-    identify the code; this says where it lives, as a typed field a reader
-    or a diagram can use without parsing notes."""
+    """The repository implementing this tool. PART OF THE IDENTITY, not a label.
+
+    Together with `version` it forms the `tool_version` that is hashed into every
+    artifact id this tool mints. It has to be, for two reasons that were both
+    live bugs until 2026-09-02:
+
+    A declared tool may have SEVERAL implementations -- CONTRACT.md 10 says so
+    and calls comparing them a legitimate experiment. With only the declared name
+    and the hub's version in the hash, two spokes implementing `tcat-fit`
+    produced the SAME id for the same inputs, and the store served one spoke's
+    bytes for the other's computation.
+
+    And a fix inside a spoke changed nothing the hash could see, so a warm store
+    returned the pre-fix artifact under an id that looked correct. That is
+    exactly fragile point 2's worst-available failure, and it is why the
+    corrected CO-oxidation numbers only appeared against a FRESH store."""
+
+    version: str = ""
+    """The implementing package's own version, e.g. `tcat_coox.__version__`.
+
+    NOT the hub's. Hashed via `tool_version`, so bumping it is what makes older
+    artifacts stale instead of silently reused. If a change alters what this tool
+    outputs, it needs a new version -- and `tcat-spoke fingerprint --check`
+    enforces that mechanically rather than trusting anyone to remember."""
 
     epilog: str = ""
 
@@ -266,12 +286,42 @@ class Tool:
                  "Use it to test the tool, not to fix a wrong result -- a wrong result "
                  "means the hash is missing an input.",
         )
-        p.add_argument("--version", action="version", version=f"{self.name} {__version__}")
+        # The SPOKE's version, not the hub's. `--version` on a spoke command that
+        # reported the hub's number told you nothing about the code that would
+        # run -- and it is now the number that decides whether your artifacts are
+        # stale, so it is the one worth printing.
+        p.add_argument(
+            "--version", action="version",
+            version=f"{self.name} {self.version} ({self.spoke}, "
+                    f"tcat-analysis {__version__})",
+        )
         if self.add_arguments:
             self.add_arguments(p)
         return p
 
     # -- plumbing ---------------------------------------------------------
+
+    def __post_init__(self) -> None:
+        # Required rather than defaulted, so that omitting them is impossible
+        # rather than merely discouraged. A default here would silently restore
+        # the collision and the stale-cache bug for any tool that forgot.
+        if not self.spoke or not self.version:
+            raise ValueError(
+                f"{self.name}: a Tool must declare `spoke` and `version` -- they "
+                "are hashed into every artifact id it mints. Without them a fix "
+                "in this package does not invalidate its cached artifacts, and "
+                "two spokes implementing the same declared tool collide."
+            )
+
+    @property
+    def tool_version(self) -> str:
+        """What gets hashed, and what provenance records as the tool's version.
+
+        `<spoke>@<version>` rather than a bare number: the version alone is not
+        unique across spokes, and the pair is exactly what identifies the code
+        that ran. The data standard's hash rule is untouched -- this only makes
+        the value it hashes specific enough to mean something."""
+        return f"{self.spoke}@{self.version}"
 
     def _collect_inputs(self, args: argparse.Namespace) -> list[str]:
         """Gather input ids from flags, and from stdin only when asked explicitly.
@@ -338,6 +388,7 @@ class Tool:
             tool_name=self.name,
             inputs=inputs,
             parameters=parameters,
+            tool_version=self.tool_version,
         )
         return aid, inputs, parameters
 
@@ -421,6 +472,17 @@ class Tool:
                 inputs=inputs,
                 parameters=parameters,
                 durability=durability,
+                # The RECORD keeps the two apart -- `tool.version` stays a plain
+                # semver, as the schema requires, and `tool.spoke` carries the
+                # rest. The HASH uses the pair (see `tool_version`). A reader can
+                # reconstruct what was hashed from the two fields; a composite
+                # string in `version` would have meant relaxing the standard's
+                # semver constraint to record something derivable.
+                #
+                # Note this also corrects what was recorded before: a spoke tool
+                # used to stamp the HUB's version here, which described neither
+                # the code that ran nor anything a reader could act on.
+                tool_version=self.version,
                 spoke=self.spoke or None,
                 site=store.site,
                 runtime_s=time.monotonic() - started,

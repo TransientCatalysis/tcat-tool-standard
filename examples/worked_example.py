@@ -71,6 +71,12 @@ def _standard_examples() -> Path:
 STANDARD_EXAMPLES = _standard_examples()
 
 
+#: The toy tools' own version. They are toys, but they declare an identity like
+#: any other implementation -- an example that skipped the requirement would
+#: teach people to skip it.
+EXAMPLE_VERSION = "0.1.0"
+
+
 # ======================================================================
 # TOY BODIES -- stand-ins for the real stubs. Not science.
 # ======================================================================
@@ -238,6 +244,8 @@ def _ingest_name(args, inputs):
 
 
 INGEST = Tool(
+    spoke="tcat-analysis-example",
+    version=EXAMPLE_VERSION,
     name="tcat-ingest", prefix="canon", help="toy ingest",
     run=_toy_ingest, min_inputs=0, max_inputs=0,
     add_arguments=_ingest_args, hashed_parameters=_ingest_hash, artifact_name=_ingest_name,
@@ -245,12 +253,16 @@ INGEST = Tool(
 )
 
 CALIBRATE = Tool(
+    spoke="tcat-analysis-example",
+    version=EXAMPLE_VERSION,
     name="tcat-calibrate", prefix="conc", help="toy calibrate",
     run=_toy_calibrate, min_inputs=2, max_inputs=2,
     notes="TOY BODY from examples/worked_example.py.",
 )
 
 FIT = Tool(
+    spoke="tcat-analysis-example",
+    version=EXAMPLE_VERSION,
     name="tcat-fit", prefix="fit", help="toy fit",
     run=_toy_fit, min_inputs=1,
     notes="TOY BODY from examples/worked_example.py. The numbers are fabricated.",
