@@ -16,15 +16,28 @@ from pathlib import Path
 
 import pytest
 
-NOTEBOOK = Path(__file__).resolve().parents[1] / "examples" / "tutorial_01_the_pipeline.ipynb"
-BUILDER = Path(__file__).resolve().parents[1] / "examples" / "build_tutorial.py"
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+#: Every tutorial notebook, and the script that generates it.
+PARTS = {
+    "tutorial_01_the_pipeline.ipynb": "build_tutorial.py",
+    "tutorial_02_the_shape.ipynb": "build_tutorial_02.py",
+    "tutorial_03_make_a_spoke.ipynb": "build_tutorial_03.py",
+}
 
 
-@pytest.fixture(scope="module")
-def notebook() -> dict:
-    if not NOTEBOOK.is_file():
-        pytest.fail(f"{NOTEBOOK.name} is missing. Run `python examples/build_tutorial.py`.")
-    return json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+@pytest.fixture(params=sorted(PARTS), ids=lambda n: n.split("_")[1])
+def part(request) -> tuple[str, dict]:
+    name = request.param
+    path = EXAMPLES / name
+    if not path.is_file():
+        pytest.fail(f"{name} is missing. Run `python examples/{PARTS[name]}`.")
+    return name, json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def notebook(part) -> dict:
+    return part[1]
 
 
 def _code_cells(nb: dict) -> list[dict]:
@@ -52,10 +65,25 @@ def test_no_cell_errored(notebook):
     assert not errors, f"the tutorial raises: {errors}"
 
 
-def test_the_payoff_cells_actually_produced_output(notebook):
+def test_every_code_cell_produced_some_output(notebook):
+    """A cell that ran and printed nothing teaches nothing, and would pass every
+    other check here."""
+    silent = [
+        i for i, c in enumerate(_code_cells(notebook))
+        if not "".join(
+            "".join(o.get("text", []) or []) for o in c.get("outputs", [])
+        ).strip()
+    ]
+    assert not silent, f"code cells {silent} produced no output"
+
+
+def test_part_one_shows_the_chain_and_the_staleness_query(part):
     """The two cells the tutorial is built around: the provenance chain, and the
     staleness query. A notebook that ran but printed nothing teaches nothing, and
     would pass every other check here."""
+    name, notebook = part
+    if not name.startswith("tutorial_01"):
+        pytest.skip("part 1 only")
     blobs = [
         "".join("".join(o.get("text", []) or []) for o in c.get("outputs", []))
         for c in _code_cells(notebook)
@@ -69,16 +97,17 @@ def test_the_payoff_cells_actually_produced_output(notebook):
     assert "rest on the calibration just superseded" in joined, "no staleness query"
 
 
-def test_the_notebook_is_generated_and_says_so(notebook):
+def test_the_notebook_is_generated_and_says_so(part):
     """Editing the .ipynb directly is how its prose and its numbers drift apart."""
-    assert BUILDER.is_file()
+    name, notebook = part
+    assert (EXAMPLES / PARTS[name]).is_file()
     prose = "\n".join(
         "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "markdown"
     )
-    assert "build_tutorial.py" in prose, "the notebook does not say what generates it"
+    assert PARTS[name] in prose, f"{name} does not say what generates it"
 
 
-def test_it_needs_no_credentials_or_real_data(notebook):
+def test_no_part_needs_credentials_or_real_data(notebook):
     """The tutorial must run for someone with no org access and no instrument
     export. If it ever starts reading the PSU spoke, it stops being a tutorial
     and becomes a demo only insiders can follow."""
