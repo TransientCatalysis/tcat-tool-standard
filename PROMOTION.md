@@ -16,6 +16,51 @@ Forks, scratch branches, notebooks, a `sandbox/` directory in your own spoke. No
 
 The one rule that applies everywhere: **if you run something you might later cite, write a provenance record.** The moment you find something interesting is the moment you need to know exactly how you got it, and reconstructing it afterwards does not work.
 
+## Develop disconnected. The store is a shared resource too.
+
+The spiking zone above is about not guessing an *interface* too early. This is
+the other half, and it is the one that quietly costs people work: **while you are
+developing, do not fill a shared store and a shared registry with results you do
+not believe.**
+
+Nobody sets out to. It happens because a fit that runs is a fit you run again,
+and the artifacts accumulate — and later, when somebody asks which of forty
+results in the registry were made by the version with the bug in it, the honest
+answer is nobody knows.
+
+Four levels, and you should be at 0 or 1 far longer than feels natural:
+
+| | Where you are | What it mints |
+|---|---|---|
+| **0** | `sandbox/` — not wired to any CLI | nothing at all |
+| **1** | conforming tool, scratch store (`--store /tmp/…`) | artifacts nobody else sees |
+| **2** | conforming tool, shared store, **uncommitted code** | ephemeral only — automatic, see below |
+| **3** | conforming tool, shared store, committed code | durable, registrable |
+
+**Level 2 is enforced, not advised.** A dirty working tree can only mint
+`ephemeral` artifacts. The tool says so and carries on:
+
+```
+tcat-fit-coox: working tree is dirty, so this artifact is EPHEMERAL rather than durable.
+  Its provenance would record git_sha 'dirty' -- the code behind it could not be
+  recovered -- so it must not enter a registry or sync between institutions.
+  It is still written and still cached; commit and re-run to mint a durable one.
+```
+
+That connects two rules that already existed and were never joined: `git_sha:
+dirty` disqualifies a result, and ephemeral artifacts are never registered and
+never synced. So uncommitted code cannot reach a shared registry, and **nobody
+has to remember anything** — which matters, because this has to hold for students
+and for agents, and neither will read a convention.
+
+It downgrades rather than refuses on purpose. You are supposed to run tools while
+developing; blocking that breaks the loop this exists to protect. You keep the
+artifact and the caching. What you lose is the ability to register or promote it,
+which you should not have wanted yet.
+
+A package installed from a wheel reports `unknown` rather than `dirty` and is
+**not** downgraded — that is exactly when `durable` is right.
+
 ## Declaring a sandbox
 
 Even unconnected code should be discoverable, so nobody duplicates it:

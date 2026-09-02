@@ -378,6 +378,48 @@ class Tool:
             return self.artifact_name(args, inputs)
         return short_name_from(inputs, fallback=self.prefix)
 
+    def _durability(self, args: argparse.Namespace) -> str:
+        """Resolve durability, and REFUSE to call an artifact durable when the
+        code that made it cannot be recovered.
+
+        A dirty working tree means uncommitted code, which means `git_sha:
+        dirty`, which PROMOTION.md already says disqualifies a result. Two
+        existing rules were simply not connected: ephemeral artifacts are never
+        registered and never synced between institutions, so downgrading is
+        exactly the right consequence -- development stops being able to fill a
+        shared registry with results nobody can reproduce.
+
+        DOWNGRADE, NOT REFUSE. You are supposed to run tools while developing,
+        and blocking that breaks the loop this is meant to protect. You still get
+        the artifact and you still get caching; what you cannot do is register it
+        or promote it. Nobody has to remember anything, which is the point --
+        this must hold for students and for agents, and neither will read a
+        convention.
+
+        `unknown` does NOT downgrade. A package installed from a wheel has no git
+        repository, and that is precisely when `durable` is correct.
+        """
+        requested = args.durability or self.default_durability
+        if requested != "durable":
+            return requested
+
+        from ..version import git_sha
+
+        if git_sha() != "dirty":
+            return requested
+
+        print(
+            f"{self.name}: working tree is dirty, so this artifact is EPHEMERAL "
+            "rather than durable.\n"
+            "  Its provenance would record git_sha 'dirty' -- the code behind it "
+            "could not be recovered -- so it must not enter a registry or sync "
+            "between institutions.\n"
+            "  It is still written and still cached; commit and re-run to mint a "
+            "durable one. `--ephemeral` to silence this.",
+            file=sys.stderr,
+        )
+        return "ephemeral"
+
     def plan(self, args: argparse.Namespace) -> tuple[str, list[str], dict[str, Any]]:
         """Compute the id this call would produce, without doing any work."""
         inputs = self._collect_inputs(args)
@@ -410,7 +452,7 @@ class Tool:
     def _main(self, args: argparse.Namespace) -> int:
         store = LocalStore(args.store)
         aid, inputs, parameters = self.plan(args)
-        durability = args.durability or self.default_durability
+        durability = self._durability(args)
 
         if args.dry_run:
             # The one mode that always works, including for stubs. It is what makes

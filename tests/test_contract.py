@@ -348,7 +348,20 @@ def test_a_failed_run_commits_nothing(tmp_path):
 # ---- durability and provenance --------------------------------------
 
 
-def test_durability_defaults_and_can_be_overridden(capsys, tmp_path):
+@pytest.fixture
+def committed(monkeypatch):
+    """Pretend the working tree is clean.
+
+    Durability now depends on it -- a dirty tree can only mint ephemeral
+    artifacts -- so a test about durability must control the sha rather than
+    inherit whatever the developer's tree happens to be. Without this, these
+    tests pass on CI and fail on every machine mid-edit, which is the worst of
+    both.
+    """
+    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "abc1234")
+
+
+def test_durability_defaults_and_can_be_overridden(capsys, tmp_path, committed):
     from tcat_analysis.sdk.store import LocalStore
 
     store = LocalStore(tmp_path)
@@ -390,3 +403,49 @@ def test_the_id_in_provenance_matches_the_id_on_stdout(capsys, tmp_path):
 def test_the_id_prefix_matches_the_tool(capsys, tmp_path):
     _toy(prefix="conc").main(["--dry-run", "--store", str(tmp_path)])
     assert parse_artifact_id(capsys.readouterr().out.strip()).tool == "conc"
+
+
+# --- a dirty tree cannot mint a durable artifact ---------------------------
+
+def test_a_dirty_tree_downgrades_durable_to_ephemeral(capsys, tmp_path, monkeypatch):
+    """Development must not be able to fill a shared registry with results
+    nobody can reproduce.
+
+    Two rules that already existed and were simply not connected: `git_sha:
+    dirty` disqualifies a result, and ephemeral artifacts are never registered
+    or synced. So uncommitted code produces ephemeral artifacts, automatically.
+    """
+    from tcat_analysis.sdk.store import LocalStore
+
+    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "dirty")
+    store = LocalStore(tmp_path)
+    _toy().main(["--store", str(tmp_path)])
+    aid = capsys.readouterr().out.strip()
+    assert store.stat(aid).durability == "ephemeral"
+
+
+def test_the_downgrade_says_why_and_how_to_get_a_durable_one(capsys, tmp_path, monkeypatch):
+    """A silent downgrade would be its own trap -- somebody would wonder for an
+    afternoon why nothing could be registered."""
+    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "dirty")
+    _toy().main(["--store", str(tmp_path)])
+    err = capsys.readouterr().err
+    assert "EPHEMERAL" in err and "commit" in err
+
+
+def test_an_unknown_sha_does_not_downgrade(capsys, tmp_path, monkeypatch):
+    """A package installed from a wheel has no git repository, and that is
+    exactly when `durable` is correct. Only `dirty` means unrecoverable."""
+    from tcat_analysis.sdk.store import LocalStore
+
+    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "unknown")
+    store = LocalStore(tmp_path)
+    _toy().main(["--store", str(tmp_path)])
+    aid = capsys.readouterr().out.strip()
+    assert store.stat(aid).durability == "durable"
+
+
+def test_an_explicit_ephemeral_request_is_untouched(capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "dirty")
+    _toy().main(["--store", str(tmp_path), "--ephemeral"])
+    assert "EPHEMERAL rather than durable" not in capsys.readouterr().err
