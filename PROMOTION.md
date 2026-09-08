@@ -61,6 +61,52 @@ which you should not have wanted yet.
 A package installed from a wheel reports `unknown` rather than `dirty` and is
 **not** downgraded — that is exactly when `durable` is right.
 
+### Level 2 is per SESSION, not per tree
+
+The four levels above describe one worker. Two agents in one working copy is now
+the normal case, and it breaks level 2 in a way discipline cannot fix: **the
+version is a property of the TREE and the work is a property of a SESSION.**
+`tool_version` is hashed, so one session's commit landing mid-run re-hashes
+everything the other session mints from that moment on. Measured: a half-hour
+notebook build came out 30 artifacts at one version and 1 at another, inside a
+single provenance chain, with nothing in the record saying so. Separately, four
+notebooks were built against three different source states all stamped with the
+same version number, because nothing compares two consecutive builds.
+
+So take a worktree, one per session, and name the store after it:
+
+```bash
+git worktree add ../wt/psu-chain <commit>      # pinned; your source cannot move
+export TCAT_STORE=~/tcat-stores/coox-psu-chain # and neither can your store
+```
+
+That is the only measure here that PREVENTS the fork. Everything else detects
+it: a source fingerprint taken at the start of a build and re-checked before the
+exhibit is written turns a silent corruption into a loud refusal, and a refusal
+to start while `tcat-spoke fingerprint --check` fails catches a spoke whose
+version does not describe its own source. Detection is worth having — it is the
+difference between finding out now and quoting it at a meeting — but it is the
+fallback, and a session that is deliberately holding uncommitted work is exactly
+the session that cannot use the fix.
+
+One asymmetry worth knowing before you edit: **a dirty analysis HUB blocks every
+spoke.** `git_sha()` reads the hub's tree, so an edit anywhere in it — a
+docstring included — refuses notebook builds in spokes that do not depend on
+what you changed. Hub edits belong in their own session, landed as a commit
+before spoke work resumes. (The converse is a gap, not a feature: `git_sha()`
+cannot see the SPOKE at all, so a spoke running edited source still stamps
+`durable` on the strength of the hub being clean. Closing that is owed.)
+
+### While you iterate, change the store — not the version
+
+A version bump mid-work is almost always being used to buy isolation from your
+own earlier results. A fresh `--store` gives you that immediately, for free,
+without re-hashing every artifact in the project or invalidating anybody else's
+cache. Bump once, in the commit that lands the work; the fingerprint check is
+what catches a bump you forgot at landing time, so a bump made early buys
+nothing a directory does not. `org-profile/COLLABORATION.md` §5 has the
+patch/minor/major rule.
+
 ## Declaring a sandbox
 
 Even unconnected code should be discoverable, so nobody duplicates it:
