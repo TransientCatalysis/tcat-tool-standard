@@ -1,8 +1,42 @@
 # Changelog
 
-## Unreleased — 2026-08-29 (branch axial-reworked)
+## 0.3.0 — 2026-09-02
 
-The uncertainty-conditioning drafts become declarations (SPEC-DELTAS 36–38).
+**A tool's identity is `spoke@version`, and both halves are hashed.**
+
+Until this release `tool_version` defaulted to the *hub's* version and
+`Tool.spoke` was documented "informational, never identity". Two consequences,
+both of the class `CONTRACT.md` calls the worst available — wrong bytes under a
+correct-looking id, with no error anywhere:
+
+- a fix inside a spoke changed nothing the hash could see, so a warm store
+  returned the pre-fix artifact. This is why corrected numbers only appeared
+  against a fresh store.
+- two spokes implementing one declared tool minted **identical** ids, which
+  `CONTRACT.md` §10 explicitly promised could not happen.
+
+`Tool` now **requires** `spoke` and `version` — required rather than defaulted,
+because a default silently restores both bugs for anything that forgets — and
+`tool_version` is `<spoke>@<version>`. The data standard's normative rule is
+untouched; it always hashed `tool_version`, and this only makes the value
+specific. Provenance keeps `tool.version` a plain semver with `tool.spoke`
+beside it, which also corrects a spoke tool that had been stamping the hub's
+version there.
+
+**Breaking: every artifact id in the project changed, and every `Tool` must
+declare both fields.**
+
+Enforced rather than trusted: `tcat-spoke fingerprint` records which shipped
+source produced which version, and `--check` fails in CI when `src/` changed
+and `__version__` did not. As of this release the hub runs that check on
+itself — it has shipped source like any spoke, and its own 0.1.0 → 0.3.0 walk
+was gated by nothing.
+
+
+### Also in 0.3.0 — the uncertainty-conditioning declarations
+
+Written on branch `axial-reworked`, fast-forwarded onto `main` 2026-09-01;
+the branch is gone. SPEC-DELTAS 36–38.
 
 - `tcat-fit` declares hashed `weighting` (`unweighted`/`range`/`declared_noise_model`;
   NO canonicalised default — today's behavior differs by path, so absence means

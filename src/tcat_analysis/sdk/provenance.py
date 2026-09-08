@@ -78,9 +78,14 @@ def build_record(
         "host": socket.gethostname() or "unknown",
     }
     if spoke:
-        # Informational, never identity: (name, version, git_sha) identify the
-        # code; spoke says which repository it lives in, so a reader tracing a
-        # result -- or a diagram drawing one -- need not parse free-text notes.
+        # IDENTITY, since 0.3.0 -- not informational, whatever an older comment
+        # here said. A tool is `spoke@version` and BOTH halves are hashed
+        # (contract.Tool.tool_version), because a version alone is not unique
+        # across spokes: two spokes implementing one declared tool used to mint
+        # identical ids, which CONTRACT.md section 10 promised could not happen.
+        # It is recorded here beside a plain semver `version` rather than as a
+        # composite string, because a composite would mean relaxing the
+        # standard's semver constraint to store something derivable.
         record["tool"]["spoke"] = spoke
     if site:
         record["site"] = site
