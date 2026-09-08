@@ -13,14 +13,17 @@ and pretending otherwise would waste your afternoon:
 
 - it needs **`tcat-data-psu-coox`**, which holds unreleased PSU data and is
   private to the org;
-- the fits take **six to twelve minutes each**, some of them hours;
-- and the notebook it points at **already exists, executed, with its outputs
-  committed.** Another notebook re-running it would be a slower copy.
+- cold, the four demonstration notebooks measured **7 s, 5 min, 40 min and
+  44 min** on 2026-09-08, and the axial reproduction behind them cost days of
+  compute that were run once, unattended;
+- and the notebooks it points at **already exist, executed, with their outputs
+  committed.** Another notebook re-running them would be a slower copy.
 
 So this is a reading guide. Everything is in
 [`tcat-analysis-coox/examples/`](https://github.com/TransientCatalysis/tcat-analysis-coox/tree/main/examples):
-one committed notebook, and three builders whose executed output is deliberately
-withheld — which turns out to be the most useful thing in this part.
+**five committed notebooks, and four builders whose executed output is
+deliberately absent** — and the reasons the four are absent are not the same
+reason, which turns out to be the most useful thing in this part.
 
 ---
 
@@ -60,24 +63,51 @@ for having a schema.
 
 ---
 
-## The notebook
+## The five notebooks, and the one distinction to read them by
 
-### `prbs_co_oxidation_from_raw.ipynb` — the pipeline, end to end
+**They divide by REACTOR MODEL, and that division is also the division between
+"read this to learn the tools" and "quote this number".** Get that wrong and
+everything else in the directory is misleading.
 
-Workbook → raw counts → calibrated mole fractions → fitted mechanism, on the real
-B27 campaign. This is part 1's notebook with the toys removed: real ingest, the
-real four-stage calibration and its bit-exact regression, and a fit that compares
-competing mechanisms and ranks them.
+Four of them use the **differential (gradientless)** reactor: the fast model,
+and the inaccurate one. Each runs in minutes, so the subject can be *what each
+tool takes, returns and refuses* rather than what the rate constants are.
 
-It is the one committed executed notebook in the repository, and that is a
-deliberate distinction rather than an accident of what got finished.
+| | notebook | what it is for |
+|---|---|---|
+| 1 | [`01_ingest.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/01_ingest.ipynb) | Workbook → raw counts → calibrated channel. Part 1's notebook with the toys removed: real ingest, the real four-stage calibration and its bit-exact regression, and the CO₂ clamp measured rather than described. |
+| 2 | [`02_solve.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/02_solve.ipynb) | The forward model at a **fixed** parameter vector, so the only variable is the solver — three of them, and the difference between *converged* and *right*. Nothing is fitted. |
+| 3 | [`03_fit.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/03_fit.ipynb) | What `tcat-fit` returns, and the much harder question of what may be claimed about it: a fit can be certified, converged, and still the wrong optimum. |
+| 4 | [`04_design.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/04_design.ipynb) | Which experiment to run next, for which question, and what the criterion refuses to promise. It opens on a joint fit with 17 free parameters and **rank 2** — which is the condition under which designing the next run is worth the trouble. |
 
-## Three more exist, and are deliberately not published
+The fifth models the bed:
 
-The axially-dispersed bed, the two beds compared with the estimability work, and
-the simultaneous collocation transcription all have builders in
-`tcat-analysis-coox/examples/` — and their executed notebooks are **not
-committed**:
+| | notebook | what it is for |
+|---|---|---|
+| — | [`psu_reproduction.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/psu_reproduction.ipynb) | PSU's published fit reproduced from identical inputs — **constants *and* intervals** — on the axially dispersed bed. Milestone M3 is stated against this, and **numbers anybody intends to quote come from here.** |
+
+**Why four and not one, since it was one until recently.** The monolith was 82
+cells, and a change to any section cost a re-run of all of it: a prose fix in
+the clamp section re-ran ingest, calibration, five fits, a joint fit, two designs
+and a discrimination study — 2.5–3 hours, four times over. The split works
+because the store is **content-addressed**: each notebook re-derives its inputs
+through the same tool calls and gets cache hits, so none hard-codes an id from
+another and each is independently runnable. Notebook 4 takes notebook 3's joint
+fit as a cache hit, measured.
+
+That is worth pausing on, because it is parts 1–2 paying off in a way that was
+not the point at the time. The content-addressed store was built so an artifact
+id would mean one computation. It turns out to be the right **seam between
+documents** as well — and nothing else in the framework exploits that yet.
+
+## Four builders have no committed notebook, for two different reasons
+
+Do not skip this. The reasons are the lesson, and they are not interchangeable.
+
+**Three are withheld as unvouched-for.** The axially-dispersed bed, the two beds
+compared with the estimability work, and the simultaneous collocation
+transcription have builders in `tcat-analysis-coox/examples/` and no committed
+output:
 
 | Builder | What it produces |
 |---|---|
@@ -85,48 +115,76 @@ committed**:
 | `build_bed_comparison.py` | The two reactor treatments side by side, plus which parameters this experiment can actually determine — the Yao/McAuley ranking and the Wu/McAuley/Harris subset criterion. |
 | `build_simultaneous_notebook.py` | The same bed equations transcribed as one NLP over states *and* constants, rather than marched. Same physics, different numerics. |
 
-**Why they are withheld is the lesson, so do not skip it.**
-
-A committed notebook is read as a result. These have not earned that yet: the
+A committed notebook is read as a result, and these have not earned that: the
 paths are recent, the derivative audit that reworked the solver post-dates some
 of what they contain, and nobody has gone through their numbers and stood behind
-them.
+them. That is exactly a `sandbox`/`working` record — real work, actively
+pursued, not yet vouched for by a named human. Publishing them anyway, in a
+repository whose whole argument is that maturity should be stated rather than
+assumed, would make the framework's own language a lie the first time it cost
+anything.
 
-That is exactly a `sandbox`/`working` record — real work, actively pursued, not
-yet vouched for by a named human. Publishing them anyway, in a repository whose
-whole argument is that maturity should be stated rather than assumed, would make
-the framework's own language a lie the first time it cost anything.
+So the recipes are public, the unvouched-for numbers are not, and when somebody
+signs their name to them — the `reviewed` rung — three lines come out of a
+`.gitignore` and they land.
 
-So: the recipes are public, the unvouched-for numbers are not, and when somebody
-is willing to sign their name to them — the `reviewed` rung — three lines come
-out of a `.gitignore` and they land.
+**The fourth is different: `build_notebook.py` is SUPERSEDED, not withheld.** It
+is the 82-cell monolith the four demonstration notebooks were split out of. Its
+numbers were not doubted; its structure was the problem, and its last execution
+predated its own builder by two days — which is precisely the prose-and-numbers
+drift the claim register exists to make impossible, so committing it was not an
+option either. The builder stays because a builder is the recipe.
 
-Run them locally if you are working on that analysis. Start with
+Two words for two situations, and a project that uses one word for both cannot
+tell you which it is in.
+
+Run any of them locally if you are working on that analysis. Start with
 `examples/AXIAL-NOTEBOOK-RUNBOOK.md`, which carries the cache traps and the
 runtimes; several take tens of minutes and one needs a fresh store.
 
 ## Read the caveats too — they are the point
 
-The published notebook is re-executed whenever the stack under it changes, so
-its numbers are current. The three withheld ones are withheld precisely because
-theirs are not.
+The five committed notebooks are re-executed whenever the stack under them
+changes; all five were re-executed together on 2026-09-08, against one store,
+from one commit, and each prints the sha and version that produced it. The three
+withheld ones are withheld precisely because theirs were not.
 
-That distinction is the thing to take away. A derivative audit found the
-automatic-differentiation Jacobian **270–660% wrong on the soft directions** at a
-real optimum, fabricating linearized half-widths two orders of magnitude too
-tight. The **optima were unaffected** — the primal is exact, so constants and R²
-stood — but every stderr, covariance and `identifiable` flag minted before the
-fix was contaminated.
+That distinction is the thing to take away, and the example is worth following
+carefully **because the first version of this page got it wrong.**
 
-Notice what that made possible. Somebody could say *exactly which class of number
-was no longer trustworthy, and exactly why* — and then act on it, by re-executing
-what could be re-executed and withholding what could not.
+A derivative audit found the automatic-differentiation Jacobian **270–660% wrong
+on the soft directions** at a real optimum, fabricating linearized half-widths
+two orders of magnitude too tight. This page then said: *the optima were
+unaffected — the primal is exact, so constants and R² stood.* That was true of
+the axial path and **false of the gradientless one**, which is the path most of
+these numbers came from. Its integrator spends a fixed Newton budget per step
+with no convergence loop, and at the constants these campaigns fit it was not
+converging: worst residuals of **9.06 / 3.8e-2 / 1.33 / 8.45 / 5.4e-11** at the
+five temperatures, against an admissibility threshold of 1e-6. Four of five
+published temperatures rested on trajectories that do not solve the model.
+
+And an unconverged trajectory can fit the data **better** than any solution of
+the equations, so an optimiser that is not told otherwise hunts for one: at
+186 °C the unconverged point's residual sum sat **11.8% below** the converged one
+at the same constants. So the optima moved too. The fix made the Newton budget
+part of the solver's hashed name and made the convergence certificate a **gate**
+rather than a recorded number.
+
+Two lessons, and the second is the one this page is an instance of:
+
+- **Never generalise "the primal is exact" from one code path to another.** Read
+  that path's own certificate. The axial bed's golden certificates are 1e-16; the
+  gradientless path had no gate at all until somebody looked.
+- **A document that states its provenance can be corrected; one that does not,
+  cannot.** The claim above was wrong for a month. What made it fixable was that
+  every number under it named the version that produced it — so the blast radius
+  was answerable, which is the entire argument of parts 1–3.
 
 The alternative is a directory of notebooks where some numbers are stale and
 nobody can say which. That is the normal state of a computational project, and it
 is what all the apparatus in parts 1–3 exists to avoid.
 
-Two more caveats worth carrying:
+Three more caveats worth carrying:
 
 - **Every interval this tree reports is conditional**, and until recently no field
   said so. Each rests on fixed upstream numbers — the calibration stages, the bed
@@ -134,6 +192,17 @@ Two more caveats worth carrying:
   marginalized-Laplace bracket now measures what that costs: on the real
   gradientless joint fit, marginalising the MS calibration chain widens intervals
   by **≤7%**. The axial nuisance set is still unmeasured.
+- **A committed notebook is not automatically a `reviewed` one.**
+  `psu_reproduction.ipynb` is committed at **`working`**, and its opening cell
+  says why: the expensive chain results it reads were minted across five tool
+  versions, and **49 of 69 of them rest on a version carrying an entry in
+  `tcat-index`'s `defects.yml`**. Re-minting is 1–3 h *per temperature*. What
+  survives a version change is the geometry — which constants the data
+  determines, why the two reactor models disagree by decades while agreeing about
+  which directions are flat — which is why those are its numbered findings and a
+  specific rate constant from a specific cell is not. Publishing it at the honest
+  rung beats both alternatives: withholding a document nobody can then read, and
+  implying a rung it has not reached.
 - **`superseded` does not mean deleted.** When these notebooks are re-minted, the
   old artifacts keep their ids and keep meaning what they meant. Anything that
   cited them still resolves.
@@ -148,9 +217,15 @@ Two more caveats worth carrying:
 | **The canonical layer is further upstream than you think** | counts, not the numbers the vendor software hands you |
 | **A number can be a bound rather than a measurement** | and nothing downstream can tell unless the record says |
 | **Knowing which of your numbers are stale is the deliverable** | not a sign something went wrong |
+| **"Withheld" and "superseded" are different states** | and a project with one word for both cannot tell you which it is in |
 
 ## Where to go from here
 
+- **Learning the tools?** Read the four demonstration notebooks in order —
+  `01_ingest`, `02_solve`, `03_fit`, `04_design`. They are the fast reactor on
+  purpose, so they are about interfaces rather than about rate constants.
+- **Need a number you can quote?** `psu_reproduction.ipynb`, and read its
+  opening cell before its tables.
 - **Working on the CO-oxidation analysis?** `tcat-analysis-coox/README.md`, then
   `MEETING-2026-09-DISCUSSION.md` for the open questions and the evidence behind
   each.

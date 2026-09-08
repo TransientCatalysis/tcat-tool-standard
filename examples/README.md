@@ -12,7 +12,7 @@ and need real data.
 | **1** | [`tutorial_01_the_pipeline.ipynb`](tutorial_01_the_pipeline.ipynb) | What the pipeline does. Builds one, then breaks a calibration on purpose and watches the system name every result that just went stale. |
 | **2** | [`tutorial_02_the_shape.ipynb`](tutorial_02_the_shape.ipynb) | Why it is shaped that way. Two symmetric hubs, what a spoke is, what gets hashed, and the five state fields that look alike and are not. |
 | **3** | [`tutorial_03_make_a_spoke.ipynb`](tutorial_03_make_a_spoke.ipynb) | Make one. Watch `tcat-spoke init` write the manifest, the CODEOWNERS and the citation file. |
-| **4** | [`tutorial_04_the_real_thing.md`](tutorial_04_the_real_thing.md) | The same pipeline on 26 real PSU runs — and what changes when the data is not synthetic. |
+| **4** | [`tutorial_04_the_real_thing.md`](tutorial_04_the_real_thing.md) | The same pipeline on 26 real PSU runs — and what changes when the data is not synthetic. A reading guide to the **five committed notebooks** in [`tcat-analysis-coox/examples/`](https://github.com/TransientCatalysis/tcat-analysis-coox/tree/main/examples), which divide by reactor model: four fast differential ones for learning the tools, and the axial reproduction for numbers anybody intends to quote. |
 
 If you only have twenty minutes, part 1 is the one. Its section 6 is the argument
 for all of this.
