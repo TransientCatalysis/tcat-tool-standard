@@ -73,26 +73,26 @@
   "status": "conforming",
   "implementations": [
     {
-      "spoke": "tcat-analysis-coox",
-      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "spoke": "tcat-design",
+      "repository": "https://github.com/TransientCatalysis/tcat-design",
       "status": "conforming",
-      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off.",
+      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off. Extracted from tcat-analysis-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "language": "python",
       "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
       "uses_sdk": true,
       "conformance": {
-        "command": "tcat-design-coox",
-        "checked": "2026-08-25"
+        "command": "tcat-design",
+        "checked": "2026-09-09"
       },
       "stages": [
         {
           "name": "fix-and-design pins",
-          "module": "tcat_coox/design.py",
+          "module": "tcat_design/design.py",
           "summary": "Near-perfect correlations and zero-information directions read off the fitted covariance and pinned, with the correlation quoted as the reason."
         },
         {
           "name": "candidate grid",
-          "module": "tcat_coox/waveform.py",
+          "module": "tcat_kinetics/waveform.py",
           "summary": "LFSR candidates synthesized within the declared reactor bounds, smoothed by the measured inlet mixing lag.",
           "hashed_choices": [
             "n_candidates",
@@ -101,7 +101,7 @@
         },
         {
           "name": "score + rank",
-          "module": "tcat_coox/design.py",
+          "module": "tcat_design/design.py",
           "summary": "Bayesian-augmented information per candidate via exact jax sensitivities; D, Ds or E ranking of the posterior.",
           "hashed_choices": [
             "criterion"
@@ -109,7 +109,7 @@
         },
         {
           "name": "thermo posterior path",
-          "module": "tcat_coox/campaign.py",
+          "module": "tcat_kinetics/thermo_model.py + tcat_fit/joint.py + tcat_design/criteria.py",
           "summary": "Ds over the (dH, dS) block with temperature in the candidate grid; zero-curvature targets dropped visibly; greedy sequence against the accumulating posterior."
         }
       ]

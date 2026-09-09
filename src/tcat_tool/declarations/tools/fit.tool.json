@@ -132,21 +132,21 @@
   "status": "conforming",
   "implementations": [
     {
-      "spoke": "tcat-analysis-coox",
-      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "spoke": "tcat-fit",
+      "repository": "https://github.com/TransientCatalysis/tcat-fit",
       "language": "python",
       "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
       "status": "conforming",
       "uses_sdk": true,
       "conformance": {
-        "command": "tcat-fit-coox",
-        "checked": "2026-08-24"
+        "command": "tcat-fit",
+        "checked": "2026-09-09"
       },
-      "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against the real PSU B27 campaign at five temperatures: R2 0.85-0.91. Only 1-2 of 8 constants are identifiable, and the emitted ensemble says so.",
+      "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against the real PSU B27 campaign at five temperatures: R2 0.85-0.91. Only 1-2 of 8 constants are identifiable, and the emitted ensemble says so. Extracted from tcat-analysis-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "stages": [
         {
           "name": "resample",
-          "module": "tcat_coox/data.py",
+          "module": "tcat_kinetics/data.py",
           "summary": "Irregular MS channels onto the integrator's uniform grid; the censoring mask resampled conservatively (AND of bracketing samples).",
           "hashed_choices": [
             "dt"
@@ -154,7 +154,7 @@
         },
         {
           "name": "integrate",
-          "module": "tcat_coox/integrate.py",
+          "module": "tcat_kinetics/integrate.py",
           "summary": "Fixed-step backward-Euler coverage ODE under jax.lax.scan -- L-stable where the trapezoid rule rings on stiff modes; verified against discopt's Radau, not trusted. Derivatives go through the implicit function theorem at each solved step, not through the unrolled Newton iterations: the unrolled tangent recursion has its own stability boundary, and past it the AD Jacobian reached 1e150 where finite differences give 1e-2. The step itself is a CONVERGED damped Newton with no in-loop projection (solver backward-euler-damped, renamed from -ift when the primal changed): the IFT tangent is only honest at a genuine residual root, and the 2026-08-29 audit measured what an unconverged projected iterate does to it (~3e-2 absolute Jacobian error at saturated optima). The worst per-step residual is surfaced as a convergence certificate. The solver name changes WHENEVER the computation changes because it is hashed.",
           "hashed_choices": [
             "solver",
@@ -164,7 +164,7 @@
         },
         {
           "name": "residual",
-          "module": "tcat_coox/fit.py",
+          "module": "tcat_fit/fit.py",
           "summary": "Plain or one-sided (censored) residual against the CO2 channel; R2 always from the plain residual so treatments stay comparable.",
           "hashed_choices": [
             "censoring"
@@ -172,7 +172,7 @@
         },
         {
           "name": "multistart optimise",
-          "module": "tcat_coox/fit.py",
+          "module": "tcat_fit/fit.py",
           "summary": "Trust-region least squares from crc32-seeded starts in log10 space; the campaign shares one site-count scale fitted at the hottest run.",
           "hashed_choices": [
             "multistart",
@@ -181,7 +181,7 @@
         },
         {
           "name": "laplace covariance",
-          "module": "tcat_coox/fit.py",
+          "module": "tcat_fit/fit.py",
           "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars.",
           "hashed_choices": [
             "method"
@@ -189,18 +189,18 @@
         },
         {
           "name": "arrhenius + report",
-          "module": "tcat_coox/fit.py",
+          "module": "tcat_fit/fit.py",
           "summary": "Weighted ln k vs 1/T per constant, flagged NOT PHYSICALLY RECONCILED where it is not; derived closure constants reported with fit and table uncertainties separated."
         },
         {
           "name": "joint thermo path (spec-selected)",
-          "module": "tcat_coox/campaign.py",
+          "module": "tcat_kinetics/thermo_model.py + tcat_fit/joint.py + tcat_design/criteria.py",
           "summary": "When the spec declares arrhenius-detailed-balance: one model across all temperatures -- Arrhenius forwards, reverses by detailed balance on fitted (dH, dS), two deterministic anchored starts bracketing the scale degeneracy, tau measured from the fit's own residuals."
         },
         {
           "name": "axial reactor path (spec-selected)",
           "summary": "Method of lines with a Strang split: Crank-Nicolson on the linear transport operator, backward Euler on the stiff surface, node-local and vmapped. Each half is solved where its own stability argument holds -- backward Euler applied to advection at the data timestep carries a numerical diffusion several times the physical dispersion, which would silently turn the bed into a smeared CSTR. The transport propagator depends on no fitted constant, so it is factorised once outside the optimiser. Verified against PSU's saved MATLAB fit workspace across the whole space-time field, not only at the outlet. NOTE: the expansion correction is explicit and so carries a Courant condition -- REFINING the grid at fixed dt can destabilise it, and the implementation refuses rather than returning NaN, because a NaN residual reaches the optimiser as one failed multistart. The reactor block composes with the thermodynamics block: both present is the JOINT axial fit -- the (dH, dS) parameterisation over the bed, the same physical parameters as the gradientless joint fit, with no fitted scale because the bed's measured site density supplies the coupling. `channels` selects the scored outlet set (co2, or co-and-co2 -- the reference's own objective, oxygen excluded); it is hashed when passed and canonicalised away at its default, like `start`.",
-          "module": "tcat_coox/axial.py",
+          "module": "tcat_kinetics/axial.py",
           "hashed_choices": [
             "channels",
             "dt",

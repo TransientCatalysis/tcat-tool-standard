@@ -70,26 +70,26 @@
   "status": "conforming",
   "implementations": [
     {
-      "spoke": "tcat-analysis-coox",
-      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "spoke": "tcat-calibrate-ms",
+      "repository": "https://github.com/TransientCatalysis/tcat-calibrate-ms",
       "language": "python",
-      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "install": "pip install -e \".[fit]\"",
       "status": "conforming",
       "uses_sdk": true,
       "conformance": {
-        "command": "tcat-calibrate-coox",
-        "checked": "2026-08-25"
+        "command": "tcat-calibrate-ms",
+        "checked": "2026-09-09"
       },
-      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across all 26 runs: 130,537 of 130,560 values bit-identical, 23 within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed.",
+      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across all 26 runs: 130,537 of 130,560 values bit-identical, 23 within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Extracted from tcat-analysis-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "stages": [
         {
           "name": "verify-or-apply",
-          "module": "tcat_coox/calibrate.py",
+          "module": "tcat_calibrate_ms/calibrate.py",
           "summary": "Pre-calibrated inputs are CHECKED against corrections_applied and passed through; raw counts proceed to the chain. Refuses to double-correct."
         },
         {
           "name": "cracking deconvolution",
-          "module": "tcat_coox/calibrate.py",
+          "module": "tcat_calibrate_ms/calibrate.py",
           "summary": "CO2 contributions removed from the CO and O2 channels, CO from O2, in the workbook's ORDER -- order is load-bearing and invisible without the source formula.",
           "hashed_choices": [
             "sensor_model"
@@ -97,7 +97,7 @@
         },
         {
           "name": "pressure normalisation",
-          "module": "tcat_coox/calibrate.py",
+          "module": "tcat_calibrate_ms/calibrate.py",
           "summary": "CO2 channel scaled toward the pressure its sensitivity was determined at.",
           "hashed_choices": [
             "sensor_model"
@@ -105,7 +105,7 @@
         },
         {
           "name": "baseline + floor",
-          "module": "tcat_coox/calibrate.py",
+          "module": "tcat_calibrate_ms/calibrate.py",
           "summary": "CO-tracking background subtracted; the clamp at zero is applied or preserved, and clamped points are flagged as censoring, not measurements.",
           "hashed_choices": [
             "floor_policy"
@@ -113,7 +113,7 @@
         },
         {
           "name": "sensitivity",
-          "module": "tcat_coox/calibrate.py",
+          "module": "tcat_calibrate_ms/calibrate.py",
           "summary": "Per-channel linear sensitivity, time-indexed calibrations interpolated by the declared rule.",
           "hashed_choices": [
             "interpolation",

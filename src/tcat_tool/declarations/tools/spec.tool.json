@@ -43,26 +43,26 @@
   },
   "implementations": [
     {
-      "spoke": "tcat-analysis-coox",
-      "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+      "spoke": "tcat-spec",
+      "repository": "https://github.com/TransientCatalysis/tcat-spec",
       "language": "python",
-      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "install": "pip install -e \".[fit]\"",
       "status": "conforming",
       "uses_sdk": true,
       "conformance": {
-        "command": "tcat-spec-coox",
-        "checked": "2026-08-24"
+        "command": "tcat-spec",
+        "checked": "2026-09-09"
       },
-      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body.",
+      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body. Extracted from tcat-analysis-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "stages": [
         {
           "name": "schema validation",
-          "module": "tcat_coox/tools.py",
+          "module": "tcat_spec/cli.py",
           "summary": "The mechanism document validated against the data standard's model-spec schema."
         },
         {
           "name": "balance check",
-          "module": "tcat_coox/mechanism.py",
+          "module": "tcat_kinetics/mechanism.py",
           "summary": "discopt-mkm's element and site balance run before an id is minted -- a mechanism that does not balance never becomes an artifact."
         }
       ]
