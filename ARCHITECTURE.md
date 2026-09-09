@@ -76,6 +76,22 @@ Worked against the cases that prompted this (PI, 2026-09-09):
 | A criterion consuming a mechanism rather than a posterior | **4** | Different input KIND. That is an interface change, and pretending otherwise makes the declaration lie. |
 | Six criteria at 600 lines each | **3** | The tool is not the problem; the maths having nowhere to live is. |
 
+**What a tool EMITS is not the same question as which artifact KIND it emits, and only the
+second is an interface change.** Checked against schema 0.3.0 on 2026-09-09 rather than
+reasoned about: `channel.quantity` is a required FREE STRING, so a calibration that emits
+`surface_coverage` or `active_site_concentration` instead of `mole_fraction` validates today,
+unchanged — same `dataset`/`derived` output, same declaration, lever **2**. IR, XAS or a
+DRIFTS bench each emitting their own state quantity is therefore an implementation each, not a
+declaration each. Lever 4 is for a different artifact KIND — a tool that emits a `model` where
+this one emits a `dataset`.
+
+One place the framework IS closed, and it is worth knowing before a new modality arrives:
+`dataset.measurement_type` is an enum of eight (`prbs_kinetics`, `ms`, `ir_gas`, `ir_transient`,
+`xas_mes`, `steady_state`, `characterization`, `computational`) with no escape hatch, so `raman`,
+`drifts` and `tpd` are refused at validation. `calibration.kind` has the same shape but does carry
+`other`. Relaxing it is a schema change and therefore the PI's call (`COLLABORATION.md` section 5);
+it is recorded as an open item rather than assumed.
+
 The reason declarations stay few is that they are what three institutions build against. The
 reason implementations may be many is that a bench, a lab and a student are different owners.
 Conflating the two produces either one tool nobody can review or forty interfaces nobody can
