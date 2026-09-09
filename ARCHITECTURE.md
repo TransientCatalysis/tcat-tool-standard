@@ -142,8 +142,10 @@ without opening a record.
 3. **Done 2026-09-09.** The residue is `tcat-campaign-coox`; its `campaign.json` is its
    manifest and lockfile (seven identities pinned, `tcat-campaign check` in CI);
    `tcat-campaign-standard` (`CAMPAIGN.md`, the notebook kit, the claim register, the check)
-   was seeded from the campaign's kit; `tcat-campaign-template` exists. Seventeen
-   repositories. Remaining from the picture: the slides.
+   was seeded from the campaign's kit; the campaign skeleton ships in the campaign standard (`tcat-campaign init`). Later the same
+   day the three template repositories were folded into their standards as package-data
+   skeletons (`tcat-spoke init --kind ...`) and archived, and the tutorials moved to the campaign
+   standard. Fourteen repositories. Remaining from the picture: the slides.
 
 ## Names, and the picture (decided 2026-09-08, PI)
 
