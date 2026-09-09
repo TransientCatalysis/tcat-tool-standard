@@ -396,9 +396,12 @@ That distinction matters and catches people out:
 |---|---|---|
 | **Store** | your machine, PACE, a lab server | the bytes |
 | **Spoke** | a git repository | the documents describing them |
+| **Campaign** | a git repository | the study: which data spokes, which tools (pinned by identity in its `campaign.json`), and what came out |
 | **`tcat-index`** | one git repository | metadata only — who has what, and where |
 
-`tcat-index` holds **no bytes at all**. Registering something makes it findable;
+A campaign is where data and tools meet and science comes out; its record is also its
+lockfile, so "which code produced this study" is answerable without walking a store
+(`tcat-campaign-standard`). `tcat-index` holds **no bytes at all**. Registering something makes it findable;
 it does not make it public, and it does not guarantee the bytes still exist.
 """)
 

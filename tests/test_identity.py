@@ -143,3 +143,16 @@ def test_dirt_outside_the_package_does_not_make_the_tool_dirty(tmp_path):
     # twice with a different answer, so it clears the cache between them.
     git_sha.cache_clear()
     assert git_sha(str(repo), paths=(str(repo / "src" / "tcat_probe"),)) == "dirty", "and now it is"
+
+
+def test_a_record_without_a_tool_records_the_sdk_package_sha_not_the_tree(tmp_path):
+    """A hand-seeded deposit is written by the SDK; its sha is the SDK's. The
+    whole-tree default marked one `dirty` for a builder's uncommitted file."""
+    from tcat_tool.sdk import provenance as prov
+    from tcat_tool.version import git_sha
+    import tcat_tool
+
+    record = prov.build_record(artifact_id="cal-seed-2026-09-09-000000", tool_name="tcat-calibrate",
+                               inputs=[], parameters={}, durability="durable", tool_version="0.1.0")
+    expected = git_sha(paths=(str(Path(tcat_tool.__file__).resolve().parent),))
+    assert record["tool"]["git_sha"] == expected

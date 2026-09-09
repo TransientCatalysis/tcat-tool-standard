@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2 — 2026-09-09
+
+`build_record` without a `git_sha_value` records the sha of the SDK's own package directory,
+not of the whole hub tree. A notebook builder's uncommitted file had marked a hand-seeded
+calibration `dirty` while every tool in the same run recorded clean — the wrong granularity
+of fragile 48c, in the SDK's default.
+
 ## 0.5.1 — 2026-09-09
 
 The single-file identity digest uses the data standard's text normaliser (0.5.1), so a

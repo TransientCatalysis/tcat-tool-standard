@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tcat-tool-standard"
-version = "0.5.1"
+version = "0.5.2"
 description = "Analysis hub for transient kinetics: the tool contract, machine-readable tool declarations, capability registries, a conformance checker, and an optional reference SDK. Implementations live in analysis spokes."
 readme = "README.md"
 requires-python = ">=3.11"

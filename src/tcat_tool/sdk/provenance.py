@@ -72,7 +72,13 @@ def build_record(
             "version": tool_version,
             # The TOOL's repository when the caller says so; the hub's otherwise, which is
             # what every record before schema 0.3.0 meant by this field.
-            "git_sha": git_sha_value if git_sha_value is not None else git_sha(),
+            # A record written without a tool (a hand-seeded deposit) records the
+            # sha of the SDK that wrote it, scoped to the SDK's own package: the
+            # whole-tree default made a notebook builder's uncommitted file mark a
+            # seeded calibration `dirty` (tutorial 1, 2026-09-09) -- fragile 48c's
+            # wrong granularity, in the default itself.
+            "git_sha": git_sha_value if git_sha_value is not None else git_sha(
+                paths=(str(Path(__file__).resolve().parents[1]),)),
         },
         "inputs": list(inputs),
         "parameters": dict(parameters),
