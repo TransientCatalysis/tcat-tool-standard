@@ -616,3 +616,163 @@ def test_declared_stages_render_inside_their_tool_container():
         assert cell.get("parent") == "tool:tcat-fit", (
             "stages are children of their tool container, not free-floating")
         assert stage.get("summary"), "a stage without a summary is a shrug"
+
+
+# ---------------------------------------------------------- identity (0.4.2)
+
+DIGEST = "0ab56ad1" + "0" * 56
+LIBS = [{"name": "tcat_kinetics", "version": "0.1.0", "digest": "b40ce777" + "1" * 56}]
+
+
+def _commit_identified(store, prefix, name, *, inputs, parameters, digest=DIGEST, libraries=LIBS):
+    """An artifact whose record carries the contract-0.2.0 identity fields."""
+    from tcat_analysis.version import __version__
+    identity = f"{__version__}+{digest[:8]}"
+    aid = make_artifact_id(tool=prefix, name=name, when="2026-09-08", tool_name="tcat-fit",
+                           tool_version=identity, inputs=inputs, parameters=parameters)
+    with store.staging() as work:
+        (work / "payload.json").write_text("{}", encoding="utf-8")
+        record = prov.build_record(
+            artifact_id=aid, tool_name="tcat-fit", inputs=inputs, parameters=parameters,
+            durability="durable", site=store.site, tool_version=__version__,
+            spoke="tcat-fit", source_digest=digest, libraries=libraries, git_sha_value="abc1234")
+        prov.write_record(record, work)
+        store.put(work, aid, durability="durable")
+    return aid, identity
+
+
+def _rewrite_record(store, aid, mutate):
+    for path in store.path_for(aid).rglob("*.json"):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(doc, dict) and doc.get("artifact_id") == aid and "tool" in doc:
+            mutate(doc)
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            return
+    raise AssertionError("no provenance record found")
+
+
+def test_the_block_face_carries_the_identity_the_id_hashed_and_the_libraries(diamond, tmp_path):
+    """`<version>+<digest8>` is what the id hashed, so it is what a reader must
+    see; the libraries ride along so WHY a digest moved is readable too."""
+    store, _fit, _cal, concs = diamond
+    aid, identity = _commit_identified(store, "fit", "ident", inputs=concs, parameters=FIT_PARAMS)
+    nodes = diagram.collect(chain(store, aid))
+    xml = diagram.render_instance_drawio(nodes, aid)
+    assert identity in xml, "the identity is not on the block face"
+    path = tmp_path / "i.drawio"; path.write_text(xml, encoding="utf-8")
+    back, _, _ = diagram.parse_drawio(path)
+    assert back[aid].tool["libraries"] == LIBS
+    assert diagram.check(path, store) == []
+
+
+def test_check_names_a_library_that_moved(diamond, tmp_path):
+    store, _fit, _cal, concs = diamond
+    aid, _ = _commit_identified(store, "fit", "libmoved", inputs=concs, parameters=FIT_PARAMS)
+    path = tmp_path / "l.drawio"
+    path.write_text(diagram.render_instance_drawio(diagram.collect(chain(store, aid)), aid),
+                    encoding="utf-8")
+    assert diagram.check(path, store) == [], "fresh diagram must agree"
+
+    def move(doc):
+        doc["tool"]["libraries"][0]["digest"] = "f" * 64
+    _rewrite_record(store, aid, move)
+    problems = diagram.check(path, store)
+    assert any(p.startswith(aid) and ": libraries:" in p for p in problems), problems
+
+
+def _campaign(store, members, pins):
+    return {"schema_version": "0.3.0", "campaign_id": "lock-test", "title": "Lockfile test",
+            "description": "Does the study run on the code it says it does?", "status": "active",
+            "spokes": pins,
+            "artifacts": [{"ref": m, "kind": "artifact", "role": "fit"} for m in members]}
+
+
+def test_a_campaign_diagram_renders_its_lockfile_and_check_enforces_it(diamond, tmp_path, capsys):
+    """The campaign record pins tool identities; the diagram draws them and
+    --check fails, by artifact and by pin, when the STORE's code is not the
+    pinned code. A record from before lockfiles pins nothing and is not blamed."""
+    from tcat_analysis.version import __version__
+    store, _fit, _cal, concs = diamond
+    aid, identity = _commit_identified(store, "fit", "locked", inputs=concs, parameters=FIT_PARAMS)
+    by_name = [{"name": "tcat-calibrate", "kind": "tool"}, {"name": "tcat-ingest", "kind": "tool"}]
+    good = [{"name": "tcat-fit", "kind": "tool", "version": __version__, "digest": DIGEST[:8]},
+            "tcat-data-psu-coox", *by_name]
+    path = tmp_path / "c.drawio"
+    path.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], good), store), encoding="utf-8")
+    _, _, meta = diagram.parse_drawio(path)
+    assert json.loads(meta["pins"])[0]["digest"] == DIGEST[:8], "the lockfile is embedded"
+    assert f"{identity}" in path.read_text(encoding="utf-8"), "the pin is drawn"
+    assert diagram.check(path, store) == [], "the store runs the pinned code"
+    assert "lockfile" not in capsys.readouterr().err
+
+    stale = [{"name": "tcat-fit", "kind": "tool", "version": __version__, "digest": "9d8274df"}, *by_name]
+    path2 = tmp_path / "stale.drawio"
+    path2.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], stale), store), encoding="utf-8")
+    assert "lockfile" in capsys.readouterr().err, "rendering reports the violation"
+    problems = diagram.check(path2, store)
+    assert any(aid in p and "9d8274df" in p and identity in p for p in problems), problems
+
+    # An unpinned tool is a violation once the record pins ANY tool...
+    other = [{"name": "tcat-design", "kind": "tool", "version": "0.1.0", "digest": "e5c3b8a2"}, *by_name]
+    path3 = tmp_path / "unpinned.drawio"
+    path3.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], other), store), encoding="utf-8")
+    assert any("not pinned" in p for p in diagram.check(path3, store))
+    # ...and no violation at all when the record predates lockfiles.
+    path4 = tmp_path / "nopins.drawio"
+    path4.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], ["tcat-analysis-coox"]), store),
+                     encoding="utf-8")
+    assert diagram.check(path4, store) == []
+
+
+def test_a_library_pin_is_checked_against_the_recorded_libraries(diamond, tmp_path):
+    store, _fit, _cal, concs = diamond
+    aid, _ = _commit_identified(store, "fit", "libpin", inputs=concs, parameters=FIT_PARAMS)
+    ok = [{"name": "tcat_kinetics", "kind": "library", "version": "0.1.0", "digest": "b40ce777"}]
+    bad = [{"name": "tcat_kinetics", "kind": "library", "version": "0.1.0", "digest": "deadbeef"}]
+    assert diagram.pin_violations({aid: store.provenance(aid)["tool"]}, ok) == []
+    problems = diagram.pin_violations({aid: store.provenance(aid)["tool"]}, bad)
+    assert problems and "tcat_kinetics" in problems[0] and "deadbeef" in problems[0]
+
+
+def _fake_tool(tmp_path, version_line, minted, passthrough=()):
+    """A stand-in command: answers --version in the contract's form, echoes the
+    drawn id for any step whose argv names one of `passthrough` (a cache hit),
+    and `minted` for everything else."""
+    fake = tmp_path / f"fake-{abs(hash(version_line))}"
+    hits = "".join(f"  *{canon}*) echo {conc};;\n" for canon, conc in passthrough)
+    fake.write_text("#!/bin/sh\ncase \"$*\" in\n"
+                    f"  *--version*) echo '{version_line}';;\n" + hits +
+                    f"  *) echo {minted};;\n"
+                    "esac\n")
+    fake.chmod(0o755)
+    return str(fake)
+
+
+def test_replay_tells_a_changed_identity_from_a_hash_completeness_hole(diamond, tmp_path, capsys):
+    """Same command, two installed identities. Under DIFFERENT code a moved hash
+    is identity working and is rebased, not failed. Under the SAME code a
+    moved hash means something the tool reads is not hashed -- fragile 2 --
+    and that is a failure the replay must name as such."""
+    from tcat_analysis.version import __version__
+    store, _fit, _cal, concs = diamond
+    aid, identity = _commit_identified(store, "fit", "replay", inputs=concs, parameters=FIT_PARAMS)
+    nodes = diagram.collect(chain(store, aid))
+    minted = "fit-replay-2026-09-09-ffffff"
+
+    hits = [(nodes[c].inputs[0], c) for c in concs]
+    new_code = _fake_tool(tmp_path, f"tcat-fit {__version__}+ffffffff (tcat-fit)", minted, hits)
+    prereq, commands = diagram.plan_replay(
+        nodes, command_map={"tcat-fit": new_code, "tcat-calibrate": new_code}, store_arg=None)
+    assert diagram.execute_replay(prereq, commands, store, nodes=nodes) == []
+    assert "code differs" in capsys.readouterr().err
+
+    same_code = _fake_tool(tmp_path, f"tcat-fit {identity} (tcat-fit)", minted, hits)
+    prereq, commands = diagram.plan_replay(
+        nodes, command_map={"tcat-fit": same_code, "tcat-calibrate": same_code}, store_arg=None)
+    problems = diagram.execute_replay(prereq, commands, store, nodes=nodes)
+    assert problems and "not hashed" in problems[0], problems
+
+    # Without nodes the probe is skipped and the old behaviour stands (the
+    # existing tests' stand-ins do not answer --version in the contract's form).
+    problems = diagram.execute_replay(prereq, commands, store)
+    assert problems and "no longer describes" in problems[0]

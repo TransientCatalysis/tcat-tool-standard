@@ -117,6 +117,15 @@ A campaign is where science happens and where nothing is implemented. Its record
 CO-oxidation notebooks, the PSU reproduction chain, the model-specs and the pipelines are a
 campaign; what remains of `tcat-analysis-coox` after its tools are extracted is the first one.
 
+**Diagrams are the lockfile's audit.** `tcat-diagram --campaign <record>` draws the study's
+whole lineage from provenance and draws the pins beside it; `--check` fails, by artifact and by
+pin, when the store's recorded code is not the pinned code (tool pins against `tool.version` +
+`tool.source_digest`, library pins against `tool.libraries`); `--replay --execute` asks each
+installed command `--version` and distinguishes a re-mint under changed code (identity working)
+from a moved hash under the same code (a hash-completeness hole). Every block carries the
+identity the id hashed and the libraries that fold into it, so the picture answers "which code"
+without opening a record.
+
 ## Staging
 
 1. **Done 2026-09-08 in place** (`tcat-analysis` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-analysis-coox` from 2cb3f6a): packages laid out under their future names inside one

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.2 — 2026-09-08
+
+`tcat-diagram` catches up with contract 0.2.0 and the campaign lockfile.
+
+- **The block face shows the identity the id hashed** — `<version>+<digest8>` — with the
+  spoke after it; and each block carries the tool's declared `libraries` (name, version,
+  digest), so a reader can see *which* library moved a digest rather than only that it moved.
+  `--check` compares `libraries` like every other field.
+- **A campaign diagram draws the record's lockfile** (`campaign.spokes` pins, schema 0.3.0)
+  and embeds it; rendering reports any member whose recorded code is not the pinned code, and
+  `--check` fails on it by artifact and by pin against the STORE's records — so a store
+  re-minted under other code fails even when every block still agrees with its own record.
+  Library pins are checked against `tool.libraries`. A record that pins no tool is not blamed.
+- **`--replay --execute` asks each command `--version` first** and tells the two meanings of a
+  moved hash apart: under a *different* installed identity the re-mint is identity working
+  (noted, consumers rebased, no failure); under the *same* identity a moved hash means
+  something the tool reads is not hashed, or the tool is nondeterministic — fragile 2 — and
+  the replay now says exactly that instead of "the diagram no longer describes this pipeline".
+
 ## 0.4.1 — 2026-09-08
 
 `git_sha` narrows "dirty" to the paths asked about, and the identity asks about the

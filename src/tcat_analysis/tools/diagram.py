@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -96,9 +97,9 @@ def _hashed_tool_version(tool: dict) -> str:
     digest = tool.get("source_digest")
     return f"{version}+{digest[:8]}" if digest else version
 
-NODE_ATTRS = ("artifact_id", "tool", "tool_version", "source_digest", "git_sha", "spoke",
-              "parameters", "durability", "created_at", "conforming",
-              "data_schema_version")
+NODE_ATTRS = ("artifact_id", "tool", "tool_version", "source_digest", "libraries",
+              "git_sha", "spoke", "parameters", "durability", "created_at",
+              "conforming", "data_schema_version")
 
 
 # ------------------------------------------------------------------ collect
@@ -194,9 +195,14 @@ def _label(node: Node) -> str:
         body = f"{parsed.name}<br>{parsed.date} · {node.artifact_id.rsplit('-', 1)[-1]}"
     except ValueError:
         head, body = f"<b>{node.tool.get('name', '?')}</b>", node.artifact_id
-    # The analysis spoke on the block face: which repository's code ran.
+    # The identity on the block face -- `<version>+<digest8>` is what the id
+    # hashed (contract 0.2.0), so a reader sees which CODE ran without opening
+    # the record. The spoke follows as where that code lives.
+    identity = _hashed_tool_version(node.tool)
+    if identity:
+        head += f" <font color='#555555'>{identity}</font>"
     if node.tool.get("spoke"):
-        head += f" <font color='#555555'>@ {node.tool['spoke']}</font>"
+        head += f" <font color='#888888'>@ {node.tool['spoke']}</font>"
     sha = node.tool.get("git_sha")
     if sha in ("dirty", "unknown"):
         head += f" <font color='#B03030'>[{sha}]</font>"
@@ -209,6 +215,9 @@ def _node_attributes(node: Node) -> dict[str, str]:
         "tool": node.tool.get("name", ""),
         "tool_version": _hashed_tool_version(node.tool),
         "source_digest": node.tool.get("source_digest", ""),
+        # The declared libraries whose digests fold into the identity: the
+        # reason a digest MOVED is readable from the block, not only that it did.
+        "libraries": json.dumps(node.tool.get("libraries", []), sort_keys=True),
         "git_sha": node.tool.get("git_sha", ""),
         "spoke": node.tool.get("spoke", ""),
         "parameters": json.dumps(node.parameters, sort_keys=True),
@@ -500,6 +509,70 @@ def campaign_roots(record: dict[str, Any]) -> list[tuple[str, str]]:
             if m.get("kind") != "external"]
 
 
+def campaign_pins(record: dict[str, Any]) -> list[dict[str, str]]:
+    """The identities the campaign record PINS (schema 0.3.0 `spokes` objects).
+
+    A bare string names a spoke without pinning it and is not returned; a data
+    spoke has nothing to pin. What comes back is the lockfile: name, kind,
+    contract version and source digest, each optional but for the name.
+    """
+    pins = []
+    for entry in record.get("spokes", []) or []:
+        if isinstance(entry, dict):
+            pins.append({k: str(entry[k]) for k in ("name", "kind", "version", "digest")
+                         if entry.get(k)})
+    return pins
+
+
+def _identity_of(tool: dict) -> str:
+    return _hashed_tool_version(tool)
+
+
+def pin_violations(tools_by_id: dict[str, dict], pins: list[dict[str, str]]) -> list[str]:
+    """Every artifact whose recorded code is not the code the campaign pins.
+
+    A tool pin matches a record by tool name or by spoke; its version and
+    digest must then agree with the record's `tool.version` and
+    `tool.source_digest` (prefix match: a pin may carry 8 hex, the record 64).
+    A library pin is checked against every record's `tool.libraries` -- a
+    library's digest already folds into each tool's identity, so this names
+    WHICH library moved rather than only that something did. A tool that no
+    pin names is reported only when the record pins tools at all; a record
+    from before lockfiles pins nothing and is not blamed for it.
+    """
+    tool_pins = [p for p in pins if p.get("kind", "tool") == "tool"]
+    lib_pins = [p for p in pins if p.get("kind") == "library"]
+    problems: list[str] = []
+    for aid, tool in sorted(tools_by_id.items()):
+        name = tool.get("name") or ""
+        if not name or tool.get("conforming", True) is False:
+            continue
+        matches = [p for p in tool_pins if p["name"] in (name, tool.get("spoke"))]
+        if tool_pins and not matches:
+            problems.append(f"{aid}: {name} is not pinned by the campaign record")
+        for pin in matches:
+            want = pin.get("version"), pin.get("digest")
+            have = tool.get("version") or "", tool.get("source_digest") or ""
+            version_ok = not want[0] or want[0] == have[0]
+            # A record with no digest cannot demonstrate it ran the pinned code.
+            digest_ok = not want[1] or (bool(have[1]) and have[1].startswith(want[1]))
+            if not (version_ok and digest_ok):
+                pinned = f"{pin.get('version', '?')}+{(pin.get('digest') or '')[:8]}"
+                problems.append(f"{aid}: {name} ran at {_identity_of(tool)}; "
+                                f"the campaign pins {pinned}")
+        for pin in lib_pins:
+            for lib in tool.get("libraries") or []:
+                if lib.get("name") != pin["name"]:
+                    continue
+                if (pin.get("version") and pin["version"] != lib.get("version")) or (
+                        pin.get("digest") and not str(lib.get("digest", "")).startswith(pin["digest"])):
+                    problems.append(
+                        f"{aid}: library {pin['name']} was {lib.get('version')}+"
+                        f"{str(lib.get('digest', ''))[:8]}; the campaign pins "
+                        f"{pin.get('version', '?')}+{(pin.get('digest') or '')[:8]}")
+    return problems
+
+
 def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
     """One diagram for a whole STUDY: the union of every member's chain.
 
@@ -543,6 +616,21 @@ def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
                 _add_edge(root, src, aid, index,
                           label=str(index) if len(node.inputs) > 1 else "")
 
+    # The lockfile, drawn: which code the study says it ran on. Violations are
+    # reported here as information (the diagram must still be drawable to show
+    # them) and enforced by --check.
+    pins = campaign_pins(record)
+    if pins:
+        lines = [f"<b>pinned identities</b> ({len(pins)})"] + [
+            f"{p['name']} · {p.get('kind', 'tool')} · "
+            f"{p.get('version', '?')}+{(p.get('digest') or '')[:8]}" for p in pins]
+        _add_vertex(root, "pins", "<br>".join(lines),
+                    "shape=note;whiteSpace=wrap;html=1;fillColor=#EEF6EE;strokeColor=#557755;align=left",
+                    820, 16, w=380, h=28 + 16 * len(pins),
+                    attributes={"lockfile": "campaign", "pins": json.dumps(pins, sort_keys=True)})
+        for line in pin_violations({aid: n.tool for aid, n in nodes.items() if not n.missing}, pins):
+            print(f"tcat-diagram: lockfile: {line}", file=sys.stderr)
+
     external = [m for m in record.get("artifacts", [])
                 if m.get("kind") == "external"]
     external_note = ("<br>external members: "
@@ -560,6 +648,7 @@ def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
         40, 16, w=760, h=132,
         attributes={"diagram_kind": "campaign",
                     "campaign_id": record["campaign_id"],
+                    "pins": json.dumps(pins, sort_keys=True),
                     "generator_version": __version__},
     )
     ET.indent(mxfile)
@@ -747,6 +836,7 @@ def parse_drawio(path: Path) -> tuple[dict[str, Node], dict[str, list[tuple[int,
                 artifact_id=attrs["artifact_id"],
                 tool={"name": attrs.get("tool", ""),
                       "version": attrs.get("tool_version", ""),
+                      "libraries": json.loads(attrs.get("libraries", "[]")),
                       "git_sha": attrs.get("git_sha", ""),
                       "spoke": attrs.get("spoke", ""),
                       "conforming": json.loads(attrs.get("conforming", "true"))},
@@ -805,6 +895,8 @@ def check(path: Path, store: LocalStore) -> list[str]:
             ("git_sha", node.tool.get("git_sha") or "",
              tool.get("git_sha") or ""),
             ("spoke", node.tool.get("spoke") or "", tool.get("spoke") or ""),
+            ("libraries", node.tool.get("libraries") or [],
+             tool.get("libraries") or []),
             ("conforming", node.tool.get("conforming"),
              tool.get("conforming", True)),
             ("durability", node.durability, record.get("durability") or ""),
@@ -816,6 +908,15 @@ def check(path: Path, store: LocalStore) -> list[str]:
             if drawn != stored:
                 problems.append(
                     f"{aid}: {name}: diagram={drawn!r} store={stored!r}")
+    # A campaign diagram carries the study's lockfile; the STORE's records are
+    # what it is checked against, so a store re-minted under other code fails
+    # here by name even when every block still agrees with its own record.
+    pins = json.loads(meta.get("pins") or "[]")
+    if pins:
+        stored_tools = {aid: (store.provenance(aid).get("tool") or {})
+                        for aid, node in nodes.items()
+                        if not node.missing and store.exists(aid)}
+        problems += [f"lockfile: {line}" for line in pin_violations(stored_tools, pins)]
     return problems
 
 
@@ -880,13 +981,56 @@ def _identity(artifact_id: str) -> tuple[str, str, str]:
     return parsed.tool, parsed.name, parsed.short_hash
 
 
+_IDENTITY_RE = re.compile(r"\b(\d+\.\d+\.\d+\+[0-9a-f]{8})\b")
+
+
+def command_identity(command: str) -> str | None:
+    """What `<command> --version` says the installed code IS, as
+    `<version>+<digest8>`; None when the command does not answer in the
+    contract's form (a stand-in, a pre-0.2.0 tool, or nothing installed)."""
+    try:
+        done = subprocess.run([command, "--version"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = _IDENTITY_RE.search(done.stdout + done.stderr)
+    return found.group(1) if found else None
+
+
 def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]]],
-                   store: LocalStore) -> list[str]:
-    """Run the plan; every minted id must carry the identity the diagram drew."""
+                   store: LocalStore, nodes: dict[str, Node] | None = None) -> list[str]:
+    """Run the plan; every minted id must carry the identity the diagram drew.
+
+    With `nodes`, the installed command behind each step is asked `--version`
+    first and compared with the identity the block was drawn at. The two
+    outcomes a differing hash can then have are told apart, because they mean
+    opposite things: the CODE differs (a re-mint under a new identity -- the
+    hash moving is identity doing its job, reported and rebased, never a
+    failure) or the code is the SAME and the hash still moved (something the
+    tool reads is not hashed, or it is nondeterministic -- the worst failure
+    the contract knows, CLAUDE.md fragile 2, and the one this replay exists to
+    catch).
+    """
     problems = [f"prerequisite {aid} is not in the store at {store.root}"
                 for aid in prerequisites if not store.exists(aid)]
     if problems:
         return problems
+    # Drawn identity vs installed identity, per step whose block carries one.
+    changed_code: set[str] = set()
+    if nodes:
+        probed: dict[str, str | None] = {}
+        for aid, argv in commands:
+            drawn = _hashed_tool_version(nodes[aid].tool) if aid in nodes else ""
+            if "+" not in drawn:
+                continue
+            cmd = argv[0]
+            if cmd not in probed:
+                probed[cmd] = command_identity(cmd)
+            live = probed[cmd]
+            if live and live != drawn:
+                changed_code.add(aid)
+                print(f"note: {cmd} is {live}; {aid} was drawn at {drawn} -- the "
+                      "ids this step mints will differ because the code differs",
+                      file=sys.stderr)
     # Drawn id -> re-minted id. A cross-day replay mints the same hash under a
     # new date. A consumer's hash covers its input ids AS STRINGS, so exact
     # hash verification is only possible with the DRAWN inputs -- measured on
@@ -923,10 +1067,19 @@ def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]
             same = _identity(minted) == _identity(expected)
         except ValueError:
             same = False
+        if not same and expected in changed_code:
+            print(f"note: {expected} re-minted as {minted} under the installed "
+                  "code's identity; consumers are rebased onto it", file=sys.stderr)
+            continue
         if not same:
             problems.append(
                 f"{resolved[0]} minted {minted} where the diagram says "
-                f"{expected} -- the diagram no longer describes this pipeline")
+                f"{expected}" + (
+                    " -- under the SAME code identity, so the id moved without the "
+                    "code moving: something the tool reads is not hashed, or the "
+                    "tool is nondeterministic (fragile 2)"
+                    if nodes and "+" in _hashed_tool_version(nodes.get(expected, Node("")).tool)
+                    else " -- the diagram no longer describes this pipeline"))
             break
         if minted != expected:
             print(f"note: {expected} re-minted as {minted} (same identity "
@@ -1090,7 +1243,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     store = LocalStore(args.store)
-    problems = execute_replay(prerequisites, commands, store)
+    problems = execute_replay(prerequisites, commands, store, nodes=nodes)
     for line in problems:
         print(line, file=sys.stderr)
     if problems:
