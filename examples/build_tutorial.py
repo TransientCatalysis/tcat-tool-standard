@@ -445,7 +445,7 @@ coach an agent working in these repositories: `COLLABORATION.md`.
 
 **The real thing** — the same pipeline on 26 real PSU CO-oxidation runs, with a
 real four-stage sensor model and honest uncertainty: the notebooks in
-`tcat-analysis-coox/examples/`.
+`tcat-campaign-coox/examples/`.
 
 ---
 

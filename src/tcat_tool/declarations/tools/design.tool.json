@@ -76,7 +76,7 @@
       "spoke": "tcat-design",
       "repository": "https://github.com/TransientCatalysis/tcat-design",
       "status": "conforming",
-      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off. Extracted from tcat-analysis-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "language": "python",
       "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
       "uses_sdk": true,

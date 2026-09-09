@@ -53,7 +53,7 @@
         "command": "tcat-spec",
         "checked": "2026-09-09"
       },
-      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body. Extracted from tcat-analysis-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "stages": [
         {
           "name": "schema validation",

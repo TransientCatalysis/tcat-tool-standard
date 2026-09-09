@@ -12,8 +12,8 @@
       "needs_sampled_posterior": false,
       "implementations": [
         {
-          "spoke": "tcat-analysis-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "spoke": "tcat-campaign-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
           "license": "MIT",
           "status": "conforming",
           "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
@@ -26,7 +26,7 @@
       "description": "Minimise the trace of the covariance -- shrink average parameter variance. Differs from D-optimal when parameters are strongly correlated, which for kinetic parameters is the normal case rather than the exception.",
       "status": "declared",
       "needs_sampled_posterior": false,
-      "blocked_on": "nothing but a line of code: d-optimal and e-optimal are implemented in tcat-analysis-coox and A-optimality is the trace of the same posterior covariance. Left declared because nothing has asked for it, and an unused criterion is a criterion nobody has validated.",
+      "blocked_on": "nothing but a line of code: d-optimal and e-optimal are implemented in tcat-campaign-coox and A-optimality is the trace of the same posterior covariance. Left declared because nothing has asked for it, and an unused criterion is a criterion nobody has validated.",
       "implementations": [
         {
           "spoke": "discopt-doe",
@@ -43,8 +43,8 @@
       "needs_sampled_posterior": false,
       "implementations": [
         {
-          "spoke": "tcat-analysis-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "spoke": "tcat-campaign-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
           "license": "MIT",
           "status": "conforming",
           "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
@@ -68,8 +68,8 @@
       "blocked_on": "BOTH blockers are satisfied: there is a working fit and there are two real candidate mechanisms, fitted and ranked on the same data. What remains is choosing the criterion -- the pipeline currently discriminates post hoc by BIC on data already collected, whereas this entry is about designing the experiment that would best SEPARATE two mechanisms. That needs a divergence between their predicted responses over candidate protocols, which the existing forward model can produce directly.",
       "implementations": [
         {
-          "spoke": "tcat-analysis-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "spoke": "tcat-campaign-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
           "license": "MIT",
           "status": "conforming",
           "notes": "Two --in fits, both arrhenius-detailed-balance so every candidate temperature is predictable. Observables CO2 + CO outlet, scored as total z^2 at the effective sample count; the candidate grid is doubled with a zero-O2 copy, which is the family CO2-scored criteria cannot see."
@@ -84,8 +84,8 @@
       "needs_sampled_posterior": false,
       "implementations": [
         {
-          "spoke": "tcat-analysis-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-analysis-coox",
+          "spoke": "tcat-campaign-coox",
+          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
           "license": "MIT",
           "status": "conforming",
           "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."

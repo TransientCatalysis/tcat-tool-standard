@@ -20,7 +20,7 @@ do science — and identity belongs to the tool.**
 | **library** | code several tools import; mints nothing | `<name>@<semver>+<digest>`, folded into each tool's digest | `tcat-kinetics` |
 | **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `tcat-campaign-coox` |
 
-A **spoke is a CLI.** The earlier design put six tools in one spoke (`tcat-analysis-coox`) with one
+A **spoke is a CLI.** The earlier design put six tools in one spoke (`tcat-campaign-coox`) with one
 version, and a fix to the fitter re-hashed every calibration artifact in every store because the
 spoke's number moved. A fitting CLI is used across projects and has to be one thing with one
 version; a calibration chain is one instrument's and belongs to that instrument's lab. Neither
@@ -115,7 +115,7 @@ A campaign is where science happens and where nothing is implemented. Its record
 `campaign` document kind) pins the exact tool identities the study ran with — a lockfile — so
 "which code produced this study" is answerable without walking every artifact. The five
 CO-oxidation notebooks, the PSU reproduction chain, the model-specs and the pipelines are a
-campaign; what remains of `tcat-analysis-coox` after its tools are extracted is the first one.
+campaign; what remains of `tcat-campaign-coox` after its tools are extracted is the first one.
 
 **Diagrams are the lockfile's audit.** `tcat-diagram --campaign <record>` draws the study's
 whole lineage from provenance and draws the pins beside it; `--check` fails, by artifact and by
@@ -128,7 +128,7 @@ without opening a record.
 
 ## Staging
 
-1. **Done 2026-09-08 in place** (`tcat-tool-standard` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-analysis-coox` from 2cb3f6a): packages laid out under their future names inside one
+1. **Done 2026-09-08 in place** (`tcat-tool-standard` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-campaign-coox` from 2cb3f6a): packages laid out under their future names inside one
    distribution; `tools.py` cut by call graph into one `cli.py` per tool; `campaign.py` cut into
    its model, fit and design halves; the kinetics↔fitter couplings broken; per-tool identity
    with automatic digests; spec bodies hashed minus a prose allowlist; `solvers.json`;
@@ -139,9 +139,11 @@ without opening a record.
    CODEOWNERS, CITATION and the bare command name. A second, smaller re-hash came with it,
    because each tool now stamps its own repository as its spoke and that literal is in
    the AST. Fifteen repositories where there were eight.
-3. **Then:** rename the residue `tcat-campaign-coox`, make the campaign record its manifest,
-   add `tcat-campaign-template`, and redraw the framework picture everywhere it appears
-   (tutorials 1-4, the org profile, the top-level map, the slides) from the diagram below.
+3. **Done 2026-09-09.** The residue is `tcat-campaign-coox`; its `campaign.json` is its
+   manifest and lockfile (seven identities pinned, `tcat-campaign check` in CI);
+   `tcat-campaign-standard` (`CAMPAIGN.md`, the notebook kit, the claim register, the check)
+   was seeded from the campaign's kit; `tcat-campaign-template` exists. Seventeen
+   repositories. Remaining from the picture: the slides.
 
 ## Names, and the picture (decided 2026-09-08, PI)
 
@@ -151,7 +153,7 @@ Three hubs, one per kind of thing that has a standard, named the same way:
 |---|---|---|---|
 | `tcat-data-standard` | `tcat-data-standard` | `tcat_data` → `tcat_data` | what a valid **record** is (every document kind, `campaign` included) |
 | `tcat-tool-standard` | `tcat-tool-standard` | `tcat_tool` → `tcat_tool` | what a valid **tool** is: contract, declarations, SDK, `tcat-conform` |
-| — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (today `tcat-analysis-coox/examples/_notebook_kit.py` + `tcat_coox.notebook.Session`), a `tcat-campaign check` |
+| — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (today `tcat-campaign-coox/examples/_notebook_kit.py` + `tcat_coox.notebook.Session`), a `tcat-campaign check` |
 
 "Analysis" was ambiguous — it named a hub that implements no analysis — and the data/tool/campaign
 triple reads without explanation. `tcat-index` stays as the DMSP's research database (the
@@ -162,9 +164,8 @@ framework, not one of its kinds.
 tool's digest is over its AST, `from tcat_tool.sdk ...` included, so renaming the hub package
 moves every tool's identity — one re-hash. Do both renames together as the FIRST step of Stage 2,
 announced, before any extraction, so that Stage 2's promise ("directory moves; ids unchanged")
-holds from then on. `tcat-campaign-standard` is seeded at Stage 3 from the kit, not created empty
-now: a hub with nothing in it is a name, and the kit only becomes shared infrastructure once a
-second campaign exists to share it.
+holds from then on. `tcat-campaign-standard` was seeded at Stage 3 from the kit (2026-09-09), once a second
+campaign was in sight to share it.
 
 **The picture.** This is the canonical drawing; every other copy is derived from it.
 

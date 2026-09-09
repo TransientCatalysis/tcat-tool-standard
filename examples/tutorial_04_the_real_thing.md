@@ -20,7 +20,7 @@ and pretending otherwise would waste your afternoon:
   committed.** Another notebook re-running them would be a slower copy.
 
 So this is a reading guide. Everything is in
-[`tcat-analysis-coox/examples/`](https://github.com/TransientCatalysis/tcat-analysis-coox/tree/main/examples):
+[`tcat-campaign-coox/examples/`](https://github.com/TransientCatalysis/tcat-campaign-coox/tree/main/examples):
 **five committed notebooks, and four builders whose executed output is
 deliberately absent** — and the reasons the four are absent are not the same
 reason, which turns out to be the most useful thing in this part.
@@ -75,16 +75,16 @@ tool takes, returns and refuses* rather than what the rate constants are.
 
 | | notebook | what it is for |
 |---|---|---|
-| 1 | [`01_ingest.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/01_ingest.ipynb) | Workbook → raw counts → calibrated channel. Part 1's notebook with the toys removed: real ingest, the real four-stage calibration and its bit-exact regression, and the CO₂ clamp measured rather than described. |
-| 2 | [`02_solve.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/02_solve.ipynb) | The forward model at a **fixed** parameter vector, so the only variable is the solver — three of them, and the difference between *converged* and *right*. Nothing is fitted. |
-| 3 | [`03_fit.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/03_fit.ipynb) | What `tcat-fit` returns, and the much harder question of what may be claimed about it: a fit can be certified, converged, and still the wrong optimum. |
-| 4 | [`04_design.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/04_design.ipynb) | Which experiment to run next, for which question, and what the criterion refuses to promise. It opens on a joint fit with 17 free parameters and **rank 2** — which is the condition under which designing the next run is worth the trouble. |
+| 1 | [`01_ingest.ipynb`](https://github.com/TransientCatalysis/tcat-campaign-coox/blob/main/examples/01_ingest.ipynb) | Workbook → raw counts → calibrated channel. Part 1's notebook with the toys removed: real ingest, the real four-stage calibration and its bit-exact regression, and the CO₂ clamp measured rather than described. |
+| 2 | [`02_solve.ipynb`](https://github.com/TransientCatalysis/tcat-campaign-coox/blob/main/examples/02_solve.ipynb) | The forward model at a **fixed** parameter vector, so the only variable is the solver — three of them, and the difference between *converged* and *right*. Nothing is fitted. |
+| 3 | [`03_fit.ipynb`](https://github.com/TransientCatalysis/tcat-campaign-coox/blob/main/examples/03_fit.ipynb) | What `tcat-fit` returns, and the much harder question of what may be claimed about it: a fit can be certified, converged, and still the wrong optimum. |
+| 4 | [`04_design.ipynb`](https://github.com/TransientCatalysis/tcat-campaign-coox/blob/main/examples/04_design.ipynb) | Which experiment to run next, for which question, and what the criterion refuses to promise. It opens on a joint fit with 17 free parameters and **rank 2** — which is the condition under which designing the next run is worth the trouble. |
 
 The fifth models the bed:
 
 | | notebook | what it is for |
 |---|---|---|
-| — | [`psu_reproduction.ipynb`](https://github.com/TransientCatalysis/tcat-analysis-coox/blob/main/examples/psu_reproduction.ipynb) | PSU's published fit reproduced from identical inputs — **constants *and* intervals** — on the axially dispersed bed. Milestone M3 is stated against this, and **numbers anybody intends to quote come from here.** |
+| — | [`psu_reproduction.ipynb`](https://github.com/TransientCatalysis/tcat-campaign-coox/blob/main/examples/psu_reproduction.ipynb) | PSU's published fit reproduced from identical inputs — **constants *and* intervals** — on the axially dispersed bed. Milestone M3 is stated against this, and **numbers anybody intends to quote come from here.** |
 
 **Why four and not one, since it was one until recently.** The monolith was 82
 cells, and a change to any section cost a re-run of all of it: a prose fix in
@@ -126,7 +126,7 @@ by two days — which is precisely the prose-and-numbers drift the claim registe
 exists to make impossible, so committing it was not an option either.
 
 Two words for two situations, and a project that uses one word for both cannot
-tell you which it is in. `tcat-analysis-coox/examples/README.md` names the
+tell you which it is in. `tcat-campaign-coox/examples/README.md` names the
 commit each retired notebook is recoverable from; nothing was rewritten out of
 history.
 
@@ -218,7 +218,7 @@ Three more caveats worth carrying:
   purpose, so they are about interfaces rather than about rate constants.
 - **Need a number you can quote?** `psu_reproduction.ipynb`, and read its
   opening cell before its tables.
-- **Working on the CO-oxidation analysis?** `tcat-analysis-coox/README.md`, then
+- **Working on the CO-oxidation analysis?** `tcat-campaign-coox/README.md`, then
   `MEETING-2026-09-DISCUSSION.md` for the open questions and the evidence behind
   each.
 - **Making your own spoke?** Back to [part 3](tutorial_03_make_a_spoke.ipynb), then

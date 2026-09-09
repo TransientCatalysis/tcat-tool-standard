@@ -64,7 +64,7 @@
         "command": "tcat-ingest",
         "checked": "2026-09-09"
       },
-      "notes": "Ingests the PSU CO-oxidation MS workbook export: validates the manifest against the standard, verifies the file's sha256 before copying, and commits the canonical CSV with its dataset document. Handles one file per dataset and path-located files only. Extracted from tcat-analysis-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Ingests the PSU CO-oxidation MS workbook export: validates the manifest against the standard, verifies the file's sha256 before copying, and commits the canonical CSV with its dataset document. Handles one file per dataset and path-located files only. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "stages": [
         {
           "name": "checksum gate",

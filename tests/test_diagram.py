@@ -490,19 +490,19 @@ def test_the_spoke_rides_on_every_block(store, tmp_path):
         record = prov.build_record(tool_version="0.0.0",
             artifact_id=aid, tool_name="tcat-calibrate", inputs=[],
             parameters={}, durability="durable", site=store.site,
-            spoke="tcat-analysis-coox")
+            spoke="tcat-campaign-coox")
         prov.write_record(record, work)
         store.put(work, aid, durability="durable")
 
     nodes = diagram.collect(chain(store, aid))
-    assert nodes[aid].tool["spoke"] == "tcat-analysis-coox"
+    assert nodes[aid].tool["spoke"] == "tcat-campaign-coox"
     xml = diagram.render_instance_drawio(nodes, aid)
-    assert 'spoke="tcat-analysis-coox"' in xml
-    assert "@ tcat-analysis-coox" in xml
+    assert 'spoke="tcat-campaign-coox"' in xml
+    assert "@ tcat-campaign-coox" in xml
     path = tmp_path / "run.drawio"
     path.write_text(xml, encoding="utf-8")
     assert diagram.check(path, store) == []
-    doctored = xml.replace('spoke="tcat-analysis-coox"', 'spoke="somewhere-else"')
+    doctored = xml.replace('spoke="tcat-campaign-coox"', 'spoke="somewhere-else"')
     path.write_text(doctored, encoding="utf-8")
     assert any("spoke" in p for p in diagram.check(path, store))
 
@@ -719,7 +719,7 @@ def test_a_campaign_diagram_renders_its_lockfile_and_check_enforces_it(diamond, 
     assert any("not pinned" in p for p in diagram.check(path3, store))
     # ...and no violation at all when the record predates lockfiles.
     path4 = tmp_path / "nopins.drawio"
-    path4.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], ["tcat-analysis-coox"]), store),
+    path4.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], ["tcat-campaign-coox"]), store),
                      encoding="utf-8")
     assert diagram.check(path4, store) == []
 
