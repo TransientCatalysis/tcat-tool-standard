@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis.sdk.protocols import Candidate, enumerate_grid
+from tcat_tool.sdk.protocols import Candidate, enumerate_grid
 
 PRBS = Candidate(
     protocol="prbs",
@@ -70,8 +70,8 @@ def test_describe_is_readable():
 
 
 def test_every_protocol_declares_a_design_space():
-    from tcat_analysis.sdk.protocols import DESIGN_SPACE
-    from tcat_standard import load_schema
+    from tcat_tool.sdk.protocols import DESIGN_SPACE
+    from tcat_data import load_schema
 
     schema_protocols = set(load_schema("protocol")["properties"]["protocol"]["enum"])
     assert schema_protocols == set(DESIGN_SPACE), (
@@ -130,7 +130,7 @@ def test_the_criteria_a_design_tool_accepts_are_declared_in_the_hub():
     """The parameter's legal values come from a capability registry rather than a
     Python dict, so adding one is a reviewable contract change -- which it must be,
     since the value ends up in an artifact id."""
-    from tcat_analysis.declare import capability_values, tool
+    from tcat_tool.declare import capability_values, tool
 
     params = {p["name"]: p for p in tool("tcat-design")["parameters"]}
     assert params["criterion"]["capability"] == "design-criteria"
@@ -142,7 +142,7 @@ def test_the_criteria_a_design_tool_accepts_are_declared_in_the_hub():
 def test_criteria_declare_whether_they_need_a_sampled_posterior():
     """So an implementation can refuse an asymptotic ensemble before doing any
     work, rather than silently treating a Laplace approximation as a posterior."""
-    from tcat_analysis.declare import capability
+    from tcat_tool.declare import capability
 
     entries = {e["name"]: e for e in capability("design-criteria")["entries"]}
     assert entries["eig"]["needs_sampled_posterior"] is True

@@ -18,10 +18,10 @@ from pathlib import Path
 
 import pytest
 
-from tcat_analysis.sdk import provenance as prov
-from tcat_analysis.sdk.provenance import chain
-from tcat_analysis.tools import diagram
-from tcat_standard.ids import make_artifact_id, parse_artifact_id
+from tcat_tool.sdk import provenance as prov
+from tcat_tool.sdk.provenance import chain
+from tcat_tool.tools import diagram
+from tcat_data.ids import make_artifact_id, parse_artifact_id
 
 FIT_PARAMS = {"rtol": 1e-08, "dt": 0.05, "multistart": 12, "model": "microkinetic"}
 
@@ -31,7 +31,7 @@ def _mint(prefix, name, *, tool_name, inputs, parameters):
     # written under the live version, and the hash must be minted under the
     # same one or the round-trip test compares two different computations
     # (caught when 0.1.0 -> 0.2.0 broke the literal).
-    from tcat_analysis.version import __version__
+    from tcat_tool.version import __version__
     return make_artifact_id(tool=prefix, name=name, when="2026-08-26",
                             tool_name=tool_name, tool_version=__version__,
                             inputs=inputs, parameters=parameters)
@@ -43,7 +43,7 @@ def _commit(store, aid, *, tool_name, inputs, parameters, conforming=True):
         # The LIVE version, as _mint hashes it: the record's version and the
         # hashed tool_version must be the same string or the round-trip test
         # compares two different computations.
-        from tcat_analysis.version import __version__
+        from tcat_tool.version import __version__
         record = prov.build_record(tool_version=__version__,
             artifact_id=aid, tool_name=tool_name, inputs=inputs,
             parameters=parameters, durability="durable", site=store.site,
@@ -292,7 +292,7 @@ def test_execute_refuses_when_a_prerequisite_is_absent(diamond, tmp_path):
 
 
 def test_the_schema_diagram_shows_every_declared_tool(tmp_path):
-    from tcat_analysis import declare
+    from tcat_tool import declare
 
     xml = diagram.render_schema_drawio()
     for name in declare.tools():
@@ -626,7 +626,7 @@ LIBS = [{"name": "tcat_kinetics", "version": "0.1.0", "digest": "b40ce777" + "1"
 
 def _commit_identified(store, prefix, name, *, inputs, parameters, digest=DIGEST, libraries=LIBS):
     """An artifact whose record carries the contract-0.2.0 identity fields."""
-    from tcat_analysis.version import __version__
+    from tcat_tool.version import __version__
     identity = f"{__version__}+{digest[:8]}"
     aid = make_artifact_id(tool=prefix, name=name, when="2026-09-08", tool_name="tcat-fit",
                            tool_version=identity, inputs=inputs, parameters=parameters)
@@ -691,7 +691,7 @@ def test_a_campaign_diagram_renders_its_lockfile_and_check_enforces_it(diamond, 
     """The campaign record pins tool identities; the diagram draws them and
     --check fails, by artifact and by pin, when the STORE's code is not the
     pinned code. A record from before lockfiles pins nothing and is not blamed."""
-    from tcat_analysis.version import __version__
+    from tcat_tool.version import __version__
     store, _fit, _cal, concs = diamond
     aid, identity = _commit_identified(store, "fit", "locked", inputs=concs, parameters=FIT_PARAMS)
     by_name = [{"name": "tcat-calibrate", "kind": "tool"}, {"name": "tcat-ingest", "kind": "tool"}]
@@ -753,7 +753,7 @@ def test_replay_tells_a_changed_identity_from_a_hash_completeness_hole(diamond, 
     is identity working and is rebased, not failed. Under the SAME code a
     moved hash means something the tool reads is not hashed -- fragile 2 --
     and that is a failure the replay must name as such."""
-    from tcat_analysis.version import __version__
+    from tcat_tool.version import __version__
     store, _fit, _cal, concs = diamond
     aid, identity = _commit_identified(store, "fit", "replay", inputs=concs, parameters=FIT_PARAMS)
     nodes = diagram.collect(chain(store, aid))

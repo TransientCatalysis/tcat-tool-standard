@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis.sdk import provenance as prov
-from tcat_standard.validate import ValidationError, validate_provenance
+from tcat_tool.sdk import provenance as prov
+from tcat_data.validate import ValidationError, validate_provenance
 
 
 def _commit(store, aid, *, tool="tcat-fit", inputs=(), durability="durable"):

@@ -1,0 +1,38 @@
+{
+  "contract_version": "0.2.0",
+  "registry": "interpolation-rules",
+  "description": "How to evaluate a time-indexed calibration between its entries. The chosen rule is hashed and recorded in provenance, which is what makes hold_constant versus linear an auditable decision producing distinct artifacts rather than a default nobody can find later.",
+  "hashed": true,
+  "notes": "Every rule must handle a SINGLE-ENTRY calibration without a branch. A fixed calibration is the degenerate case of a drifting one; a rule that special-cases one entry pushes that special case into everything downstream, and those branches are what break when a before/after bracket arrives.",
+  "entries": [
+    {
+      "name": "hold_constant",
+      "description": "Use the latest entry valid at or before the requested time. A step function.",
+      "status": "available",
+      "notes": "The right default. A calibration is measured at an instant and asserted to hold until the next measurement; interpolating between two measurements invents intermediate values nobody observed. Choose linear only when there is a physical reason to believe the drift is smooth. Extrapolating backwards before the first entry is refused rather than guessed -- that is a judgement call and should be visible.",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "In the reference SDK, tcat_tool.sdk.interpolation."
+        }
+      ]
+    },
+    {
+      "name": "linear",
+      "description": "Linearly interpolate channel coefficients between bracketing entries. Degenerates correctly to hold_constant with one entry, or at and after the last entry.",
+      "status": "available",
+      "notes": "Known limitation, recorded rather than papered over: uncertainties are interpolated the same way and NOT inflated to account for the interpolation itself. An interpolated sensitivity is less certain than a measured one, and this does not say so -- inflating it correctly needs the drift model, which is exactly what nobody has. Refuses when a channel appears in only one bracketing entry (the instrument configuration changed, which is a conversation with the instrument owner) or when the two entries cite different fragmentation matrices (those are artifacts, not numbers, and cannot be averaged).",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming"
+        }
+      ]
+    }
+  ]
+}

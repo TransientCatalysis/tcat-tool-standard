@@ -27,7 +27,7 @@ Two hubs, deliberately symmetric:
 | | Defines | Holds | Spokes hold |
 |---|---|---|---|
 | `tcat-data-standard` | what a valid **dataset** is | schema, validator | **data** |
-| `tcat-analysis` | what a valid **tool** is | contract, declarations, conformance checker | **code** |
+| `tcat-tool-standard` | what a valid **tool** is | contract, declarations, conformance checker | **code** |
 
 Neither hub holds the thing it contracts about. That is the point, not a limitation: a hub that accumulated implementations would become the place everyone edits, and then it stops being stable enough for three institutions to build against — which is the only thing a hub is for.
 
@@ -81,7 +81,7 @@ The exceptions are narrow, and a declaration must state which applies:
 
 The tool's git sha is **recorded in provenance but not hashed**. Hashing it would mean every commit — including a docstring fix — invalidated every cached artifact, which makes the cache useless and pushes people to work around it. The version is the promise; the sha is the audit trail. `dirty` is a permitted value and is what disqualifies an artifact from promotion.
 
-The canonical hash rule lives in **`tcat_standard.ids`**, in the data hub. That is deliberate: content addressing is only site-independent if the canonicalisation rule is shared, and if each site canonicalised parameters slightly differently the same computation would yield two ids and the cross-site cache would never hit.
+The canonical hash rule lives in **`tcat_data.ids`**, in the data hub. That is deliberate: content addressing is only site-independent if the canonicalisation rule is shared, and if each site canonicalised parameters slightly differently the same computation would yield two ids and the cross-site cache would never hit.
 
 ---
 

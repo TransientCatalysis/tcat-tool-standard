@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis.sdk import Ensemble, EnsembleError, METHOD_FAMILIES
+from tcat_tool.sdk import Ensemble, EnsembleError, METHOD_FAMILIES
 
 
 def _ens(**overrides) -> Ensemble:
@@ -90,7 +90,7 @@ def test_the_log_transform_must_be_declared_from_a_known_set():
 
 
 def test_write_produces_a_document_that_validates(tmp_path):
-    from tcat_standard import validate_uncertainty_ensemble
+    from tcat_data import validate_uncertainty_ensemble
     import json
 
     path = _ens().write(tmp_path)
@@ -141,7 +141,7 @@ def test_reading_detects_a_reordered_header(tmp_path):
     # Rewrite the document's checksum so the header check is what trips, not the
     # checksum check -- otherwise this test would pass for the wrong reason.
     import json
-    from tcat_standard import sha256_file
+    from tcat_data import sha256_file
 
     doc_path = tmp_path / "ensemble.json"
     doc = json.loads(doc_path.read_text())

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — 2026-09-09
+
+**The repository is `tcat-tool-standard` and the package is `tcat_tool`** (were `tcat-analysis` / `tcat_analysis`). "Analysis" named a hub that implements no analysis; the three standards now read data / tool / campaign (`ARCHITECTURE.md`, "Names"). Console scripts (`tcat-tools`, `tcat-conform`, `tcat-provenance`, `tcat-diagram`, `tcat-store`) and contract 0.2.0 are unchanged; import paths and the dependency name `tcat-tool-standard` are the whole change. The spoke template is `tcat-tool-spoke-template`. Every tool's identity digest moves once, because its source imports the SDK by name — the one re-hash Stage 2 opens with, after which extraction moves directories and no id.
+
 ## 0.4.3 — 2026-09-09
 
 `tcat-tools show` no longer crashes on a declaration that omits the optional `inputs.max`
@@ -157,7 +161,7 @@ The first draft put implementations in the hub — sensor models, a model palett
 | | Defines | Spokes hold |
 |---|---|---|
 | `tcat-data-standard` | what a valid **dataset** is | **data** |
-| `tcat-analysis` | what a valid **tool** is | **code** |
+| `tcat-tool-standard` | what a valid **tool** is | **code** |
 
 ### Added
 
@@ -166,26 +170,26 @@ The first draft put implementations in the hub — sensor models, a model palett
 - **Capability registries** (`declarations/capabilities/*.json`) — seven registries holding the names that get **hashed into artifact ids**: models, design criteria, interpolation rules, uncertainty methods, sensor models, converters, protocols. This is where the former Python stubs went, and it is a better place for them: a declaration says what is missing to anyone who asks, including an agent, whereas a stub only says "not implemented" to whoever runs it. `tcat-tools roadmap` reads them all as a work list.
 - **`tcat-conform`** — a black-box conformance checker. It runs a command and inspects behaviour: stdout purity, id determinism, whether a changed hashed parameter changes the id, whether `--dry-run` writes anything, whether a path is rejected where an id belongs. It never imports the tool, so a Rust or MATLAB command is checked exactly like a Python one.
 - **`tcat-tools`** — `list`, `show`, `capabilities`, `check`, `roadmap`.
-- **`tcat_analysis.sdk`** — the former hub modules, relabelled as an *optional* reference implementation. A tool conforms by behaviour; the SDK just makes the fiddly parts free.
+- **`tcat_tool.sdk`** — the former hub modules, relabelled as an *optional* reference implementation. A tool conforms by behaviour; the SDK just makes the fiddly parts free.
 - **Conformance test fixtures** — `tests/fixtures/conforming_tool.py` must pass and `tests/fixtures/broken_tool.py` must fail on each of five violations seen in real scientific CLIs. A checker that passes a broken tool is worse than no checker.
 
 ### Moved out
 
-Sensor-model, model, uncertainty-method, and design-criterion implementations, plus the `tcat-ingest`/`tcat-calibrate`/`tcat-fit` stub bodies. They belong in analysis spokes; see [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template), which shows three routes in — sandbox, wrapping, greenfield.
+Sensor-model, model, uncertainty-method, and design-criterion implementations, plus the `tcat-ingest`/`tcat-calibrate`/`tcat-fit` stub bodies. They belong in analysis spokes; see [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template), which shows three routes in — sandbox, wrapping, greenfield.
 
 The five science tools are also no longer `[project.scripts]` entry points of this package. Installing the hub must not shadow a spoke's real implementation with a stub that always fails.
 
 ### Changed
 
 - `agent.typical_pipeline` became `agent.runs_after` / `agent.runs_before`. A single list could not express direction, and direction is the only thing an agent needs it for.
-- The declaration data directory is `declarations/`, not `contract/`. A data directory named `contract` beside the package resolves as an empty namespace package, so a stale `from tcat_analysis.contract import Tool` succeeded and then failed obscurely at the attribute rather than clearly at the import.
+- The declaration data directory is `declarations/`, not `contract/`. A data directory named `contract` beside the package resolves as an empty namespace package, so a stale `from tcat_tool.contract import Tool` succeeded and then failed obscurely at the attribute rather than clearly at the import.
 - Dependencies: `numpy`/`scipy` gone. The hub has no numerics and should not grow any — two pure-Python dependencies means a login node, a CI runner, and a data-producing lab can all read the contract without a build toolchain.
 - `AFFILIATED-TOOLS.md` reframed: `pounce`, `discopt`, and `cqbax` are **candidate spokes**, not back-ends to vendor. A back-end would make the hub inherit their licenses and install burdens; a spoke keeps both where they belong. The wrapping route exists largely for them.
 - `PROMOTION.md`: the gate moved. Promotion is no longer "get code into the hub" but "declare an interface here and point it at a spoke that conforms". Smaller, cheaper, and still the only gate.
 
 ### Removed
 
-`tcat_analysis.status` — it read the Python stubs to report what worked, and there are no stubs left. `tcat-tools list` and `tcat-tools roadmap` replace it, reading the declarations.
+`tcat_tool.status` — it read the Python stubs to report what worked, and there are no stubs left. `tcat-tools list` and `tcat-tools roadmap` replace it, reading the declarations.
 
 ### Fixed during development
 

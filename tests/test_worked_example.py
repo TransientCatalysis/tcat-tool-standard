@@ -47,7 +47,7 @@ pytestmark = [
 @pytest.fixture(scope="module")
 def pipeline(tmp_path_factory):
     """Run the pipeline once and hand every test the resulting ids."""
-    from tcat_analysis.sdk.store import LocalStore
+    from tcat_tool.sdk.store import LocalStore
 
     root = tmp_path_factory.mktemp("demo-store")
     store = LocalStore(root, site="test")
@@ -87,7 +87,7 @@ def test_the_chain_reaches_raw_and_includes_the_calibration(pipeline):
     """The deliverable. A chain that omitted the calibration would look complete
     and be useless: the whole audit story is that a derived concentration cites
     both its signal and the sensor model that produced it."""
-    from tcat_analysis.sdk.provenance import chain
+    from tcat_tool.sdk.provenance import chain
 
     tree = chain(pipeline["store"], pipeline["fit"])
     ids = []
@@ -148,7 +148,7 @@ def test_changing_the_interpolation_rule_changes_the_artifact(pipeline):
 def test_a_revised_calibration_identifies_what_went_stale(pipeline):
     """The payoff of content addressing: swap one calibration id and the store can
     name exactly which downstream fits are now wrong."""
-    from tcat_analysis.tools.provenance import _reverse_dependents
+    from tcat_tool.tools.provenance import _reverse_dependents
 
     stale = _reverse_dependents(pipeline["store"], pipeline["cal"])
     assert pipeline["conc"] in stale
@@ -174,7 +174,7 @@ def test_the_derived_trace_changed_quantity(pipeline):
 
 
 def test_the_emitted_ensemble_validates_and_round_trips(pipeline):
-    from tcat_analysis.sdk import Ensemble
+    from tcat_tool.sdk import Ensemble
 
     ensemble = Ensemble.read(pipeline["store"].get(pipeline["fit"]))
     assert ensemble.n_samples == 500

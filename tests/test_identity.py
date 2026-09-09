@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from tcat_standard.spoke import normalised_source_digest
+from tcat_data.spoke import normalised_source_digest
 
-from tcat_analysis.sdk.contract import Tool
+from tcat_tool.sdk.contract import Tool
 
 
 def _package(tmp_path: Path, name: str = "tcat_probe") -> Path:
@@ -102,7 +102,7 @@ def test_an_undeclared_library_is_a_lookup_error_not_a_silent_omission(tmp_path)
 def test_the_record_carries_the_digest_and_the_tools_own_sha(tmp_path):
     """What provenance says: the contract version as `version`, the digest beside
     it, and the sha of the repository the TOOL lives in."""
-    from tcat_analysis.sdk import provenance as prov
+    from tcat_tool.sdk import provenance as prov
 
     tool = _tool()
     record = prov.build_record(
@@ -130,7 +130,7 @@ def test_dirt_outside_the_package_does_not_make_the_tool_dirty(tmp_path):
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"], cwd=repo, check=True)
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "x"], cwd=repo, check=True)
-    from tcat_analysis.version import git_sha
+    from tcat_tool.version import git_sha
 
     (repo / "examples" / "exhibit.ipynb").write_text('{"executed": true}')
     assert git_sha(str(repo)) == "dirty", "the whole tree IS dirty"

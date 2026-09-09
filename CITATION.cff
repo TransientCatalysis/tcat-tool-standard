@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "tcat-analysis: agentic analysis pipeline for transient kinetics and operando spectroscopy"
+title: "tcat-tool-standard: agentic analysis pipeline for transient kinetics and operando spectroscopy"
 abstract: >-
   Analysis hub for the TransientCatalysis collaboration. Provides a content-addressed
   artifact store with atomic commit, a CLI tool contract whose ids are deterministic
@@ -8,11 +8,11 @@ abstract: >-
   citable artifacts, parameter uncertainty stored as a sample rather than a summary,
   and interfaces for model-based design of experiments.
 type: software
-version: 0.1.0
-date-released: "2026-08-20"
+version: 0.5.0
+date-released: "2026-09-09"
 license: MIT
-license-url: "https://github.com/TransientCatalysis/tcat-analysis/blob/main/LICENSE"
-repository-code: "https://github.com/TransientCatalysis/tcat-analysis"
+license-url: "https://github.com/TransientCatalysis/tcat-tool-standard/blob/main/LICENSE"
+repository-code: "https://github.com/TransientCatalysis/tcat-tool-standard"
 keywords:
   - catalysis
   - transient kinetics

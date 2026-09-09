@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis.sdk.store import LocalStore
+from tcat_tool.sdk.store import LocalStore
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def committed(store):
     record we build validates against the data standard -- if it did not, every
     test using this would fail at setup, which is the right place to find out.
     """
-    from tcat_analysis.sdk import provenance as prov
+    from tcat_tool.sdk import provenance as prov
 
     aid = "canon-fixture-2026-08-20-aaaaaa"
     with store.staging() as work:

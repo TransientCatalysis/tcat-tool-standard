@@ -37,10 +37,10 @@ import sys
 import os
 from pathlib import Path
 
-from tcat_analysis.sdk.contract import RunContext, Tool
-from tcat_analysis.sdk.interpolation import apply_rule
-from tcat_analysis.sdk.store import LocalStore
-from tcat_analysis.sdk import Ensemble
+from tcat_tool.sdk.contract import RunContext, Tool
+from tcat_tool.sdk.interpolation import apply_rule
+from tcat_tool.sdk.store import LocalStore
+from tcat_tool.sdk import Ensemble
 
 HERE = Path(__file__).resolve().parent
 
@@ -276,8 +276,8 @@ def _seed_calibration(store: LocalStore, *, sensitivity_scale: float = 1.0) -> s
     Here it is committed directly, with its id recomputed when the sensitivities
     are perturbed -- which is what makes the staleness demonstration below work.
     """
-    from tcat_analysis.sdk import provenance as prov
-    from tcat_analysis.sdk.ids import artifact_id
+    from tcat_tool.sdk import provenance as prov
+    from tcat_tool.sdk.ids import artifact_id
 
     document = json.loads(
         (STANDARD_EXAMPLES / "calibration-fixed.json").read_text(encoding="utf-8")
@@ -355,7 +355,7 @@ def _tree(store_root: str, artifact_id: str, *, extra: list[str] | None = None) 
     import contextlib
     import io
 
-    from tcat_analysis.tools import provenance as provenance_tool
+    from tcat_tool.tools import provenance as provenance_tool
 
     buffer = io.StringIO()
     argv = ["--in", artifact_id, "--store", store_root, *(extra or [])]
@@ -448,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
         print(_tree(str(root), cal, extra=["--reverse"]), end="", file=sys.stderr)
 
         banner("7. What is in the store")
-        from tcat_analysis.tools import store_cli
+        from tcat_tool.tools import store_cli
         print(_capture(store_cli.main, ["--store", str(root), "ls", "--long"]),
               end="", file=sys.stderr)
 

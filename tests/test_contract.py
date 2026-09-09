@@ -16,8 +16,8 @@ import argparse
 
 import pytest
 
-from tcat_analysis.sdk.contract import RunContext, Tool, ToolError, parse_param
-from tcat_standard.ids import is_valid_artifact_id, parse_artifact_id
+from tcat_tool.sdk.contract import RunContext, Tool, ToolError, parse_param
+from tcat_data.ids import is_valid_artifact_id, parse_artifact_id
 
 
 def _toy(**overrides) -> Tool:
@@ -167,7 +167,7 @@ def test_input_order_does_matter(capsys, tmp_path):
 def test_a_tool_version_bump_invalidates_the_cache(tmp_path):
     """So fixing a bug in a tool does not leave wrong results in the cache under
     ids that still look valid."""
-    from tcat_analysis.sdk.ids import artifact_id
+    from tcat_tool.sdk.ids import artifact_id
 
     common = dict(prefix="toy", name="x", tool_name="tcat-toy", inputs=[], parameters={})
     assert artifact_id(**common, tool_version="0.1.0") != artifact_id(**common, tool_version="0.1.1")
@@ -199,7 +199,7 @@ def test_the_cache_survives_a_date_change(capsys, tmp_path, monkeypatch):
     with its input strings, and an unchanged pipeline recomputes end to end."""
     import datetime
 
-    from tcat_analysis.sdk import ids as sdk_ids
+    from tcat_tool.sdk import ids as sdk_ids
 
     calls = {"n": 0}
 
@@ -288,7 +288,7 @@ def test_a_non_interactive_run_does_not_block_on_stdin(tmp_path):
 
     code = subprocess.run(
         [sys.executable, "-c",
-         "from tcat_analysis.sdk.contract import Tool;"
+         "from tcat_tool.sdk.contract import Tool;"
          "import sys;"
          "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None, spoke='tcat-analysis-test', version='0.1.0',"
          " stub_reason='test').main(['--dry-run', '--store', %r]))" % str(tmp_path)],
@@ -304,7 +304,7 @@ def test_stdin_is_read_when_asked_explicitly(tmp_path):
     import sys
 
     script = (
-        "from tcat_analysis.sdk.contract import Tool;"
+        "from tcat_tool.sdk.contract import Tool;"
         "import sys;"
         "sys.exit(Tool(name='tcat-toy', prefix='toy', help='h', run=None, spoke='tcat-analysis-test', version='0.1.0',"
         " stub_reason='test', min_inputs=1).main(['--in','-','--dry-run','--store', %r]))"
@@ -358,11 +358,11 @@ def committed(monkeypatch):
     tests pass on CI and fail on every machine mid-edit, which is the worst of
     both.
     """
-    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "abc1234")
+    monkeypatch.setattr("tcat_tool.version.git_sha", lambda *a, **k: "abc1234")
 
 
 def test_durability_defaults_and_can_be_overridden(capsys, tmp_path, committed):
-    from tcat_analysis.sdk.store import LocalStore
+    from tcat_tool.sdk.store import LocalStore
 
     store = LocalStore(tmp_path)
     _toy().main(["--store", str(tmp_path)])
@@ -375,7 +375,7 @@ def test_durability_defaults_and_can_be_overridden(capsys, tmp_path, committed):
 
 
 def test_provenance_is_written_and_stamped(capsys, tmp_path):
-    from tcat_analysis.sdk.store import LocalStore
+    from tcat_tool.sdk.store import LocalStore
 
     _toy().main(["--store", str(tmp_path), "--param", "solver=radau"])
     aid = capsys.readouterr().out.strip()
@@ -393,7 +393,7 @@ def test_provenance_is_written_and_stamped(capsys, tmp_path):
 
 
 def test_the_id_in_provenance_matches_the_id_on_stdout(capsys, tmp_path):
-    from tcat_analysis.sdk.store import LocalStore
+    from tcat_tool.sdk.store import LocalStore
 
     _toy().main(["--store", str(tmp_path)])
     aid = capsys.readouterr().out.strip()
@@ -415,9 +415,9 @@ def test_a_dirty_tree_downgrades_durable_to_ephemeral(capsys, tmp_path, monkeypa
     dirty` disqualifies a result, and ephemeral artifacts are never registered
     or synced. So uncommitted code produces ephemeral artifacts, automatically.
     """
-    from tcat_analysis.sdk.store import LocalStore
+    from tcat_tool.sdk.store import LocalStore
 
-    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "dirty")
+    monkeypatch.setattr("tcat_tool.version.git_sha", lambda *a, **k: "dirty")
     store = LocalStore(tmp_path)
     _toy().main(["--store", str(tmp_path)])
     aid = capsys.readouterr().out.strip()
@@ -427,7 +427,7 @@ def test_a_dirty_tree_downgrades_durable_to_ephemeral(capsys, tmp_path, monkeypa
 def test_the_downgrade_says_why_and_how_to_get_a_durable_one(capsys, tmp_path, monkeypatch):
     """A silent downgrade would be its own trap -- somebody would wonder for an
     afternoon why nothing could be registered."""
-    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "dirty")
+    monkeypatch.setattr("tcat_tool.version.git_sha", lambda *a, **k: "dirty")
     _toy().main(["--store", str(tmp_path)])
     err = capsys.readouterr().err
     assert "EPHEMERAL" in err and "commit" in err
@@ -436,9 +436,9 @@ def test_the_downgrade_says_why_and_how_to_get_a_durable_one(capsys, tmp_path, m
 def test_an_unknown_sha_does_not_downgrade(capsys, tmp_path, monkeypatch):
     """A package installed from a wheel has no git repository, and that is
     exactly when `durable` is correct. Only `dirty` means unrecoverable."""
-    from tcat_analysis.sdk.store import LocalStore
+    from tcat_tool.sdk.store import LocalStore
 
-    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "unknown")
+    monkeypatch.setattr("tcat_tool.version.git_sha", lambda *a, **k: "unknown")
     store = LocalStore(tmp_path)
     _toy().main(["--store", str(tmp_path)])
     aid = capsys.readouterr().out.strip()
@@ -446,6 +446,6 @@ def test_an_unknown_sha_does_not_downgrade(capsys, tmp_path, monkeypatch):
 
 
 def test_an_explicit_ephemeral_request_is_untouched(capsys, tmp_path, monkeypatch):
-    monkeypatch.setattr("tcat_analysis.version.git_sha", lambda *a, **k: "dirty")
+    monkeypatch.setattr("tcat_tool.version.git_sha", lambda *a, **k: "dirty")
     _toy().main(["--store", str(tmp_path), "--ephemeral"])
     assert "EPHEMERAL rather than durable" not in capsys.readouterr().err

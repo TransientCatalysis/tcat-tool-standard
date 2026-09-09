@@ -1,0 +1,168 @@
+"""Provenance records: written by every tool, on every run, identical shape.
+
+Nothing here is manually logged. Tools stamp their own version, their git sha,
+and the data-schema version they validated against, because manual logging is the
+first thing to rot -- and a provenance record that is sometimes accurate is worse
+than none, since it invites trust it has not earned.
+
+Every record is validated against ``tcat-data-standard``'s provenance schema
+before it is written. This is the one place the two repositories touch, and the
+direction is one-way: the analysis hub depends on the data hub, never the reverse.
+"""
+
+from __future__ import annotations
+
+import json
+import platform
+import socket
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+from tcat_data import CURRENT_SCHEMA_VERSION
+from tcat_data.validate import validate_or_raise
+
+from ..version import __version__, git_sha
+
+PROVENANCE_FILENAME = "provenance.json"
+
+#: Autonomy level this project operates at. A1-A2, human-gated. Recorded on every
+#: artifact because it is nearly free now and unrecoverable later; raise it only
+#: when something genuinely runs unattended, at which point an agent card is also
+#: owed (see the TRACE-AI profile).
+DEFAULT_AUTONOMY_LEVEL = "A1"
+
+
+def utc_now() -> str:
+    """Current instant, ISO 8601, UTC, seconds precision."""
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def build_record(
+    *,
+    artifact_id: str,
+    tool_name: str,
+    inputs: Sequence[str],
+    parameters: Mapping[str, Any],
+    durability: str,
+    tool_version: str,
+    autonomy_level: str = DEFAULT_AUTONOMY_LEVEL,
+    spoke: str | None = None,
+    source_digest: str | None = None,
+    libraries: Sequence[Mapping[str, str]] | None = None,
+    git_sha_value: str | None = None,
+    site: str | None = None,
+    runtime_s: float | None = None,
+    notes: str | None = None,
+    inputs_detail: Sequence[Mapping[str, str]] | None = None,
+    include_environment: bool = False,
+) -> dict[str, Any]:
+    """Build a provenance record. Does not write it; see :func:`write_record`.
+
+    ``include_environment`` is off by default. The environment block is useful
+    when a result is disputed, but it changes between machines, so recording it
+    on every ephemeral intermediate adds noise to the very artifacts nobody will
+    ever audit. Turn it on for durable results.
+    """
+    record: dict[str, Any] = {
+        "artifact_id": artifact_id,
+        "tool": {
+            "name": tool_name,
+            "version": tool_version,
+            # The TOOL's repository when the caller says so; the hub's otherwise, which is
+            # what every record before schema 0.3.0 meant by this field.
+            "git_sha": git_sha_value if git_sha_value is not None else git_sha(),
+        },
+        "inputs": list(inputs),
+        "parameters": dict(parameters),
+        "data_schema_version": CURRENT_SCHEMA_VERSION,
+        "autonomy_level": autonomy_level,
+        "durability": durability,
+        "created_at": utc_now(),
+        "host": socket.gethostname() or "unknown",
+    }
+    if spoke:
+        # IDENTITY, since 0.3.0 -- not informational, whatever an older comment
+        # here said. A tool is `spoke@version` and BOTH halves are hashed
+        # (contract.Tool.tool_version), because a version alone is not unique
+        # across spokes: two spokes implementing one declared tool used to mint
+        # identical ids, which CONTRACT.md section 10 promised could not happen.
+        # It is recorded here beside a plain semver `version` rather than as a
+        # composite string, because a composite would mean relaxing the
+        # standard's semver constraint to store something derivable.
+        record["tool"]["spoke"] = spoke
+    if source_digest:
+        # IDENTITY, derived from the source: the artifact id hashed
+        # `<version>+<source_digest[:8]>`. Recorded in full so the digest a reader
+        # finds here can be traced to a commit through .tcat-fingerprint.json.
+        record["tool"]["source_digest"] = source_digest
+    if libraries:
+        record["tool"]["libraries"] = [dict(entry) for entry in libraries]
+    if site:
+        record["site"] = site
+    if runtime_s is not None:
+        record["runtime_s"] = round(runtime_s, 3)
+    if notes:
+        record["notes"] = notes
+    if inputs_detail:
+        record["inputs_detail"] = [dict(d) for d in inputs_detail]
+    if include_environment:
+        record["environment"] = {
+            "python": sys.version.split()[0],
+            "platform": platform.platform(),
+        }
+    return record
+
+
+def write_record(record: Mapping[str, Any], directory: str | Path) -> Path:
+    """Validate a record, then write it into an artifact directory.
+
+    Validation happens before writing, not after, so an invalid record never
+    reaches the store. The record sits INSIDE the artifact directory rather than
+    beside it, which is what lets the payload and its provenance be committed in
+    a single atomic rename -- see ``store/local.py``. An artifact that exists
+    without provenance is not a state this design permits.
+    """
+    validate_or_raise(dict(record), "provenance")
+    path = Path(directory) / PROVENANCE_FILENAME
+    path.write_text(json.dumps(record, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    return path
+
+
+def read_record(directory: str | Path) -> dict[str, Any]:
+    """Read a provenance record from an artifact directory."""
+    return json.loads(
+        (Path(directory) / PROVENANCE_FILENAME).read_text(encoding="utf-8")
+    )
+
+
+def chain(store, artifact_id: str, *, _seen: set[str] | None = None) -> dict[str, Any]:
+    """Walk provenance backwards to the raw boundary.
+
+    Returns a nested dict: ``{"artifact_id", "tool", "parameters", "inputs": [...]}``
+    where each input is itself a chain, or a leaf marked ``missing`` when the
+    artifact is not in this store.
+
+    Cycles are impossible by construction -- an id is a hash of its inputs, so an
+    artifact cannot be its own ancestor -- but the guard is kept because a
+    hand-edited provenance record could produce one, and an infinite loop in the
+    tool that explains what happened is a bad way to find out.
+    """
+    seen = _seen or set()
+    if artifact_id in seen:
+        return {"artifact_id": artifact_id, "cycle": True, "inputs": []}
+    seen = seen | {artifact_id}
+
+    if not store.exists(artifact_id):
+        return {"artifact_id": artifact_id, "missing": True, "inputs": []}
+
+    record = read_record(store.get(artifact_id))
+    return {
+        "artifact_id": artifact_id,
+        "tool": record.get("tool", {}),
+        "parameters": record.get("parameters", {}),
+        "durability": record.get("durability"),
+        "created_at": record.get("created_at"),
+        "inputs": [chain(store, dep, _seen=seen) for dep in record.get("inputs", [])],
+    }

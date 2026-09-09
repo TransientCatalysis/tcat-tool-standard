@@ -1,8 +1,8 @@
 # Candidate analysis spokes
 
-Four existing packages from project-affiliated groups. Under the hub/spoke split, they are not "back-ends to vendor" — they are **candidate analysis spokes**, and the wrapping route in `tcat-analysis-spoke-template` exists largely for them.
+Four existing packages from project-affiliated groups. Under the hub/spoke split, they are not "back-ends to vendor" — they are **candidate analysis spokes**, and the wrapping route in `tcat-tool-spoke-template` exists largely for them.
 
-That reframing matters practically. A back-end implies the hub depends on it, which would mean the hub inherits its install burden, its license, and its release cadence for all three institutions. A spoke implies the opposite: the package stays where it is, keeps its own license and CI, and a thin adapter presents the declared interface. `tcat-analysis` never depends on any of them, and `tcat-conform` cannot tell which language they are written in.
+That reframing matters practically. A back-end implies the hub depends on it, which would mean the hub inherits its install burden, its license, and its release cadence for all three institutions. A spoke implies the opposite: the package stays where it is, keeps its own license and CI, and a thin adapter presents the declared interface. `tcat-tool-standard` never depends on any of them, and `tcat-conform` cannot tell which language they are written in.
 
 So the integration work is: write an adapter, pass `tcat-conform`, add an `implementations` entry to the relevant declaration. Nothing about the hub changes.
 

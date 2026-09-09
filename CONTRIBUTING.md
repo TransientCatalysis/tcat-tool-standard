@@ -2,7 +2,7 @@
 
 Read [`CONTRACT.md`](CONTRACT.md) first — it is the rulebook — then [`PROMOTION.md`](PROMOTION.md) for how a spoke gets connected. This file covers the mechanics of changing the hub itself.
 
-**If you are implementing a tool, you are probably in the wrong repository.** Implementations live in analysis spokes; start from [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template).
+**If you are implementing a tool, you are probably in the wrong repository.** Implementations live in analysis spokes; start from [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template).
 
 ## Setup
 
@@ -22,7 +22,7 @@ This repository holds the contract. **Implementations do not belong here** — t
 
 | You want to | Where |
 |---|---|
-| Implement a fitting method, sensor model, or design criterion | An analysis spoke. Start from [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template). |
+| Implement a fitting method, sensor model, or design criterion | An analysis spoke. Start from [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template). |
 | Change a tool's interface | Here: `declarations/tools/<verb>.tool.json` |
 | Add a model, criterion, or rule NAME | Here: `declarations/capabilities/` — see below |
 | Say that a spoke implements something | Here: an `implementations` entry on the declaration |
@@ -71,7 +71,7 @@ Model names, criterion names, interpolation rules, converter names. Anything who
 The SDK is a reference implementation, not the contract. A change here must not change what conformance *means* — if it would, the contract changed and `CONTRACT.md` needs updating too, with a version bump.
 
 ```python
-from tcat_analysis.sdk.contract import Tool, entry_point, RunContext
+from tcat_tool.sdk.contract import Tool, entry_point, RunContext
 
 def _run(ctx: RunContext) -> None:
     signal = ctx.input_path(0)                 # store.get(), may pull

@@ -14,7 +14,7 @@ do science — and identity belongs to the tool.**
 
 | kind | holds | identity | example |
 |---|---|---|---|
-| **hub** (2) | the data schemas; the tool contract and declarations | its own semver | `tcat-data-standard`, `tcat-analysis` |
+| **hub** (2) | the data schemas; the tool contract and declarations | its own semver | `tcat-data-standard`, `tcat-tool-standard` |
 | **data spoke** | data, manifests, instrument converters | per record (checksums) | `tcat-data-psu-coox` |
 | **tool spoke** | *one* CLI, one importable package, one owner | `<name>@<semver>+<digest>` | `tcat-fit`, `tcat-calibrate-ms` |
 | **library** | code several tools import; mints nothing | `<name>@<semver>+<digest>`, folded into each tool's digest | `tcat-kinetics` |
@@ -35,7 +35,7 @@ tcat-solve   tcat-fit   tcat-design   tcat-profile   tcat-calibrate-ms   tcat-sp
      └──────────┴──────────┴──────────────┴──────── tcat-kinetics ──────────┴───────────┘          │
         mechanism · integrate · axial · adaptive · transport · inlet · thermo · thermo_model · waveform · data
                                                    │
-                                        tcat-analysis SDK → tcat-data-standard
+                                        tcat-tool-standard SDK → tcat-data-standard
 ```
 
 **`tcat-kinetics` is the forward model, and it is one library, not one repo per solver.** It
@@ -128,7 +128,7 @@ without opening a record.
 
 ## Staging
 
-1. **Done 2026-09-08 in place** (`tcat-analysis` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-analysis-coox` from 2cb3f6a): packages laid out under their future names inside one
+1. **Done 2026-09-08 in place** (`tcat-tool-standard` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-analysis-coox` from 2cb3f6a): packages laid out under their future names inside one
    distribution; `tools.py` cut by call graph into one `cli.py` per tool; `campaign.py` cut into
    its model, fit and design halves; the kinetics↔fitter couplings broken; per-tool identity
    with automatic digests; spec bodies hashed minus a prose allowlist; `solvers.json`;
@@ -145,8 +145,8 @@ Three hubs, one per kind of thing that has a standard, named the same way:
 
 | today | becomes | package | defines |
 |---|---|---|---|
-| `tcat-data-standard` | `tcat-data-standard` | `tcat_standard` → `tcat_data` | what a valid **record** is (every document kind, `campaign` included) |
-| `tcat-analysis` | `tcat-tool-standard` | `tcat_analysis` → `tcat_tool` | what a valid **tool** is: contract, declarations, SDK, `tcat-conform` |
+| `tcat-data-standard` | `tcat-data-standard` | `tcat_data` → `tcat_data` | what a valid **record** is (every document kind, `campaign` included) |
+| `tcat-tool-standard` | `tcat-tool-standard` | `tcat_tool` → `tcat_tool` | what a valid **tool** is: contract, declarations, SDK, `tcat-conform` |
 | — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (today `tcat-analysis-coox/examples/_notebook_kit.py` + `tcat_coox.notebook.Session`), a `tcat-campaign check` |
 
 "Analysis" was ambiguous — it named a hub that implements no analysis — and the data/tool/campaign
@@ -155,7 +155,7 @@ registry campaigns deposit into) but leaves the framework picture: it is a servi
 framework, not one of its kinds.
 
 **Sequencing.** The repository renames are free (GitHub redirects). The PACKAGE renames are not: a
-tool's digest is over its AST, `from tcat_analysis.sdk ...` included, so renaming the hub package
+tool's digest is over its AST, `from tcat_tool.sdk ...` included, so renaming the hub package
 moves every tool's identity — one re-hash. Do both renames together as the FIRST step of Stage 2,
 announced, before any extraction, so that Stage 2's promise ("directory moves; ids unchanged")
 holds from then on. `tcat-campaign-standard` is seeded at Stage 3 from the kit, not created empty

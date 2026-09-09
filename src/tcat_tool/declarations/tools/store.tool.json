@@ -1,0 +1,52 @@
+{
+  "contract_version": "0.2.0",
+  "name": "tcat-store",
+  "prefix": "store",
+  "summary": "Inspect and maintain the local artifact store: list, stat, path, sweep, and garbage-collect ephemeral artifacts.",
+  "description": "Infrastructure. Exists because a content-addressed store is opaque by design -- ids are hashes, so without a tool the only way to see what is in one is to read directory names and guess.\n\n`gc --ephemeral` is what makes durability marking do work rather than merely be recorded. It deliberately has no way to delete durable artifacts: deciding a fitted result is disposable is not a decision a maintenance tool should be able to make.\n\nLike tcat-provenance, produces no artifact and so does not obey the full contract.",
+  "inputs": {
+    "min": 0,
+    "max": 0,
+    "roles": []
+  },
+  "output": {
+    "kind": "report",
+    "quantity_change": "none",
+    "description": "Text or JSON on stdout. No artifact is committed."
+  },
+  "parameters": [
+    {
+      "name": "subcommand",
+      "type": "enum",
+      "enum": [
+        "ls",
+        "stat",
+        "path",
+        "sweep",
+        "gc"
+      ],
+      "hashed": false,
+      "hashed_exception_reason": "No artifact is committed.",
+      "description": "ls, stat, path, sweep (remove abandoned in-flight writes), gc (delete ephemeral artifacts)."
+    }
+  ],
+  "agent": {
+    "when_to_use": "To find out what is in a store, or to reclaim space from solver scratch. `ls --long` shows durability, so it answers 'what is safe to delete'.",
+    "when_not_to_use": "Not to delete a durable artifact -- it cannot, deliberately. If a fitted result is wrong, the fix is a new artifact from a corrected input, not deleting the old one; a published result may cite it.",
+    "cost": "instant"
+  },
+  "status": "conforming",
+  "implementations": [
+    {
+      "spoke": "tcat-tool-standard",
+      "repository": "https://github.com/TransientCatalysis/tcat-tool-standard",
+      "language": "python",
+      "install": "pip install tcat-tool-standard",
+      "status": "conforming",
+      "uses_sdk": true,
+      "notes": "Hub infrastructure."
+    }
+  ],
+  "durability_default": "ephemeral",
+  "resumable": false
+}

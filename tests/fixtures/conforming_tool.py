@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from tcat_analysis.sdk.contract import RunContext, Tool
+from tcat_tool.sdk.contract import RunContext, Tool
 
 
 def _add_arguments(p: argparse.ArgumentParser) -> None:
@@ -39,7 +39,7 @@ def _hashed_parameters(args, params):
 
 
 def _run(ctx: RunContext) -> None:
-    from tcat_analysis.sdk.ensemble import Ensemble
+    from tcat_tool.sdk.ensemble import Ensemble
 
     ctx.log("toy fit: fabricating an ensemble, solving nothing")
     Ensemble(

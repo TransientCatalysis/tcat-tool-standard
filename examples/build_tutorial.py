@@ -114,7 +114,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path.cwd()))
 import worked_example as we
-from tcat_analysis.sdk.store import LocalStore
+from tcat_tool.sdk.store import LocalStore
 
 # A throwaway store. In real use this is a directory on PACE or a lab machine.
 root = Path(tempfile.mkdtemp(prefix="tcat-tutorial-"))
@@ -382,7 +382,7 @@ md("""
 """)
 
 code("""
-from tcat_analysis.tools import store_cli
+from tcat_tool.tools import store_cli
 print(we._capture(store_cli.main, ["--store", str(root), "ls", "--long"]))
 """)
 
@@ -433,7 +433,7 @@ Everything else in the project is in service of those four:
 working repository:
 
 - data → `tcat-data-spoke-template`, `START-HERE.md`
-- code → `tcat-analysis-spoke-template`, `START-HERE.md`
+- code → `tcat-tool-spoke-template`, `START-HERE.md`
 
 **Understanding the shape** — why there are two hubs and why neither holds the
 thing it defines: `STANDARD.md` (data) and `CONTRACT.md` (tools). Both are
@@ -490,7 +490,7 @@ def _refuse_if_dirty() -> None:
     so. Better to refuse for thirty seconds than to spend thirty minutes
     producing something unusable.
     """
-    from tcat_analysis.version import git_sha
+    from tcat_tool.version import git_sha
 
     sha = git_sha()
     if sha in ("dirty", "unknown"):
@@ -499,7 +499,7 @@ def _refuse_if_dirty() -> None:
             "  Every artifact minted now would record git_sha "
             f"{sha!r}, which disqualifies it -- the code behind the numbers "
             "cannot be recovered.\n"
-            "  Commit (or stash) in tcat-analysis first, and do not edit it while "
+            "  Commit (or stash) in tcat-tool-standard first, and do not edit it while "
             "this runs: a change made half-way through stamps only the artifacts "
             "minted after it, which is worse than failing outright."
         )

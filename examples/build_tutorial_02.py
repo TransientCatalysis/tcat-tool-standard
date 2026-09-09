@@ -56,7 +56,7 @@ code("""
 import contextlib, io, json
 from pathlib import Path
 
-from tcat_analysis import cli
+from tcat_tool import cli
 
 def tools_cli(*argv):
     \"\"\"Run `tcat-tools` in-process and return what it printed.\"\"\"
@@ -78,7 +78,7 @@ There are two hub repositories, and they are deliberately symmetric:
 | | Defines | Where the thing itself lives |
 |---|---|---|
 | `tcat-data-standard` | what a valid **dataset** is | data **spokes** |
-| `tcat-analysis` | what a valid **tool** is | analysis **spokes** |
+| `tcat-tool-standard` | what a valid **tool** is | analysis **spokes** |
 
 That looks like an odd way round until you ask what happens otherwise. **A hub
 that accumulates the thing it defines becomes the place everyone edits** — and
@@ -90,7 +90,7 @@ implements it:
 """)
 
 code("""
-from tcat_analysis.declare import tool, tools
+from tcat_tool.declare import tool, tools
 
 by_spoke = {}
 for name in sorted(tools()):
@@ -113,7 +113,7 @@ Everything with science in it lives in a spoke. That is enforced, not encouraged
 code("""
 # tests/test_declarations.py::test_the_hub_implements_only_infrastructure
 hub = {n for n in tools()
-       if any(i["spoke"] == "tcat-analysis" for i in tool(n).get("implementations", []))}
+       if any(i["spoke"] == "tcat-tool-standard" for i in tool(n).get("implementations", []))}
 print("implemented by the hub:", sorted(hub))
 print("\\nadding a fourth is a deliberate act -- the test is an equality, not a subset,")
 print("so it fails in BOTH directions and somebody has to argue for the change.")
@@ -123,7 +123,7 @@ md("""
 The same rule runs the other way on the data side: `tcat-data-standard` holds
 thirteen schemas, a validator, and **zero measurements**.
 
-There is one dependency arrow and it never reverses: `tcat-analysis` pins
+There is one dependency arrow and it never reverses: `tcat-tool-standard` pins
 `tcat-data-standard`. If an analysis feature seems to need a schema change, that
 is evidence the schema is wrong — not that the boundary should move.
 """)
@@ -270,7 +270,7 @@ Four ordered rungs and one terminal state:
 """)
 
 code("""
-from tcat_standard.schema import schema_dir
+from tcat_data.schema import schema_dir
 defs = json.loads((schema_dir() / "defs" / "common.schema.json").read_text())["$defs"]
 print("rungs:", defs["maturity_rung"]["enum"], "\\n")
 
@@ -297,7 +297,7 @@ Watch the validator hold that line:
 """)
 
 code("""
-from tcat_standard import validate
+from tcat_data import validate
 
 base = {"schema_version": "0.2.0", "sample_id": "DEMO-1", "status": "ok",
         "access_status": "internal", "license": "CC-BY-4.0"}
@@ -340,7 +340,7 @@ Two rulebooks, one per hub, and they are reference rather than tutorial:
 | | |
 |---|---|
 | `tcat-data-standard/STANDARD.md` | what a valid dataset is |
-| `tcat-analysis/CONTRACT.md` | what a valid tool is |
+| `tcat-tool-standard/CONTRACT.md` | what a valid tool is |
 
 Both are organised as numbered sections tagged `[FIXED]` or `[ADAPTABLE]`:
 `[FIXED]` cannot be overridden locally and changing one is a major version;
@@ -413,7 +413,7 @@ def _refuse_if_dirty() -> None:
     so. Better to refuse for thirty seconds than to spend thirty minutes
     producing something unusable.
     """
-    from tcat_analysis.version import git_sha
+    from tcat_tool.version import git_sha
 
     sha = git_sha()
     if sha in ("dirty", "unknown"):
@@ -422,7 +422,7 @@ def _refuse_if_dirty() -> None:
             "  Every artifact minted now would record git_sha "
             f"{sha!r}, which disqualifies it -- the code behind the numbers "
             "cannot be recovered.\n"
-            "  Commit (or stash) in tcat-analysis first, and do not edit it while "
+            "  Commit (or stash) in tcat-tool-standard first, and do not edit it while "
             "this runs: a change made half-way through stamps only the artifacts "
             "minted after it, which is worse than failing outright."
         )

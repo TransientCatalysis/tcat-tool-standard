@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis.sdk.interpolation import (
+from tcat_tool.sdk.interpolation import (
     InterpolationError,
     apply_rule,
     hold_constant,

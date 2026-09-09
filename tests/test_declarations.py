@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis import declare
-from tcat_analysis.declare import (
+from tcat_tool import declare
+from tcat_tool.declare import (
     CONTRACT_VERSION,
     DeclarationError,
     capabilities,
@@ -229,7 +229,7 @@ def test_the_hub_implements_only_infrastructure():
     stable enough for three institutions to build against."""
     hub_implemented = {
         name for name in ALL_TOOLS
-        if any(i["spoke"] == "tcat-analysis" for i in tool(name).get("implementations", []))
+        if any(i["spoke"] == "tcat-tool-standard" for i in tool(name).get("implementations", []))
     }
     # tcat-diagram qualifies by the same argument as tcat-provenance: it reads
     # the contract's own records and every institution needs the same picture
@@ -296,14 +296,14 @@ def test_capability_values_can_be_filtered_to_what_actually_runs():
 def test_every_protocol_the_data_standard_accepts_is_declared_here():
     """A protocol the data hub validates but the analysis hub cannot name is a
     protocol nobody can design over."""
-    from tcat_standard import load_schema
+    from tcat_data import load_schema
 
     schema_protocols = set(load_schema("protocol")["properties"]["protocol"]["enum"])
     assert schema_protocols == set(capability_values("protocols"))
 
 
 def test_every_uncertainty_method_the_data_standard_knows_is_declared_here():
-    from tcat_analysis.sdk.ensemble import METHOD_FAMILIES
+    from tcat_tool.sdk.ensemble import METHOD_FAMILIES
 
     declared = set(capability_values("uncertainty-methods"))
     # The SDK's table may carry extras it can compute; the registry is the contract.
@@ -313,7 +313,7 @@ def test_every_uncertainty_method_the_data_standard_knows_is_declared_here():
 
 
 def test_interpolation_rules_match_the_sdk():
-    from tcat_analysis.sdk.interpolation import INTERPOLATION_RULES
+    from tcat_tool.sdk.interpolation import INTERPOLATION_RULES
 
     assert set(capability_values("interpolation-rules")) == set(INTERPOLATION_RULES)
 

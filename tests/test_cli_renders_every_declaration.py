@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from tcat_analysis import declare
-from tcat_analysis.cli import tools_main
+from tcat_tool import declare
+from tcat_tool.cli import tools_main
 
 
 @pytest.mark.parametrize("name", sorted(declare.tools()))

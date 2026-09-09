@@ -1,0 +1,90 @@
+{
+  "contract_version": "0.2.0",
+  "registry": "protocols",
+  "description": "Named perturbation protocols. A candidate or executed experiment is a named protocol plus its parameters -- never a raw time series.\n\nTransient experiments make the design space a function space rather than a vector, since one of the tunable knobs is when transients fire. The saving grace is that the general case is almost never needed: real transient experiments are parameterised, so the parameterisation is the representation. Each protocol declares its own parameter space, enforced by the data standard's protocol schema.",
+  "hashed": true,
+  "notes": "The parameter SPACE for each protocol is defined in the data hub's protocol.schema.json, because a stored protocol is data. These names are hashed into design artifact ids, so they live here. The same object is stored alongside executed data and emitted by experiment design -- one representation, so closing the loop is plumbing rather than translation.",
+  "entries": [
+    {
+      "name": "prbs",
+      "description": "Pseudo-random binary sequence modulation of one inlet species. The project's primary transient method.",
+      "status": "available",
+      "notes": "The data standard's prbs protocol now takes a waveform in one of three forms -- lfsr (register_length, taps, seed, bit_period_s, n_bits), recorded (the executed switch_times_s), or reconstructed (recovered from an inert tracer, with the reason no better record exists). The third form exists because the first real dataset needed it: PSU's sequence is a randomised-dwell binary train, not an LFSR, and its valve schedule was never logged. A design tool emitting a candidate protocol should emit lfsr or recorded; only ingestion of legacy data should ever produce reconstructed.",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "Candidate construction and grid enumeration in tcat_tool.sdk.protocols."
+        }
+      ]
+    },
+    {
+      "name": "multi_pulse",
+      "description": "Ordered segments with labels, repeated for a cycle count. How chemical-looping operation is expressed: an extended reductant pulse, a purge, an extended re-oxidation pulse.",
+      "status": "available",
+      "notes": "A held-out prediction target for chemical-looping studies.",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming"
+        }
+      ]
+    },
+    {
+      "name": "pulse_train",
+      "description": "Periodic pulses of one species: period, width, amplitude, count.",
+      "status": "available",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming"
+        }
+      ]
+    },
+    {
+      "name": "temperature_ramp",
+      "description": "Linear temperature ramp to a hold. Start, rate, hold temperature, hold duration.",
+      "status": "available",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming"
+        }
+      ]
+    },
+    {
+      "name": "step_change",
+      "description": "A single step in one species' mole fraction at a stated time.",
+      "status": "available",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming"
+        }
+      ]
+    },
+    {
+      "name": "steady_state",
+      "description": "No perturbation. The validation condition a transient prediction is scored against.",
+      "status": "available",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming"
+        }
+      ]
+    }
+  ]
+}

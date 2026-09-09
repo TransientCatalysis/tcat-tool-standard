@@ -24,8 +24,8 @@ from pathlib import Path
 
 import pytest
 
-from tcat_analysis.conform import conform
-from tcat_analysis.declare import CONTRACT_VERSION
+from tcat_tool.conform import conform
+from tcat_tool.declare import CONTRACT_VERSION
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -203,14 +203,14 @@ def test_the_checker_closes_stdin(tmp_path):
 
 
 def test_the_cli_exits_nonzero_for_a_nonconforming_tool(tmp_path, capsys):
-    from tcat_analysis.cli import conform_main
+    from tcat_tool.cli import conform_main
 
     assert conform_main([_as_command(tmp_path, "broken_tool.py"), "--as", "tcat-fit"]) == 1
     assert "DOES NOT CONFORM" in capsys.readouterr().out
 
 
 def test_the_cli_exits_zero_for_a_conforming_tool(tmp_path, capsys):
-    from tcat_analysis.cli import conform_main
+    from tcat_tool.cli import conform_main
 
     assert conform_main([_as_command(tmp_path, "conforming_tool.py"), "--as", "tcat-fit"]) == 0
     assert "CONFORMS" in capsys.readouterr().out
@@ -220,7 +220,7 @@ def test_json_output_is_machine_readable(tmp_path, capsys):
     """The surface an agent or a CI job reads."""
     import json
 
-    from tcat_analysis.cli import conform_main
+    from tcat_tool.cli import conform_main
 
     conform_main([_as_command(tmp_path, "conforming_tool.py"), "--as", "tcat-fit", "--json"])
     payload = json.loads(capsys.readouterr().out)

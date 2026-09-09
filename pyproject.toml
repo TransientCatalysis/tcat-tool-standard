@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tcat-analysis"
-version = "0.4.3"
+name = "tcat-tool-standard"
+version = "0.5.0"
 description = "Analysis hub for transient kinetics: the tool contract, machine-readable tool declarations, capability registries, a conformance checker, and an optional reference SDK. Implementations live in analysis spokes."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -38,15 +38,15 @@ dev = ["pytest>=7"]
 # tcat-report are DECLARED here but implemented in spokes, so they are deliberately
 # not entry points of this package -- installing the hub must not shadow a spoke's
 # implementation with a stub.
-tcat-tools = "tcat_analysis.cli:tools_main"
-tcat-conform = "tcat_analysis.cli:conform_main"
-tcat-provenance = "tcat_analysis.tools.provenance:main"
-tcat-diagram = "tcat_analysis.tools.diagram:main"
-tcat-store = "tcat_analysis.tools.store_cli:main"
+tcat-tools = "tcat_tool.cli:tools_main"
+tcat-conform = "tcat_tool.cli:conform_main"
+tcat-provenance = "tcat_tool.tools.provenance:main"
+tcat-diagram = "tcat_tool.tools.diagram:main"
+tcat-store = "tcat_tool.tools.store_cli:main"
 
 [project.urls]
-Homepage = "https://github.com/TransientCatalysis/tcat-analysis"
-Issues = "https://github.com/TransientCatalysis/tcat-analysis/issues"
+Homepage = "https://github.com/TransientCatalysis/tcat-tool-standard"
+Issues = "https://github.com/TransientCatalysis/tcat-tool-standard/issues"
 "Data standard" = "https://github.com/TransientCatalysis/tcat-data-standard"
 
 [tool.setuptools.packages.find]
@@ -56,7 +56,7 @@ where = ["src"]
 # and tcat-conform work from a wheel. Same reasoning as the data standard's schema
 # tree: a contract that only exists in a source checkout stops being consulted.
 [tool.setuptools.package-data]
-tcat_analysis = ["declarations/VERSION", "declarations/**/*.json"]
+tcat_tool = ["declarations/VERSION", "declarations/**/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -14,8 +14,8 @@ import json
 
 import pytest
 
-from tcat_analysis.sdk import provenance as prov
-from tcat_analysis.sdk.store import ArtifactStore, LocalStore
+from tcat_tool.sdk import provenance as prov
+from tcat_tool.sdk.store import ArtifactStore, LocalStore
 
 
 def _stage(store, aid, *, durability="durable", payload=b"x", tool="tcat-ingest",

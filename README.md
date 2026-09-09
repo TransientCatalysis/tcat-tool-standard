@@ -1,4 +1,4 @@
-# tcat-analysis
+# tcat-tool-standard
 
 > ### New here?
 >
@@ -9,7 +9,7 @@
 > every result that just went stale. That is the argument for all of this.
 >
 > **Have code that works and want it callable?** Start from
-> [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template)
+> [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template)
 > and open its **`START-HERE.md`**. It leads with the question that actually
 > matters — *should you connect anything yet?* — because an unconnected sandbox
 > is often the right answer, and connecting before the interface is obvious
@@ -30,7 +30,7 @@ Deliberately symmetric with the data hub:
 | | Defines | Spokes hold |
 |---|---|---|
 | [`tcat-data-standard`](https://github.com/TransientCatalysis/tcat-data-standard) | what a valid **dataset** is | **data** |
-| **`tcat-analysis`** | what a valid **tool** is | **code** |
+| **`tcat-tool-standard`** | what a valid **tool** is | **code** |
 
 Neither hub holds the thing it contracts about. That is the point: a hub that accumulated implementations would become the place everyone edits, and then it stops being stable enough for three institutions to build against — which is the only thing a hub is for.
 
@@ -43,7 +43,7 @@ Neither hub holds the thing it contracts about. That is the point: a hub that ac
 ## Install
 
 ```bash
-pip install git+https://github.com/TransientCatalysis/tcat-analysis.git
+pip install git+https://github.com/TransientCatalysis/tcat-tool-standard.git
 ```
 
 Two pure-Python dependencies and no numerics, on purpose: a login node, a CI runner, and a data-producing lab should all be able to read the contract without a build toolchain. A spoke that needs `numpy` declares it itself.
@@ -103,7 +103,7 @@ The last two are implemented here because they are infrastructure rather than sc
 
 ## Writing a spoke
 
-Start from [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template). Three routes, all legitimate:
+Start from [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template). Three routes, all legitimate:
 
 | Route | When | Effort |
 |---|---|---|
@@ -118,10 +118,10 @@ Start from [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysi
 | Path | |
 |---|---|
 | **[`CONTRACT.md`](CONTRACT.md)** | **The rulebook.** Start here. `[FIXED]` and `[ADAPTABLE]` sections, like the data hub's `STANDARD.md`. |
-| `src/tcat_analysis/declarations/tools/` | one declaration per tool: interface, hashed parameters, agent guidance, implementations |
-| `src/tcat_analysis/declarations/capabilities/` | the names that get hashed — models, criteria, interpolation rules, converters, protocols, uncertainty methods, sensor models |
-| `src/tcat_analysis/conform.py` | the conformance checker |
-| `src/tcat_analysis/sdk/` | **optional** reference implementation: `Tool`, the store, provenance, ids, the ensemble container, calibration interpolation |
+| `src/tcat_tool/declarations/tools/` | one declaration per tool: interface, hashed parameters, agent guidance, implementations |
+| `src/tcat_tool/declarations/capabilities/` | the names that get hashed — models, criteria, interpolation rules, converters, protocols, uncertainty methods, sensor models |
+| `src/tcat_tool/conform.py` | the conformance checker |
+| `src/tcat_tool/sdk/` | **optional** reference implementation: `Tool`, the store, provenance, ids, the ensemble container, calibration interpolation |
 | `examples/worked_example.py` | the whole pipeline on synthetic data through the real contract, with toy bodies |
 | **[`PROMOTION.md`](PROMOTION.md)** | how a spoke gets connected. One gate, and a free playground. |
 | **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `cqbax` — candidate spokes |

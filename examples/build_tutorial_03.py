@@ -57,8 +57,8 @@ code("""
 import json, shutil, tempfile
 from pathlib import Path
 
-from tcat_standard import spoke, validate
-from tcat_standard.spoke_cli import main as tcat_spoke
+from tcat_data import spoke, validate
+from tcat_data.spoke_cli import main as tcat_spoke
 
 scratch = Path(tempfile.mkdtemp(prefix="tutorial-"))
 work = scratch / "example-prbs-lab"          # the spoke itself
@@ -218,7 +218,7 @@ print("wrote samples/DEMO-1.json")
 """)
 
 code("""
-from tcat_standard.cli import main as tcat_validate
+from tcat_data.cli import main as tcat_validate
 print("validate:", "PASS" if tcat_validate(["all", str(work)]) == 0 else "FAIL")
 """)
 
@@ -283,7 +283,7 @@ worked examples as well:
 
 - **Data** → [`tcat-data-spoke-template`](https://github.com/TransientCatalysis/tcat-data-spoke-template),
   then its `START-HERE.md`
-- **Code** → [`tcat-analysis-spoke-template`](https://github.com/TransientCatalysis/tcat-analysis-spoke-template),
+- **Code** → [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template),
   then its `START-HERE.md`
 
 Press **"Use this template"**, clone, and run `tcat-spoke init`. You have now
@@ -340,7 +340,7 @@ def _refuse_if_dirty() -> None:
     so. Better to refuse for thirty seconds than to spend thirty minutes
     producing something unusable.
     """
-    from tcat_analysis.version import git_sha
+    from tcat_tool.version import git_sha
 
     sha = git_sha()
     if sha in ("dirty", "unknown"):
@@ -349,7 +349,7 @@ def _refuse_if_dirty() -> None:
             "  Every artifact minted now would record git_sha "
             f"{sha!r}, which disqualifies it -- the code behind the numbers "
             "cannot be recovered.\n"
-            "  Commit (or stash) in tcat-analysis first, and do not edit it while "
+            "  Commit (or stash) in tcat-tool-standard first, and do not edit it while "
             "this runs: a change made half-way through stamps only the artifacts "
             "minted after it, which is worse than failing outright."
         )
