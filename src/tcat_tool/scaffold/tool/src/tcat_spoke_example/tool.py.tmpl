@@ -1,0 +1,149 @@
+"""GREENFIELD: a conforming tool, built to the contract from the start.
+
+About forty lines of contract code, because the SDK handles argument parsing,
+artifact-id hashing, the cache short-circuit, atomic commit, and provenance. What
+is left is the three things only this tool knows: what its flags are, which of
+them enter the hash, and what to write.
+
+Check it:
+
+    tcat-conform tcat-fit-example --as tcat-fit
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from . import __version__
+from tcat_tool.sdk.contract import RunContext, Tool, entry_point
+from tcat_tool.sdk.ensemble import Ensemble
+
+from . import science
+
+
+def _add_arguments(p: argparse.ArgumentParser) -> None:
+    """Flags beyond the contract's own. The contract already gives us --in,
+    --param, --dry-run, --durable/--ephemeral, --store, and --force."""
+    p.add_argument("--model", default="lh-two-site",
+                   help="model to fit; must be a name in the hub's `models` registry")
+    p.add_argument("--method", default="laplace",
+                   help="uncertainty method; a name in the hub's `uncertainty-methods` registry")
+    p.add_argument("--solver", default="nelder-mead", help="optimiser")
+    p.add_argument("--rtol", type=float, default=1e-8, help="integrator relative tolerance")
+    p.add_argument("--seed", type=int, default=None, help="random seed for the ensemble")
+    p.add_argument("--resume-from", default=None, metavar="ARTIFACT_ID",
+                   help="resume from an ephemeral checkpoint")
+
+
+def _hashed_parameters(args, params: dict) -> dict:
+    """Fold every output-affecting flag into the artifact id.
+
+    THE ONE THING TO GET RIGHT. A parameter that changes the output without
+    entering the hash makes the cache serve a stale artifact under an id that
+    looks correct -- silently, forever, at every institution.
+
+    `--resume-from` is deliberately excluded: a fit resumed from hour six and one
+    run straight through are the SAME computation and must land on the same id.
+    The hub's declaration records that exception and the reason for it, so this is
+    a reviewable decision rather than a quiet one.
+    """
+    out = dict(params)
+    out.setdefault("model", args.model)
+    out.setdefault("method", args.method)
+    out.setdefault("solver", args.solver)
+    out.setdefault("rtol", args.rtol)
+    if args.seed is not None:
+        out.setdefault("seed", args.seed)
+    return out
+
+
+def _run(ctx: RunContext) -> None:
+    """Do the work, writing into ctx.workdir.
+
+    Write ONLY into ``ctx.workdir``. It is committed by an atomic rename on
+    success and discarded on failure, which is what stops a killed solver from
+    leaving a truncated artifact under a valid id -- the worst failure available
+    here, because it is silent and it propagates.
+    """
+    trace_dir = ctx.input_path(0)
+    ctx.log(f"reading concentrations from {trace_dir.name}")
+
+    observed, inlet = _read_trace(trace_dir)
+    ctx.log(f"fitting {ctx.parameters.get('model')} to {len(observed)} points")
+
+    point, samples = science.fit(
+        observed,
+        inlet,
+        solver=ctx.parameters.get("solver", "nelder-mead"),
+        rtol=float(ctx.parameters.get("rtol", 1e-8)),
+        seed=ctx.parameters.get("seed"),
+    )
+
+    names = ["log10_k_ads", "log10_k_des", "log10_k_rxn"]
+    Ensemble(
+        method=ctx.parameters.get("method", "laplace"),
+        parameter_names=names,
+        parameter_units=["log10(1/(Pa s))", "log10(1/s)", "log10(1/s)"],
+        parameter_transform="log10",
+        point_estimate=[point[n] for n in names],
+        samples=samples,
+        notes=(
+            "Fitted by tcat-fit-example, the analysis-spoke template. The solver is "
+            "a toy coordinate descent and the ensemble is a jitter, not a Laplace "
+            "approximation -- see science.py."
+        ),
+    ).write(ctx.workdir)
+
+    ctx.log(f"wrote an ensemble of {len(samples)} samples")
+
+
+def _read_trace(directory) -> tuple[science.Trace, list[float]]:
+    """Read a concentration artifact. Tolerant of either shape a spoke may write."""
+    import csv
+
+    candidates = list(directory.glob("*.csv"))
+    if not candidates:
+        raise FileNotFoundError(f"no CSV in {directory}")
+
+    with open(candidates[0], newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    if not rows:
+        raise ValueError(f"{candidates[0]} is empty")
+
+    time_col = next((c for c in rows[0] if c.startswith("time")), None)
+    if time_col is None:
+        raise ValueError(f"{candidates[0]} has no time column")
+    value_col = next((c for c in rows[0] if c != time_col and not c.endswith("_sigma")), None)
+
+    t = [float(r[time_col]) for r in rows]
+    values = [float(r[value_col]) for r in rows]
+    # Stand-in for a real inlet waveform: a real tool reads it from the dataset's
+    # protocol, which is exactly why the protocol is stored with the data.
+    inlet = [0.02 if (i // 40) % 2 else 0.005 for i in range(len(t))]
+    return science.Trace(t=t, values={"rate": values}), inlet
+
+
+TOOL = Tool(
+    # Hashed into every artifact this tool mints. Bump `version` when a
+    # change alters what the tool OUTPUTS -- that is what makes older
+    # artifacts stale instead of silently reused.
+    spoke="REPLACE-spoke-name",
+    version=__version__,
+    name="tcat-fit",
+    prefix="fit",
+    help="Fit a two-site LH model to concentration traces, emitting an uncertainty ensemble.",
+    epilog=(
+        "Template implementation. `tcat-tools show tcat-fit` prints the declared\n"
+        "interface this is built against."
+    ),
+    run=_run,
+    min_inputs=1,
+    add_arguments=_add_arguments,
+    hashed_parameters=_hashed_parameters,
+    default_durability="durable",
+    notes="tcat-tool-spoke-template. Toy solver; see science.py.",
+)
+
+main = entry_point(TOOL)

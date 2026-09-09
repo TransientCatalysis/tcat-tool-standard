@@ -1,0 +1,69 @@
+"""The science, tested independently of the contract.
+
+Possible because `science.py` imports nothing from the SDK. That independence is
+what makes these tests fast, runnable without a store, and meaningful -- and it is
+why the layout separates the two.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from tcat_spoke_example import science
+
+
+@pytest.fixture
+def synthetic():
+    t = [i * 0.05 for i in range(400)]
+    inlet = [0.02 if (i // 40) % 2 else 0.005 for i in range(400)]
+    truth = {"log10_k_ads": -0.8, "log10_k_des": -1.4, "log10_k_rxn": 0.2}
+    return t, inlet, truth
+
+
+def test_the_forward_solve_produces_a_bounded_trace(synthetic):
+    t, inlet, truth = synthetic
+    trace = science.simulate(truth, t, inlet)
+    assert len(trace) == len(t)
+    assert all(0.0 <= v <= 1.0 for v in trace.values["theta_a"]), "coverage must stay physical"
+    assert all(v >= 0.0 for v in trace.values["rate"]), "a rate cannot be negative"
+
+
+def test_the_trace_responds_to_the_inlet(synthetic):
+    """A model that ignores its forcing would fit anything and mean nothing."""
+    t, inlet, truth = synthetic
+    varying = science.simulate(truth, t, inlet)
+    constant = science.simulate(truth, t, [0.005] * len(t))
+    assert varying.values["rate"] != constant.values["rate"]
+
+
+def test_the_fit_returns_a_sample_not_just_an_optimum(synthetic):
+    """The contract's requirement, and not a formality: a covariance matrix
+    discards the correlation structure experiment design needs."""
+    t, inlet, truth = synthetic
+    observed = science.simulate(truth, t, inlet)
+    point, samples = science.fit(observed, inlet, seed=0, n_samples=50)
+
+    assert set(point) == {"log10_k_ads", "log10_k_des", "log10_k_rxn"}
+    assert len(samples) == 50
+    assert all(len(row) == 3 for row in samples)
+
+
+def test_the_fit_is_reproducible_given_a_seed(synthetic):
+    """An unseeded ensemble changes the artifact's bytes while its id stays the
+    same, which breaks content addressing's central promise."""
+    t, inlet, truth = synthetic
+    observed = science.simulate(truth, t, inlet)
+    first = science.fit(observed, inlet, seed=7, n_samples=20)
+    second = science.fit(observed, inlet, seed=7, n_samples=20)
+    assert first == second
+
+
+def test_the_fit_improves_on_its_starting_point(synthetic):
+    """A weak assertion on purpose. The solver here is a toy coordinate descent;
+    asserting parameter recovery would be asserting something the template does
+    not deliver, and a test that overclaims is worse than one that underclaims."""
+    t, inlet, truth = synthetic
+    observed = science.simulate(truth, t, inlet)
+    start = {"log10_k_ads": -1.0, "log10_k_des": -1.5, "log10_k_rxn": 0.0}
+    point, _ = science.fit(observed, inlet, initial=start, seed=0, n_samples=5)
+    assert point != start, "the optimiser did not move at all"

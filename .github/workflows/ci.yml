@@ -38,30 +38,8 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Check out the data standard's example documents
-        # Installing the package is NOT enough: `examples/` is not package data,
-        # and the worked example reads it so that there is one synthetic dataset
-        # in the project rather than two that can disagree. Without this the
-        # worked-example tests skip, and they are the only end-to-end coverage
-        # this repository has.
-        uses: actions/checkout@v4
-        with:
-          repository: TransientCatalysis/tcat-data-standard
-          ref: main
-          path: _tcat-data-standard
-
       - name: Test
         run: python -m pytest -q
-
-      - name: The worked-example tests actually ran
-        # The skip above is for a human who cloned one repository. Here it would
-        # mean the end-to-end tests silently stopped running, which is worse than
-        # a red build -- so assert they did not skip.
-        run: |
-          python -m pytest -q tests/test_worked_example.py -rs 2>&1 | tee /tmp/we.txt
-          if grep -q "skipped" /tmp/we.txt; then
-            echo "::error::the worked-example tests skipped; TCAT_STANDARD_EXAMPLES is wrong"
-            exit 1
-          fi
 
       - name: Every declaration validates and cross-references
         # The check a per-file validation cannot make: a parameter naming a
@@ -119,8 +97,6 @@ jobs:
             exit 1
           fi
 
-      - name: The worked example runs
-        run: python examples/worked_example.py
 
       - name: The version tracks the code
         # `if a change alters what a tool outputs, it needs a new version` --

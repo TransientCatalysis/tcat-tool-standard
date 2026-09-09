@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tcat-tool-standard"
-version = "0.5.2"
+version = "0.6.0"
 description = "Analysis hub for transient kinetics: the tool contract, machine-readable tool declarations, capability registries, a conformance checker, and an optional reference SDK. Implementations live in analysis spokes."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -56,7 +56,7 @@ where = ["src"]
 # and tcat-conform work from a wheel. Same reasoning as the data standard's schema
 # tree: a contract that only exists in a source checkout stops being consulted.
 [tool.setuptools.package-data]
-tcat_tool = ["declarations/VERSION", "declarations/**/*.json"]
+tcat_tool = ["declarations/VERSION", "declarations/**/*.json", "scaffold/**/*", "scaffold/**/*.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

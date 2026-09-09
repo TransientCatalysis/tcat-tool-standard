@@ -3,7 +3,7 @@
 > ### New here?
 >
 > **Never seen this before?** Start with
-> [`examples/tutorial_01_the_pipeline.ipynb`](examples/tutorial_01_the_pipeline.ipynb)
+> [`tcat-campaign-standard/examples/tutorial_01_the_pipeline.ipynb`](https://github.com/TransientCatalysis/tcat-campaign-standard/blob/main/examples/tutorial_01_the_pipeline.ipynb)
 > — twenty minutes, runs on your laptop with synthetic data and no credentials,
 > and ends by breaking a calibration on purpose so you can watch the system name
 > every result that just went stale. That is the argument for all of this.
@@ -122,14 +122,13 @@ Start from [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tc
 | `src/tcat_tool/declarations/capabilities/` | the names that get hashed — models, criteria, interpolation rules, converters, protocols, uncertainty methods, sensor models |
 | `src/tcat_tool/conform.py` | the conformance checker |
 | `src/tcat_tool/sdk/` | **optional** reference implementation: `Tool`, the store, provenance, ids, the ensemble container, calibration interpolation |
-| `examples/worked_example.py` | the whole pipeline on synthetic data through the real contract, with toy bodies |
 | **[`PROMOTION.md`](PROMOTION.md)** | how a spoke gets connected. One gate, and a free playground. |
 | **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `cqbax` — candidate spokes |
 
 ## See it work
 
 ```bash
-python examples/worked_example.py
+tcat-spoke init --kind tool <dir>   # the skeleton this standard ships
 ```
 
 Runs the whole pipeline on synthetic data using the **real** contract, store, provenance writer, and chain printer, with toy tool bodies. It prints the chain back to raw including the calibration, demonstrates that re-running recomputes nothing, and answers "what went stale" after a calibration revision.

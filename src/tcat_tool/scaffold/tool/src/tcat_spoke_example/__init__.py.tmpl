@@ -1,0 +1,17 @@
+"""[SPOKE NAME] -- an analysis spoke.
+
+Three shapes, all legitimate:
+
+    science.py   the actual work, with NO contract awareness. Testable, reusable,
+                 callable from a notebook.
+    tool.py      greenfield: a conforming CLI, a thin shell over science.py
+    wrap.py      wrapping: a conforming CLI over an existing external command
+
+The separation between `science.py` and the two shells is the load-bearing part of
+the layout. If a `RunContext` or an artifact id appears in `science.py`, the shell
+has leaked and the science has become hard to test.
+
+See also `sandbox/`, which is code deliberately not connected to anything.
+"""
+
+__version__ = "0.1.0"

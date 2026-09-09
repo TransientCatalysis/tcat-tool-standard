@@ -36,7 +36,7 @@ from pathlib import Path
 #                     identity asks about the tool's and its libraries' PACKAGE
 #                     directories -- uncommitted code makes an artifact ephemeral;
 #                     a modified notebook or README elsewhere in the repo does not.
-__version__ = "0.5.2"
+__version__ = "0.6.0"
 
 
 @functools.lru_cache(maxsize=None)

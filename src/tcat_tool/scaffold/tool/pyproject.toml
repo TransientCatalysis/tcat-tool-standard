@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tcat-spoke-example"
+version = "0.1.0"
+description = "REPLACE -- what this spoke implements, in one line."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+# Placeholders that are still VALID, so the template installs and `tcat-conform`
+# runs before anyone has edited anything. A template you have to fix before you
+# can try it is a template people abandon at step one.
+authors = [{ name = "REPLACE ME", email = "replace-me@example.com" }]
+
+# The analysis hub, for the SDK and the declarations. A spoke that conforms
+# WITHOUT the SDK -- a Rust binary, a MATLAB wrapper -- does not need this at all,
+# and tcat-conform cannot tell the difference. The SDK is a convenience.
+dependencies = [
+    "tcat-tool-standard>=0.1",
+]
+
+[project.optional-dependencies]
+# Your numerics go here, not in the hub. That is the whole point of the split: the
+# hub stays installable with two pure-Python dependencies so a login node, a CI
+# runner, and a data-producing lab can all read the contract, while a spoke pulls
+# in whatever it actually needs.
+fit = ["numpy", "scipy"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+# Name the command after the tool you implement. Since Stage 2 (2026-09-09) a
+# spoke is ONE CLI: the canonical implementation of a declared tool -- the
+# repository named in the hub declaration -- claims the bare name (`tcat-fit`),
+# and a competing implementation takes a suffix (`tcat-fit-<lab>`) and registers
+# beside it in the declaration's `implementations`. Two spokes must never claim
+# one name: install order would decide the winner.
+#
+# tcat-conform takes --as to say which declaration you are implementing.
+tcat-fit-example = "tcat_spoke_example.tool:main"
+# tcat-fit-legacy = "tcat_spoke_example.wrap:main"
+
+[project.urls]
+Homepage = "https://github.com/TransientCatalysis/REPLACE"
+"Analysis hub" = "https://github.com/TransientCatalysis/tcat-tool-standard"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+# `sandbox/` is deliberately outside src/ and therefore never packaged. A
+# half-finished idea must not become an installed dependency of something that
+# ships.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "conformance: runs tcat-conform against the installed command",
+]

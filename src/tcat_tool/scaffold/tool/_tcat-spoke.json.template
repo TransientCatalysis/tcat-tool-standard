@@ -1,0 +1,46 @@
+{
+  "$comment": [
+    "The spoke manifest. `tcat-spoke init` writes this FOR you -- run that",
+    "rather than editing this by hand, and delete this file once it has.",
+    "",
+    "Analysis spokes had no manifest before standard 0.2.0, which is why they",
+    "had nowhere to record who owned them. `kind` is what makes one manifest",
+    "serve both sides."
+  ],
+
+  "standard_version": "0.2.0",
+  "spoke_id": "REPLACE",
+  "kind": "analysis",
+  "name": "REPLACE",
+
+  "stewards": [
+    { "name": "REPLACE", "institution": "REPLACE", "role": "analysis_owner",
+      "github": "REPLACE", "orcid": "REPLACE" }
+  ],
+  "$comment_stewards": [
+    "THE ONLY BLOCK HERE WITH A CONSEQUENCE OUTSIDE THE VALIDATOR.",
+    ".github/CODEOWNERS is GENERATED from it, so a github handle here is a real",
+    "repository permission and a typo is a wrong one. Run",
+    "`tcat-spoke codeowners` after any change; CI checks the two agree.",
+    "",
+    "Roles: analysis_owner | data_steward | instrument_owner | pi.",
+    "If this spoke implements a SENSOR MODEL, name the instrument_owner too --",
+    "PROMOTION.md gives sensor models a tighter gate, reviewed by whoever owns",
+    "the instrument rather than by whoever is available."
+  ],
+
+  "maturity": { "rung": "sandbox" },
+  "$comment_maturity": [
+    "How much weight someone else may put on what this spoke PRODUCES. Distinct",
+    "from the hub's `implementations[].status`, which says whether the CODE is",
+    "wired to the contract -- `sandbox` there means not connected yet, and the",
+    "two are set independently.",
+    "",
+    "`sandbox` is the honest answer while you are finding the interface, and",
+    "CONTRACT.md 10 is explicit that it is not a lesser option: connecting",
+    "before the interface is obvious means guessing it, and a guessed interface",
+    "is expensive because it looks finished."
+  ],
+
+  "notes": "REPLACE -- what this spoke does, and which declared tools it implements."
+}

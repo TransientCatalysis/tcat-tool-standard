@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — 2026-09-09
+
+- **The tool-spoke skeleton ships here** (`tcat_tool/scaffold/tool`, materialised by `tcat-spoke init --kind tool`); `tcat-tool-spoke-template` is retired.
+- **The tutorials moved to `tcat-campaign-standard`**, where they run on the notebook kit every campaign uses and can describe the whole stack; `examples/` here is gone, with the toy tools and their tests.
+
 ## 0.5.2 — 2026-09-09
 
 `build_record` without a `git_sha_value` records the sha of the SDK's own package directory,

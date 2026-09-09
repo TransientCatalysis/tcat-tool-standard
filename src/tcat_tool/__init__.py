@@ -71,3 +71,9 @@ __all__ = [
     "tools",
     "__version__",
 ]
+
+
+def scaffold_dir():
+    """Where the tool-spoke skeleton ships (`tcat-spoke init --kind tool` materialises it)."""
+    from pathlib import Path
+    return Path(__file__).resolve().parent / "scaffold" / "tool"

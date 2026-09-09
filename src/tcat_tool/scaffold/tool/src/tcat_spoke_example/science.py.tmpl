@@ -1,0 +1,133 @@
+"""The actual work. Knows nothing about the tool contract.
+
+That independence is the point of the layout, not an accident. The science should
+be testable, reusable, and callable from a notebook with no contract machinery in
+the way; the contract lives in a thin shell around it (``tool.py``).
+
+If a ``RunContext`` or an artifact id ever appears in this file, the shell has
+leaked and the science has become hard to test.
+
+What is here is a toy: a two-site Langmuir-Hinshelwood forward solve and a
+least-squares fit, in enough detail to be a real example and not enough to be
+science. Replace it.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+
+@dataclass
+class Trace:
+    """A concentration trace. Deliberately a plain container.
+
+    Units are the caller's responsibility to have got right, which is exactly why
+    the data standard requires them per channel: by the time data reaches a solver
+    it is bare numbers, and the units have to have been checked upstream.
+    """
+
+    t: list[float]
+    values: dict[str, list[float]]
+
+    def __len__(self) -> int:
+        return len(self.t)
+
+
+def simulate(
+    params: dict[str, float],
+    t: list[float],
+    inlet: list[float],
+    *,
+    rtol: float = 1e-8,
+) -> Trace:
+    """Forward solve. A toy two-site LH model, integrated explicitly.
+
+    Explicit Euler on a stiff problem is wrong, and it is wrong on purpose: a
+    template that shipped a real stiff integrator would invite people to trust it.
+    The real thing needs an implicit solver -- see the `models` capability registry
+    in the hub for what a real implementation owes, including honest
+    identifiability reporting.
+
+    ``params`` are log10 rate constants, because rate constants span many decades
+    and fitting them linearly wastes the optimiser's step budget and reports
+    meaningless uncertainties.
+    """
+    k_ads = 10.0 ** params["log10_k_ads"]
+    k_des = 10.0 ** params["log10_k_des"]
+    k_rxn = 10.0 ** params["log10_k_rxn"]
+
+    theta_a = theta_b = 0.0
+    rate: list[float] = []
+    coverage_a: list[float] = []
+
+    for i in range(len(t)):
+        dt = (t[i] - t[i - 1]) if i else (t[1] - t[0] if len(t) > 1 else 1.0)
+        p = inlet[i]
+        surface = k_rxn * theta_a * theta_b
+        d_a = k_ads * p * (1.0 - theta_a) - k_des * theta_a - surface
+        d_b = k_ads * 0.5 * (1.0 - theta_b) - k_des * theta_b - surface
+        theta_a = min(max(theta_a + d_a * dt, 0.0), 1.0)
+        theta_b = min(max(theta_b + d_b * dt, 0.0), 1.0)
+        rate.append(k_rxn * theta_a * theta_b)
+        coverage_a.append(theta_a)
+
+    return Trace(t=list(t), values={"rate": rate, "theta_a": coverage_a})
+
+
+def fit(
+    observed: Trace,
+    inlet: list[float],
+    *,
+    initial: dict[str, float] | None = None,
+    solver: str = "nelder-mead",
+    rtol: float = 1e-8,
+    seed: int | None = None,
+    n_samples: int = 200,
+) -> tuple[dict[str, float], list[list[float]]]:
+    """Fit, and return (point estimate, samples).
+
+    Returns a SAMPLE alongside the optimum, not just the optimum. That is the
+    contract's requirement and it is not a formality: a covariance matrix discards
+    the correlation structure that experiment design needs, and design is the
+    point of the next phase. Even a maximum-likelihood fit owes an ensemble.
+
+    The sampling here is a crude jitter around the optimum -- a stand-in for a
+    Laplace approximation or a bootstrap. See the `uncertainty-methods` registry
+    for what each real method owes, including the trap that naive point resampling
+    of an autocorrelated PRBS trace produces cheerfully tight, meaningless
+    intervals.
+    """
+    import random
+
+    names = ["log10_k_ads", "log10_k_des", "log10_k_rxn"]
+    current = dict(initial or {"log10_k_ads": -1.0, "log10_k_des": -1.5, "log10_k_rxn": 0.0})
+
+    def residual(params: dict[str, float]) -> float:
+        predicted = simulate(params, observed.t, inlet, rtol=rtol)
+        target = observed.values["rate"]
+        return math.sqrt(
+            sum((a - b) ** 2 for a, b in zip(predicted.values["rate"], target))
+            / max(len(target), 1)
+        )
+
+    # Coordinate descent. Adequate for a template, inadequate for anything else.
+    best = residual(current)
+    for _ in range(40):
+        improved = False
+        for name in names:
+            for step in (0.2, -0.2, 0.05, -0.05):
+                trial = dict(current, **{name: current[name] + step})
+                score = residual(trial)
+                if score < best:
+                    current, best, improved = trial, score, True
+        if not improved:
+            break
+
+    rng = random.Random(seed if seed is not None else 0)
+    spread = max(best, 1e-6)
+    samples = [
+        [current[n] + rng.gauss(0.0, 0.05 * (1.0 + spread)) for n in names]
+        for _ in range(n_samples)
+    ]
+    return current, samples

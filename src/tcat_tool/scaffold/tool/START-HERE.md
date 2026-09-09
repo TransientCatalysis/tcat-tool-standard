@@ -1,0 +1,140 @@
+# Start here
+
+**You have code that works. This gives it an interface other people's code can
+call, without you rewriting how it works.**
+
+You do not have to do that today. Read the next section before deciding.
+
+---
+
+## The honest first question: should you connect anything yet?
+
+There are three ways in, and **the cheapest one is often correct**:
+
+| You have | Start with | Effort |
+|---|---|---|
+| An idea, or code that half works | `sandbox/` | none |
+| A working script, CLI, or MATLAB function | `src/.../wrap.py` | hours |
+| Nothing yet, and you are writing new code | `src/.../tool.py` | hours |
+
+If you cannot answer these three without hedging, **stay in the sandbox**:
+
+1. **What does it consume?** A document kind and a layer — not "a CSV like the
+   one Rob sent".
+2. **What does it emit?** Something that validates against a schema.
+3. **Which parameters change the answer?** Those become the hashed ones, and
+   getting that list wrong is the one mistake that corrupts the cache silently.
+
+Starting in the sandbox is not a lesser option, and this is not politeness.
+Connecting before the interface is obvious means **guessing** it, and a guessed
+interface is expensive precisely because it looks finished. A notebook that
+reveals a method works is worth more than a conforming tool that does the wrong
+thing.
+
+`sandbox/explore.py` says the same thing at more length, in the place you will be
+when the question matters.
+
+---
+
+## 1. Make the repository
+
+One command, from the tool standard's package (there is no template repository to clone):
+
+```bash
+tcat-spoke init --kind tool <your-repo>
+```
+
+It writes the whole skeleton, renames the example package after your spoke, and asks who is answerable for it.
+
+Name it whatever you like — per method, per back-end, per student, per lab.
+Nothing joins on a spoke's name.
+
+## 2. Run one command
+
+```bash
+pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git"
+tcat-spoke init
+```
+
+It writes the manifest, generates `.github/CODEOWNERS` from the stewards you
+name, fills in `CITATION.cff`, and clears the template placeholders.
+
+Say **`sandbox`** for maturity. It is almost certainly true, and it is the answer
+that costs you nothing later.
+
+## Work disconnected while you are still finding out
+
+Use `sandbox/`, or a scratch store (`--store /tmp/mine`), until you believe the
+numbers. **The store is a shared resource too** — a registry full of results
+nobody stands behind is as bad as no registry.
+
+You get one guarantee for free: a **dirty working tree can only mint `ephemeral`
+artifacts**, which are never registered and never synced. So uncommitted code
+cannot pollute anything, whatever you run. `PROMOTION.md` has the four levels.
+
+## 3. Put the science somewhere it can be called
+
+Recommended, not required: put the actual work in a module that **imports nothing
+from the SDK**, and keep the contract in a thin shell around it.
+
+Science that only runs through a CLI cannot be called from a notebook, cannot be
+unit-tested without a store, and cannot be reused by the next tool. `science.py`
+and `tool.py` in this template are that split, made concrete.
+
+## 4. See what you are building against
+
+```bash
+pip install "git+https://github.com/TransientCatalysis/tcat-tool-standard.git"
+tcat-tools list                # what interfaces exist
+tcat-tools show tcat-fit       # inputs, outputs, and which parameters are hashed
+```
+
+Read the `when_not_to_use` line. It is the half that gets skipped and it is the
+half that matters.
+
+## 5. Check yourself against the contract
+
+```bash
+tcat-conform <your-command> --as tcat-fit
+```
+
+Black-box: it runs your command and inspects the behaviour, never imports it. So
+a Rust or MATLAB tool is checked exactly the same way, and "conforms" is a fact
+rather than a claim.
+
+**Name your command `tcat-fit-<yourspoke>`, not `tcat-fit`.** Two installed
+spokes would fight over the bare name and which one won would depend on install
+order.
+
+---
+
+## The one thing that is not optional
+
+If a parameter changes your tool's output, it must be **hashed**, and the
+declaration must say so.
+
+Otherwise the cache returns a stale artifact under an id that looks correct —
+silently, forever, at every institution. Nothing else here fails as badly,
+because nothing else fails without an error.
+
+`tcat-conform` catches the common cases. The declaration is where the judgement
+is reviewable.
+
+---
+
+## Then what
+
+- `SPOKE-SETUP.md` is the full checklist, including declaring yourself in the hub
+  so `tcat-tools` shows your spoke and nobody duplicates it.
+- Declare yourself even while you are in the sandbox — that is the whole
+  obligation at this stage, and it is what stops two people writing the same
+  thing.
+- The worked example is
+  [`tcat-campaign-coox`](https://github.com/TransientCatalysis/tcat-campaign-coox):
+  six conforming commands on a real campaign.
+
+## If you get stuck
+
+Open an issue. A conformance failure you cannot read is a bug in the checker —
+"a checker nobody can read gets worked around, and then the gate stops meaning
+anything."

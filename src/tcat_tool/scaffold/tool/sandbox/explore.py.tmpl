@@ -1,0 +1,44 @@
+"""SANDBOX: code that is not connected to anything, and does not have to be.
+
+No CLI, no contract, no review, no CI. This directory exists so there is an
+obvious place for the work that comes before anyone knows what the interface
+should be -- which is most of the work, most of the time.
+
+A notebook that reveals a method works is worth more than a conforming tool that
+does the wrong thing. Connecting early means guessing the interface, and a guessed
+interface is expensive precisely because it looks finished.
+
+When to connect
+---------------
+When you can answer three questions without hedging:
+
+  1. What does it consume? A document kind and a layer, not "a CSV like Rob's".
+  2. What does it emit? A schema it validates against.
+  3. Which parameters change the answer? Those become the hashed ones, and getting
+     that list wrong is the one mistake that corrupts the cache silently.
+
+Until then, declare it in the hub as `status: sandbox` so it is discoverable, and
+leave it alone. `tcat-tools capabilities models` shows what is declared and what
+implements it.
+
+Nothing here is imported by the package. It is not tested, not packaged, and not
+installed. That is the point: `pyproject.toml` deliberately excludes it, so a
+half-finished idea cannot accidentally become a dependency of something that ships.
+"""
+
+from __future__ import annotations
+
+
+def try_a_thing(trace, *, cheat_factor: float = 1.0):
+    """Whatever you like. Nobody is reviewing this.
+
+    The example is deliberately silly to make the point that it does not matter.
+    Real sandbox code is a half-written solver, a plotting script, a comparison
+    against someone else's published numbers -- none of which should have to
+    justify itself to a contract.
+    """
+    return [v * cheat_factor for v in trace]
+
+
+if __name__ == "__main__":
+    print(try_a_thing([1.0, 2.0, 3.0], cheat_factor=2.0))

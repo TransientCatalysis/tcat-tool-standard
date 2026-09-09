@@ -1,0 +1,171 @@
+"""WRAPPING: an adapter presenting the declared interface around an existing tool.
+
+The likely route for `pounce`, `discopt`, and `cqbax`, and for any MATLAB script
+that already works. The adapter carries the contract obligations; the wrapped tool
+carries the science, unchanged.
+
+The division of labour is the useful part:
+
+    adapter          argument shape, id hashing, cache check, atomic commit,
+                     provenance, stdout purity
+    wrapped tool     the actual computation, untouched
+
+Nothing here requires the wrapped tool to know the contract exists. It does not
+have to be Python, does not have to be installable, and does not have to be
+modified -- which is what makes this route cheap enough to actually take.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+
+from . import __version__
+from tcat_tool.sdk.contract import RunContext, Tool, ToolError, entry_point
+
+#: The command being wrapped. Real spokes name a real executable.
+WRAPPED = "legacy-kinetic-fit"
+
+
+def _add_arguments(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--model", default="lh-two-site")
+    p.add_argument("--method", default="bootstrap")
+    p.add_argument("--legacy-config", default=None,
+                   help="config file passed straight through to the wrapped tool")
+
+
+def _hashed_parameters(args, params: dict) -> dict:
+    """Hash the wrapped tool's inputs, including its config BY CONTENT.
+
+    Hashing the config path would be wrong: the same config from two working
+    directories would produce two ids, and the cross-site cache would never hit.
+    Hashing its contents is what makes the id describe the computation rather than
+    the filesystem.
+    """
+    from pathlib import Path
+
+    out = dict(params)
+    out.setdefault("model", args.model)
+    out.setdefault("method", args.method)
+
+    if args.legacy_config:
+        config = Path(args.legacy_config)
+        if config.is_file():
+            from tcat_data import sha256_file
+
+            out["legacy_config_sha256"] = sha256_file(config)
+        else:
+            raise ToolError(f"--legacy-config {config} does not exist")
+
+    # The wrapped tool's own version belongs in the hash: upgrading it changes the
+    # answer, and the artifact should say which version produced it.
+    out["wrapped_version"] = _wrapped_version()
+    return out
+
+
+def _wrapped_version() -> str:
+    """Ask the wrapped tool what it is. `unknown` is honest and hashes fine."""
+    if shutil.which(WRAPPED) is None:
+        return "unavailable"
+    try:
+        done = subprocess.run(
+            [WRAPPED, "--version"], capture_output=True, text=True, timeout=10, check=False
+        )
+        return done.stdout.strip() or done.stderr.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _run(ctx: RunContext) -> None:
+    """Invoke the wrapped tool, then translate its output into an artifact.
+
+    Two things the adapter owes:
+
+    1. Everything the wrapped tool prints goes to STDERR. Legacy scientific tools
+       are chatty on stdout, and one stray line breaks every pipeline that
+       captures the artifact id with $(...). Capturing and re-emitting is the whole
+       trick.
+
+    2. Its output is translated into a schema-valid artifact. A wrapper that
+       committed the legacy format verbatim would put an unvalidatable blob in the
+       store under a valid id, which is worse than not wrapping it at all.
+    """
+    if shutil.which(WRAPPED) is None:
+        raise ToolError(
+            f"{WRAPPED!r} is not installed. This is the template's wrapping example; "
+            f"point WRAPPED at a real command, or start from tool.py instead."
+        )
+
+    signal = ctx.input_path(0)
+    ctx.log(f"invoking {WRAPPED} on {signal.name}")
+
+    done = subprocess.run(
+        [WRAPPED, "--input", str(signal), "--out", str(ctx.workdir / "legacy-output.json")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    # Re-emit on stderr. Never let a wrapped tool near stdout.
+    for line in (done.stdout + done.stderr).splitlines():
+        ctx.log(f"  {WRAPPED}: {line}")
+
+    if done.returncode != 0:
+        raise ToolError(f"{WRAPPED} exited {done.returncode}")
+
+    _translate(ctx)
+
+
+def _translate(ctx: RunContext) -> None:
+    """Legacy output -> a schema-valid ensemble.
+
+    The adapter's real work, and where the effort actually goes. A legacy tool
+    reporting a covariance matrix and no sample has to be persuaded to emit one --
+    by bootstrapping it, or by sampling the reported covariance and SAYING SO in
+    `method`, so nobody reads a Gaussian approximation as a posterior.
+    """
+    from tcat_tool.sdk.ensemble import Ensemble
+
+    legacy = json.loads((ctx.workdir / "legacy-output.json").read_text(encoding="utf-8"))
+
+    Ensemble(
+        method=ctx.parameters.get("method", "bootstrap"),
+        parameter_names=list(legacy["parameter_names"]),
+        parameter_units=legacy.get("parameter_units"),
+        parameter_transform=legacy.get("parameter_transform", "none"),
+        point_estimate=list(legacy["point_estimate"]),
+        samples=[list(row) for row in legacy["samples"]],
+        notes=(
+            f"Translated from {WRAPPED} {ctx.parameters.get('wrapped_version')} by the "
+            f"analysis-spoke wrapper. Check `method` against what the wrapped tool "
+            f"actually did before trusting it as a posterior."
+        ),
+    ).write(ctx.workdir)
+
+    # The legacy file stays in the artifact. It is the audit trail for the
+    # translation, and it costs almost nothing.
+    ctx.log("translated legacy output into a schema-valid ensemble")
+
+
+TOOL = Tool(
+    # Hashed into every artifact this tool mints. Bump `version` when a
+    # change alters what the tool OUTPUTS -- that is what makes older
+    # artifacts stale instead of silently reused.
+    spoke="REPLACE-spoke-name",
+    version=__version__,
+    name="tcat-fit",
+    prefix="fit",
+    help=f"Conforming wrapper around {WRAPPED}.",
+    epilog="Wrapping example. Point WRAPPED at a real command to use it.",
+    run=_run,
+    min_inputs=1,
+    add_arguments=_add_arguments,
+    hashed_parameters=_hashed_parameters,
+    default_durability="durable",
+    notes=f"Wrapper around {WRAPPED}.",
+)
+
+main = entry_point(TOOL)
