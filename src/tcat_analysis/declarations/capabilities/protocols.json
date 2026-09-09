@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.1.0",
+  "contract_version": "0.2.0",
   "registry": "protocols",
   "description": "Named perturbation protocols. A candidate or executed experiment is a named protocol plus its parameters -- never a raw time series.\n\nTransient experiments make the design space a function space rather than a vector, since one of the tunable knobs is when transients fire. The saving grace is that the general case is almost never needed: real transient experiments are parameterised, so the parameterisation is the representation. Each protocol declares its own parameter space, enforced by the data standard's protocol schema.",
   "hashed": true,

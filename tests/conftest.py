@@ -30,7 +30,7 @@ def committed(store):
     with store.staging() as work:
         (work / "data.csv").write_text("time_s,m44\n0.0,1.2e-9\n", encoding="utf-8")
         prov.write_record(
-            prov.build_record(
+            prov.build_record(tool_version="0.0.0",
                 artifact_id=aid,
                 tool_name="tcat-ingest",
                 inputs=[],

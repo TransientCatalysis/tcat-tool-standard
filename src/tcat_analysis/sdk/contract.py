@@ -211,6 +211,14 @@ class Tool:
     corrected CO-oxidation numbers only appeared against a FRESH store."""
 
     version: str = ""
+    #: The tcat-* LIBRARY packages this tool imports (by import name, e.g.
+    #: ``("tcat_kinetics",)``). Their installed source digests are folded into this
+    #: tool's identity, so a fix in a library re-hashes every tool that lists it
+    #: -- which is correct, their outputs changed -- and nothing else. Declared
+    #: rather than discovered: a runtime import walk misses lazy imports and sees
+    #: whatever else the process loaded. A spoke asserts declared >= measured in
+    #: its own tests (``tcat_analysis.sdk.identity.import_closure`` measures it).
+    libraries: tuple[str, ...] = ()
     """The implementing package's own version, e.g. `tcat_coox.__version__`.
 
     NOT the hub's. Hashed via `tool_version`, so bumping it is what makes older
@@ -292,8 +300,10 @@ class Tool:
         # stale, so it is the one worth printing.
         p.add_argument(
             "--version", action="version",
-            version=f"{self.name} {self.version} ({self.spoke}, "
-                    f"tcat-analysis {__version__})",
+            version=f"{self.name} {self.tool_version} ({self.spoke}"
+                    + "".join(f"; {e['name']} {e['version']}+{e['digest'][:8]}"
+                              for e in self.identity.libraries_record())
+                    + f"; tcat-analysis {__version__})",
         )
         if self.add_arguments:
             self.add_arguments(p)
@@ -302,6 +312,21 @@ class Tool:
     # -- plumbing ---------------------------------------------------------
 
     def __post_init__(self) -> None:
+        # Where this Tool is DEFINED, captured from the constructing frame. The
+        # identity digest is taken over that module's package (or that file),
+        # not over `run`: a stub (`run=None`) declared beside its implementation
+        # must plan the same id the implementation mints, or `--dry-run` cannot
+        # stage a pipeline. Dataclass-generated __init__ frames report "<string>";
+        # skip those and this file to reach the caller.
+        # Skip frames belonging to THIS module -- the dataclass-generated __init__
+        # runs with this module's globals (its code object says "<string>"), so the
+        # module name is the reliable test, and a `python -c` caller, whose
+        # filename is also "<string>", is correctly kept.
+        frame = sys._getframe(1)
+        while frame is not None and frame.f_globals.get("__name__") == __name__:
+            frame = frame.f_back
+        if frame is not None:
+            self.__dict__["_defined_in"] = (frame.f_globals.get("__name__", ""), frame.f_code.co_filename)
         # Required rather than defaulted, so that omitting them is impossible
         # rather than merely discouraged. A default here would silently restore
         # the collision and the stale-cache bug for any tool that forgot.
@@ -314,14 +339,32 @@ class Tool:
             )
 
     @property
+    def identity(self):
+        """The code that ran, derived from the source: see ``sdk.identity``."""
+        from .identity import ToolIdentity
+
+        cached = self.__dict__.get("_identity")
+        if cached is None:
+            cached = ToolIdentity.of(self)
+            self.__dict__["_identity"] = cached
+        return cached
+
+    @property
     def tool_version(self) -> str:
         """What gets hashed, and what provenance records as the tool's version.
 
-        `<spoke>@<version>` rather than a bare number: the version alone is not
-        unique across spokes, and the pair is exactly what identifies the code
-        that ran. The data standard's hash rule is untouched -- this only makes
-        the value it hashes specific enough to mean something."""
-        return f"{self.spoke}@{self.version}"
+        `<version>+<digest8>`: the CONTRACT version a human maintains, plus the
+        first eight hex of a digest derived from the tool's own source and the
+        source of every library it declares, with docstrings and comments
+        stripped. A code change anywhere in that closure moves the id; a comment
+        does not; two working trees with different source cannot mint one id;
+        and nobody bumps a version for a bug fix. The spoke is no longer in the
+        string -- the digest already distinguishes two implementations of one
+        declared tool -- and provenance records the spoke beside it.
+
+        The data standard's hash rule is untouched; this only makes the value it
+        hashes describe the code."""
+        return f"{self.version}+{self.identity.digest[:8]}"
 
     def _collect_inputs(self, args: argparse.Namespace) -> list[str]:
         """Gather input ids from flags, and from stdin only when asked explicitly.
@@ -403,14 +446,18 @@ class Tool:
         if requested != "durable":
             return requested
 
-        from ..version import git_sha
-
-        if git_sha() != "dirty":
+        # The tool's OWN repository and each library's -- not the analysis hub's.
+        # Until 2026-09-08 this read the hub, which cannot see a spoke at all, so
+        # a spoke running edited source minted `durable` on the strength of the
+        # hub being clean (CLAUDE.md fragile 48c). `unknown` (a wheel, no git)
+        # does not downgrade: that is exactly when durable is right.
+        dirty = self.identity.dirty_repositories()
+        if not dirty:
             return requested
 
         print(
-            f"{self.name}: working tree is dirty, so this artifact is EPHEMERAL "
-            "rather than durable.\n"
+            f"{self.name}: working tree is dirty ({', '.join(dirty)}), so this "
+            "artifact is EPHEMERAL rather than durable.\n"
             "  Its provenance would record git_sha 'dirty' -- the code behind it "
             "could not be recovered -- so it must not enter a registry or sync "
             "between institutions.\n"
@@ -526,6 +573,9 @@ class Tool:
                 # the code that ran nor anything a reader could act on.
                 tool_version=self.version,
                 spoke=self.spoke or None,
+                source_digest=self.identity.digest,
+                libraries=self.identity.libraries_record(),
+                git_sha_value=self.identity.git_sha(),
                 site=store.site,
                 runtime_s=time.monotonic() - started,
                 notes=self.notes or None,

@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.1.0",
+  "contract_version": "0.2.0",
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
@@ -56,9 +56,9 @@
     {
       "name": "solver",
       "type": "string",
-      "default": "radau",
       "hashed": true,
-      "description": "Stiff ODE integrator. Hashed because for a stiff problem the solver is not incidental to the answer."
+      "description": "The integrator (or, for `collocation-simultaneous`, the estimation method) that evaluates the forward model inside the objective, from the `solvers` registry. Hashed because for a stiff problem the solver is not incidental to the answer. NO DEFAULT: the honest default differs by reactor treatment, and one baked-in name was how the gradientless path came to hash a solver it never read. The previous default here, `radau`, named nothing any implementation accepted.",
+      "capability": "solvers"
     },
     {
       "name": "rtol",

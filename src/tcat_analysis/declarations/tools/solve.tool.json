@@ -1,0 +1,82 @@
+{
+  "contract_version": "0.2.0",
+  "name": "tcat-solve",
+  "prefix": "traj",
+  "summary": "Integrate a mechanism forward at FIXED parameters on measured driving channels, and mint the trajectory with its convergence certificate.",
+  "description": "The forward model as an artifact. Every fitter evaluates this thousands of times inside its objective and never records one; a design criterion simulates it per candidate and discards it; notebook 2 of the CO-oxidation set demonstrates it in-process because no tool exists. The point of minting one is the CERTIFICATE beside it: this project has twice been wrong about a rate constant for reasons that were entirely about integration -- a fixed Newton budget that did not converge, and a first-order scheme with a non-solution region -- and a trajectory that carries its own worst residual or rejected-step count is a trajectory a reader can refuse. It also gives estimability and profile work a cached forward solve to build on rather than re-integrating. Input 0 is the model specification (a `model-spec` artifact, so switching mechanism is `--in <other id>`), then one or more concentration artifacts whose measured channels drive the model. Parameters are the constants (or a fit artifact to take them from), the reactor treatment selected by the spec's `reactor` block, and the hashed integrator.",
+  "inputs": {
+    "min": 2,
+    "roles": [
+      {
+        "role": "model-spec",
+        "accepts": "model-spec",
+        "description": "The mechanism, as an artifact. Position 0."
+      },
+      {
+        "role": "concentrations",
+        "accepts": "dataset",
+        "layer": "derived",
+        "description": "Calibrated mole-fraction channels. The driving species are read from the record; the modelled species are compared to nothing here -- this tool predicts, it does not fit."
+      },
+      {
+        "role": "constants",
+        "accepts": "model",
+        "optional": true,
+        "description": "A fit artifact to take the parameter vector from. Alternatively `--param log10_k=...` supplies it directly, hashed."
+      }
+    ]
+  },
+  "output": {
+    "kind": "other",
+    "quantity_change": "none",
+    "description": "A `trajectory` document: every species' outlet trace on the integration grid, the surface coverages where the reactor treatment has them, the parameter vector used, the integrator and its settings, and the CERTIFICATE -- worst per-step Newton residual for the marching schemes, rejected-step count (or +inf) for the error-controlled one. `other` because the data standard has no `trajectory` kind yet; adding one is the schema change this declaration exists to motivate, and it is recorded as the blocker below."
+  },
+  "parameters": [
+    {
+      "name": "solver",
+      "type": "string",
+      "capability": "solvers",
+      "hashed": true,
+      "description": "The integrator, from the `solvers` registry. Hashed because for a stiff problem the solver is not incidental to the answer. No default: the honest default differs by reactor treatment and one baked-in name was how the gradientless path came to hash a solver it never read."
+    },
+    {
+      "name": "dt",
+      "type": "number",
+      "units": "s",
+      "hashed": true,
+      "description": "Output grid, and the step for the fixed-step schemes."
+    },
+    {
+      "name": "rtol",
+      "type": "number",
+      "hashed": true,
+      "description": "Relative tolerance for the error-controlled integrator. Hashed: it changes the result."
+    },
+    {
+      "name": "log10_k",
+      "type": "string",
+      "hashed": true,
+      "description": "The parameter vector, comma-separated log10 constants including the scale slot, when no fit artifact supplies it. The vector's LENGTH is checked: JAX clamps an out-of-range index rather than raising, and a vector short by the scale slot silently computes a different model (CLAUDE.md fragile 45)."
+    }
+  ],
+  "agent": {
+    "when_to_use": "You need a forward trajectory that somebody else can refuse or reuse: to check whether a reported optimum is a SOLUTION of the equations (read the certificate), to compare two integrators at one parameter vector, to hand a design or estimability step a cached solve, or to show a reader what the model predicts at fixed constants.",
+    "when_not_to_use": "Inside a fit's objective -- the fitter integrates in-process and thousands of artifacts would be noise. To compare against data: that is `tcat-fit`, which owns the objective.",
+    "cost": "seconds",
+    "runs_after": [
+      "tcat-calibrate",
+      "tcat-register-spec",
+      "tcat-fit"
+    ],
+    "runs_before": [
+      "tcat-design",
+      "tcat-profile"
+    ]
+  },
+  "status": "declared",
+  "blocked_on": "A `trajectory` document kind in tcat-data-standard (output validates against nothing today, hence `kind: other`), and extraction of the kinetics library so the tool has one dependency rather than a spoke. The in-process implementation exists in the CO-oxidation campaign's notebook 2 (`examples/build_02_solve.py`) and in `tcat_kinetics` (`integrate.compile_integrator`, `axial.compile_axial_integrator`, `adaptive`); wrapping it is a Stage 2 task once the kind exists.",
+  "implementations": [],
+  "durability_default": "durable",
+  "resumable": false,
+  "notes": "Cost detail: Seconds for the differential reactor; 1-5 s per solve for the bed at 21 nodes and 2 ms; the error-controlled bed is faster at equal accuracy (~3.6x measured) and its cost scales with the tolerance. Runs after: tcat-calibrate (for driving channels) and tcat-register-spec; optionally tcat-fit (for the constants). Runs before: tcat-design when a candidate needs a certified baseline; the profile walk."
+}

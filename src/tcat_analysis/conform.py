@@ -168,6 +168,16 @@ def conform(command: str, declared_as: str | None = None) -> Report:
         version.returncode == 0 and bool(version.stdout.strip() or version.stderr.strip()),
         f"exit {version.returncode}; stdout {version.stdout!r}",
     )
+    # Contract 0.2.0: identity is <version>+<digest8>, and --version is where a
+    # caller (or a campaign pinning its tools) reads it. Checked black-box, so a
+    # Rust or MATLAB tool conforms by printing the same shape.
+    printed = (version.stdout + version.stderr)
+    report.add(
+        "--version prints the identity as <semver>+<8 hex>",
+        bool(re.search(r"\b\d+\.\d+\.\d+\+[0-9a-f]{8}\b", printed)),
+        f"expected e.g. `0.1.0+3b637ab5` in {printed.strip()!r}; the digest is what "
+        "distinguishes this build's artifacts from the last one's",
+    )
 
     help_out = _run([command, "--help"])
     report.add("--help exits 0", help_out.returncode == 0, f"exit {help_out.returncode}")

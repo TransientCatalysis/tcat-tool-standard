@@ -46,9 +46,12 @@ def build_record(
     inputs: Sequence[str],
     parameters: Mapping[str, Any],
     durability: str,
-    tool_version: str = __version__,
+    tool_version: str,
     autonomy_level: str = DEFAULT_AUTONOMY_LEVEL,
     spoke: str | None = None,
+    source_digest: str | None = None,
+    libraries: Sequence[Mapping[str, str]] | None = None,
+    git_sha_value: str | None = None,
     site: str | None = None,
     runtime_s: float | None = None,
     notes: str | None = None,
@@ -67,7 +70,9 @@ def build_record(
         "tool": {
             "name": tool_name,
             "version": tool_version,
-            "git_sha": git_sha(),
+            # The TOOL's repository when the caller says so; the hub's otherwise, which is
+            # what every record before schema 0.3.0 meant by this field.
+            "git_sha": git_sha_value if git_sha_value is not None else git_sha(),
         },
         "inputs": list(inputs),
         "parameters": dict(parameters),
@@ -87,6 +92,13 @@ def build_record(
         # composite string, because a composite would mean relaxing the
         # standard's semver constraint to store something derivable.
         record["tool"]["spoke"] = spoke
+    if source_digest:
+        # IDENTITY, derived from the source: the artifact id hashed
+        # `<version>+<source_digest[:8]>`. Recorded in full so the digest a reader
+        # finds here can be traced to a commit through .tcat-fingerprint.json.
+        record["tool"]["source_digest"] = source_digest
+    if libraries:
+        record["tool"]["libraries"] = [dict(entry) for entry in libraries]
     if site:
         record["site"] = site
     if runtime_s is not None:

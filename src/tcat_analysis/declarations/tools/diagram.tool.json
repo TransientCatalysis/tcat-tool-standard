@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.1.0",
+  "contract_version": "0.2.0",
   "name": "tcat-diagram",
   "prefix": "diag",
   "summary": "Generate, audit, and replay block-flow diagrams derived from provenance records.",

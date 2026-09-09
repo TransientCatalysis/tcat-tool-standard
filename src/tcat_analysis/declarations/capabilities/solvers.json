@@ -1,0 +1,67 @@
+{
+  "contract_version": "0.2.0",
+  "registry": "solvers",
+  "description": "The accepted values of a fitting tool's hashed `solver` parameter: the integrator that evaluates the forward model inside the objective, and -- for one entry -- an estimation method that replaces marching altogether. Every name here is hashed into artifact ids, which is why it is registry data: two spokes minting one name for different procedures would collide on a single id with no error anywhere (PROMOTION.md, capability names). Until 2026-09-08 these names were validated in code against a dictionary in the spoke and appeared in no registry, which fragile 12 forbids.",
+  "hashed": true,
+  "notes": "The `family` says what the name IS. `integrator` entries take constants and return a trajectory; the tool minting the fit owns the objective. `estimation-method` is different in kind -- it returns constants -- and selecting it through a parameter called `solver` is a recorded smell: the honest surface is a separate hashed `method`, and this registry keeps the two families apart so the rename is a mechanical change later. Each entry names the CERTIFICATE its trajectories carry, because the project's admissibility rule (never read an objective without its certificate) is stated per certificate kind: a Newton residual is gated at 1e-6, a rejected-step count is gated on finiteness only.",
+  "entries": [
+    {
+      "name": "backward-euler-damped-20x20",
+      "description": "Fixed-step backward Euler on the differential (gradientless) reactor with 20 projected + 20 damped Newton iterations per step. The default. Converges to ~1e-15 at every B29 temperature and is stable at 60+60, so it is a converged answer rather than a bigger number.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Certificate: worst per-step Newton residual; admissible below 1e-6. The budget is part of the NAME because a budget that did not converge at these constants (6+6) minted trajectories that fit the data better than any solution of the equations, and the optimiser found them (CLAUDE.md fragile 47)."
+    },
+    {
+      "name": "backward-euler-damped-6x6",
+      "description": "The retired 6+6 budget, kept so every artifact minted under it stays reproducible. Not converged at the constants these campaigns fit.",
+      "status": "deprecated",
+      "family": "integrator",
+      "stiff": true,
+      "superseded_by": "backward-euler-damped-20x20",
+      "notes": "Four of five published B29 temperatures under this budget rested on trajectories with residuals 0.04-9.06 against a 1e-6 threshold. Retained, never re-defaulted."
+    },
+    {
+      "name": "backward-euler-damped",
+      "description": "The axially-dispersed bed's marching scheme: Strang split, Crank-Nicolson on the linear transport operator and backward Euler on the stiff surface, node-local and vmapped, with the surface half's Newton budget pinned by name inside the library rather than inherited from a module global.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Certificate: worst per-step Newton residual, admissible below 1e-6; golden certificates 1e-16. First-order in time and carries a non-solution region an optimiser will find at coarse dt (fragile 35), so prefer kvaerno5-diffrax for anything quoted and use this for the fit's inner loop where thousands of trajectories are needed."
+    },
+    {
+      "name": "kvaerno5-diffrax",
+      "description": "The same semi-discrete bed equations under diffrax's Kvaerno5 with error control and forward-mode derivatives. Two tolerances agree to 0.01% where the fixed-step scheme is 0.5-2% off; ~3.6x faster at 21 nodes.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Certificate: REJECTED STEPS, +inf when the solve did not finish; gate on isfinite, not on a threshold. `rtol` is hashed and is the tolerance; `dt` only sets the output grid. Fails soft -- a failed inner solve returns non-finite output rather than raising through jax.pure_callback (fragile 38)."
+    },
+    {
+      "name": "linear-cn-damped",
+      "description": "One linear Crank-Nicolson solve for gas transport plus reaction at fixed coverage, since rates are affine in gas at fixed theta. Removes the surface stability bound but disperses above Courant ~2, so it buys about 1x on this bed.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Measured envelope, not a preference. Kept because the measurement is cited."
+    },
+    {
+      "name": "qss-gas-damped",
+      "description": "Gas eliminated by quasi-steady state. A MEASURED NULL on PRBS data: the 57-100 ms holdup is resolvable phase, 17-75% of range, dt-independent.",
+      "status": "deprecated",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Retained so artifacts minted under it stay explainable. Do not use for these campaigns.",
+      "superseded_by": "backward-euler-damped"
+    },
+    {
+      "name": "collocation-simultaneous",
+      "description": "Radau collocation over graded elements transcribing the same semi-discrete bed -- axial's own transport and gradient matrices as constraint coefficients -- into ONE NLP over states and constants. Conservative closure only; refuses PSU bug-compatibility, closure mechanisms and censored objectives, each with the reason.",
+      "status": "available",
+      "family": "estimation-method",
+      "stiff": true,
+      "notes": "Returns CONSTANTS, not a trajectory, so it is an estimation method wearing an integrator's parameter name. Certificate: worst constraint violation at the solution. A HYBRID and load-bearing (fragile 21): it transcribes only the buffered measured window with its initial state pinned from a marching trajectory, because the startup carries ~0.1 ms surface relaxation layers no affordable element grid resolves. Its L-BFGS Hessian option is a constant of the name, not a knob (fragile 22). Lives in the fitter, not the kinetics library."
+    }
+  ]
+}

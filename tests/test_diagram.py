@@ -40,7 +40,11 @@ def _mint(prefix, name, *, tool_name, inputs, parameters):
 def _commit(store, aid, *, tool_name, inputs, parameters, conforming=True):
     with store.staging() as work:
         (work / "payload.json").write_text("{}", encoding="utf-8")
-        record = prov.build_record(
+        # The LIVE version, as _mint hashes it: the record's version and the
+        # hashed tool_version must be the same string or the round-trip test
+        # compares two different computations.
+        from tcat_analysis.version import __version__
+        record = prov.build_record(tool_version=__version__,
             artifact_id=aid, tool_name=tool_name, inputs=inputs,
             parameters=parameters, durability="durable", site=store.site,
         )
@@ -483,7 +487,7 @@ def test_the_spoke_rides_on_every_block(store, tmp_path):
                 inputs=[], parameters={})
     with store.staging() as work:
         (work / "payload.json").write_text("{}", encoding="utf-8")
-        record = prov.build_record(
+        record = prov.build_record(tool_version="0.0.0",
             artifact_id=aid, tool_name="tcat-calibrate", inputs=[],
             parameters={}, durability="durable", site=store.site,
             spoke="tcat-analysis-coox")

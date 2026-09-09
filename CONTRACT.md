@@ -200,30 +200,60 @@ Granularity is yours: per method, per back-end, per student, per lab, or a monor
 
 > Until 2026-09-02 this paragraph was **false as implemented**. The hash carried the declared name and the *hub's* version, so two spokes implementing `tcat-fit` produced the same id for the same inputs — and, worse, a fix inside a spoke changed nothing the hash could see, so a warm store returned the pre-fix artifact under an id that looked correct. Both are fixed, and the fix re-hashed every artifact in the project.
 
-### If a change alters what a tool outputs, it needs a new version
+### Identity derives from the source; the version is the contract
 
-The spoke's `version` is hashed into every artifact id its tools mint. So bumping
-it is what makes older artifacts **stale** rather than silently reused — and
-forgetting to bump it is invisible, because the store goes on serving pre-change
-results under ids that still look correct.
+Every artifact id hashes the tool's `tool_version`, and since contract 0.2.0 that
+string is **`<version>+<digest8>`**:
 
-That is too important to leave to memory, and it is exactly the kind of thing an
-agent will miss: an agent asked to fix a solver will fix the solver, and will not
-think about artifact identity unless something makes it.
+- **`version`** is the tool's CONTRACT version, a semver a human bumps only when
+  the surface a caller can invoke changes -- a new hashed parameter, a new accepted
+  value, a renamed artifact kind. It is declared per tool (`Tool.version`), not per
+  spoke: a spoke may ship several tools at different versions.
+- **`digest8`** is the first eight hex of a sha256 computed at run time over the
+  tool's own package source with docstrings and comments stripped (an AST-normalised
+  hash over (module name, AST) pairs), combined with the same digest of every
+  `tcat-*` library the tool declares in `Tool.libraries`. It is independent of where
+  a package sits on disk, so extracting a package to its own repository moves no id.
 
-So it is checked. `tcat-spoke fingerprint` records which shipped source produced
-which version; `tcat-spoke fingerprint --check` runs in CI and fails when `src/`
-changed and `__version__` did not. The message distinguishes the two honest
-answers:
+Consequences, each of which used to be a rule somebody had to remember:
 
-- **it can change output** → bump `__version__`, re-run `tcat-spoke fingerprint`,
-  commit both;
-- **it cannot** (a comment, a type annotation, a rename) → just re-run
-  `tcat-spoke fingerprint` and commit. You are recording that you considered it.
+- a code change re-hashes exactly the tools whose closure includes it, and nothing
+  else; a library fix re-hashes every tool that declares the library, which is
+  correct -- their outputs changed;
+- a docstring or comment edit re-hashes nothing;
+- two working trees with different source cannot mint one id, so two sessions
+  cannot fork a store under one version string;
+- **nobody bumps a version for a bug fix.**
 
-**The honest limit:** it watches `src/`. A behaviour change arriving through a
-dependency bump, a data file, or a compiled extension will not trip it. It is a
-floor under the easy-to-miss cases, not a substitute for thinking.
+Why it changed. The hand-maintained spoke version failed both ways in one week --
+too rarely (edited source at an unbumped version minted ids claiming to be the
+committed code's) and too often (0.1.0 to 0.10.2 in five days, three numbers never
+committed) -- while `tcat-spoke fingerprint` was already computing the truth and
+using it only to check the human. An agent asked to fix a solver fixes the solver
+and does not think about artifact identity; now it does not have to.
+
+**What a tool must do.** Declare its libraries: `Tool.libraries` is authoritative
+for the digest (a runtime import walk misses lazy imports and sees whatever else the
+process loaded), and the spoke's tests assert the declaration covers the measured
+closure (`sdk.identity.import_closure`). A library imported and not declared is a
+behaviour change that never reaches the id -- the worst failure this contract knows.
+
+**What provenance records.** `tool.version` (the contract semver), `tool.source_digest`
+(the full digest), `tool.libraries` (each library's name, version and digest as
+installed), `tool.spoke`, and `tool.git_sha` of the TOOL's repository -- not the
+analysis hub's, which cannot see the spoke. `durable` requires the tool's repository
+and each library's to be clean.
+
+**`.tcat-fingerprint.json` is an index, not a gate on identity.** It records every
+shipped package's version and digest at each commit, so a digest found in
+provenance can be traced to a commit (`git log -S<digest8> -- .tcat-fingerprint.json`).
+CI fails when it is stale, because an index with a gap cannot answer that question.
+Re-run `tcat-spoke fingerprint` in any commit that touches `src/`.
+
+**The honest limit:** the digest covers `src/` of the tool and its declared
+libraries. A behaviour change arriving through an undeclared dependency, a data
+file, or a compiled extension does not move it. It is a floor under the
+easy-to-miss cases, not a substitute for thinking.
 
 ### Keep the science out of the shell
 
@@ -261,4 +291,5 @@ That last one is a genuine architectural fork and is worth settling before eithe
 
 | Version | Date | Change |
 |---|---|---|
+| 0.2.0 | 2026-09-08 | **Identity derives from the source.** `tool_version` is `<version>+<digest8>`: the tool's contract version plus an automatic AST-normalised digest of its package and every library it declares in the new `Tool.libraries`. The spoke leaves the hashed string; provenance gains `source_digest` and `libraries` (schema 0.3.0) and records the tool's own repository sha. `sdk.provenance.build_record` and `sdk.ids.artifact_id` require `tool_version`. A `solvers` registry holds the hashed solver names, which had never been in one; `tcat-solve` and `tcat-profile` are declared. Breaking: every artifact id changed. |
 | 0.1.0 | 2026-08-20 | Initial contract. Restructured the analysis hub from a code repository into a contract repository, symmetric with the data hub: it now holds the contract, one machine-readable declaration per tool, seven capability registries whose entries are the names hashed into artifact ids, a black-box conformance checker, and an optional reference SDK. Implementations moved out to analysis spokes, which may be sandboxes, wrappers, or greenfield tools in any language. The former Python stub modules for sensor models, the model palette, uncertainty methods, and design criteria became capability-registry entries — more useful than stubs, because a declaration says what is missing to anyone who asks, including an agent, whereas a stub only says "not implemented" to whoever runs it. |

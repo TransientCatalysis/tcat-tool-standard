@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.4.0 — 2026-09-08 · contract 0.2.0
+
+**A tool's identity derives from its source. The version is the contract.**
+
+`tool_version`, the string every artifact id hashes, is now `<version>+<digest8>`:
+the tool's **contract version** — a human-maintained semver bumped only when the
+invocable surface changes — plus the first eight hex of a digest computed at run
+time over the tool package's source with docstrings and comments stripped, combined
+with the same digest of every `tcat-*` library the tool declares in `Tool.libraries`.
+
+Why. The hand-maintained spoke version failed both ways in one week: too rarely
+(edited source at an unbumped version minted ids claiming to be the committed code's)
+and too often (0.1.0 → 0.10.2 in five days, three numbers never committed) — while
+`tcat-spoke fingerprint` was already computing the truth and using it only to check
+the human. Two sessions in one working tree then forked a store 30-to-1 under one
+version string, and four notebooks were built against three source states stamped
+alike. Identity that is a property of the source dissolves all three: a code change
+re-hashes exactly the tools whose closure includes it, a comment edit re-hashes
+nothing, two trees with different source cannot mint one id, and nobody bumps a
+version for a bug fix.
+
+What changed, and what breaks:
+
+- `Tool` gains `libraries: tuple[str, ...]` — the import names of the `tcat-*`
+  libraries whose source is part of this tool's identity. Declared, not discovered
+  (a runtime import walk sees whatever else the process loaded and misses lazy
+  imports); `sdk.identity.import_closure` measures the actual closure so a spoke
+  can assert declared ⊇ measured. **A Tool that omits a library it imports has an
+  incomplete identity.**
+- `Tool.tool_version` is `<version>+<digest8>`; `Tool.identity` (`sdk.identity.ToolIdentity`)
+  exposes the digest, the per-library record and the repositories involved. The
+  spoke is no longer in the hashed string — the digest already distinguishes two
+  implementations of one declared tool.
+- The identity is taken over the module where the `Tool` is **defined**, captured
+  at construction, so a stub (`run=None`) plans the same id its implementation
+  mints and `--dry-run` still stages a pipeline.
+- Provenance records `tool.source_digest` and `tool.libraries` (schema 0.3.0), and
+  `tool.git_sha` is the **tool's own** repository's sha, not the analysis hub's —
+  which could not see the spoke at all, so a spoke running edited source used to
+  mint `durable` on the strength of the hub being clean. `durable` now requires
+  the tool's repository and each library's to be clean; a wheel is not dirty.
+- `sdk.provenance.build_record` and `sdk.ids.artifact_id` **require** `tool_version`;
+  defaulting it to the hub's version was the pre-0.3.0 bug for any direct caller.
+- `tcat-diagram` rebuilds the hashed `tool_version` from `version` + `source_digest`.
+- Declarations move to contract **0.2.0**. New: a `solvers` capability registry (the
+  hashed `solver` values had never been in one), and `tcat-solve` and `tcat-profile`
+  declared with `status: declared` and a `blocked_on`.
+
+**Every artifact id in the project changed.** Old artifacts stay valid and stay
+explainable; their provenance names what they were.
+
+
 ## 0.3.0 — 2026-09-02
 
 **A tool's identity is `spoke@version`, and both halves are hashed.**

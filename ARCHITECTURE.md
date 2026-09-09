@@ -1,0 +1,130 @@
+# Architecture: tools, libraries, campaigns
+
+*Adopted 2026-09-08 (PI), after two weeks of running the first version against real data
+with several agents working concurrently. This document says what the pieces are, where
+identity lives, and why the boundaries fall where they do. `CONTRACT.md` is normative for a
+tool; this is the map.*
+
+## One sentence
+
+**Tools mint artifacts; libraries compute; campaigns combine data spokes and tool spokes to
+do science — and identity belongs to the tool.**
+
+## Four kinds of repository
+
+| kind | holds | identity | example |
+|---|---|---|---|
+| **hub** (2) | the data schemas; the tool contract and declarations | its own semver | `tcat-data-standard`, `tcat-analysis` |
+| **data spoke** | data, manifests, instrument converters | per record (checksums) | `tcat-data-psu-coox` |
+| **tool spoke** | *one* CLI, one importable package, one owner | `<name>@<semver>+<digest>` | `tcat-fit`, `tcat-calibrate-ms` |
+| **library** | code several tools import; mints nothing | `<name>@<semver>+<digest>`, folded into each tool's digest | `tcat-kinetics` |
+| **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `coox-campaign` |
+
+A **spoke is a CLI.** The earlier design put six tools in one spoke (`tcat-analysis-coox`) with one
+version, and a fix to the fitter re-hashed every calibration artifact in every store because the
+spoke's number moved. A fitting CLI is used across projects and has to be one thing with one
+version; a calibration chain is one instrument's and belongs to that instrument's lab. Neither
+fact survives a spoke that holds both.
+
+## Where the code is, and why
+
+Measured from the import graph on 2026-09-08 before the split (27 modules), then enforced by it:
+
+```
+tcat-solve   tcat-fit   tcat-design   tcat-profile   tcat-calibrate-ms   tcat-spec  tcat-report  tcat-ingest
+     └──────────┴──────────┴──────────────┴──────── tcat-kinetics ──────────┴───────────┘          │
+        mechanism · integrate · axial · adaptive · transport · inlet · thermo · thermo_model · waveform · data
+                                                   │
+                                        tcat-analysis SDK → tcat-data-standard
+```
+
+**`tcat-kinetics` is the forward model, and it is one library, not one repo per solver.** It
+holds the mechanism compiler, the three *integrators* (fixed-step damped Newton; the
+axially-dispersed bed's Strang split; the error-controlled Kvaerno5 bed), gas thermochemistry
+and the closure algebra, the thermodynamic joint parameterisation, forcing synthesis, and the
+artifact-to-`Run` bridge. It returns trajectories, never constants. The integrators share
+operators *on purpose* — `adaptive` takes `axial.transport_matrix` verbatim so the two beds are
+one discretisation, and matched-settings validation is sharp only because of it — so splitting
+them would either duplicate operators (destroying that property) or create a dependency chain
+that is the single library with extra ceremony. There is no identity to gain below the
+mechanism compiler either: a change there invalidates every solver anyway. The integrator
+*choice* is a hashed parameter of the tools above, with its own capability registry.
+
+**Tools talk to each other only through artifacts.** `tcat-design` reads a fit's *report
+artifact* — geometry, covariance — never fit code. Where two tools appeared to share code, the
+shared piece turned out to belong in the library: the closure algebra was in the fitter and
+the collocation transcription needed it; a run object and a resampler were in the fitter and
+the *calibration* tool's import closure therefore included the whole fitter, so a calibration
+would have re-hashed on every fitter fix. Both moved down, and the closures are now:
+
+| tool | packages it loads |
+|---|---|
+| `tcat-spec`, `tcat-ingest`, `tcat-report`, `tcat-calibrate-ms` | kinetics only |
+| `tcat-fit` | kinetics only |
+| `tcat-design` | kinetics, and **one dataclass from `tcat-fit`** — a debt: the posterior shape it rebuilds from a report belongs in kinetics as a `Posterior` that both produce and consume |
+
+**The simultaneous collocation transcription is an estimation method, not an integrator.** It
+constructs a `FitResult`, applies pins and decides identifiability -- it returns constants -- so
+it lives with the fitter (`tcat_fit/simultaneous.py`) even though it is selected through
+`tcat-fit`'s `solver` parameter; the `solvers` registry keeps the two families apart. That parameter name now
+conflates an integrator choice with an estimation method; recorded as a smell to be fixed with
+a separate hashed `method`.
+
+**Instrument-specific code is a tool spoke owned by the instrument's lab.** `tcat-calibrate-ms`
+is the quadrupole mass-spectrometer sensor model; PROMOTION.md's rule that the instrument owner
+reviews sensor models becomes repository ownership (CODEOWNERS). Data-specific conversion —
+one lab's spreadsheet format — stays in the data spoke beside the data.
+
+## Identity
+
+A tool's identity is **`<name>@<semver>+<digest8>`**, and the id of every artifact it mints
+hashes that string.
+
+- **The semver is the contract version**, bumped by a human only when the *invocable surface*
+  changes: a new hashed parameter, a new accepted value, a renamed artifact kind. Rare and
+  meaningful. Patch/minor/major carry meaning because they no longer carry mechanism.
+- **The digest is automatic**: over the tool's own package source with docstrings and comments
+  stripped (an AST-normalised hash), *plus the installed digest of every `tcat-*` library it
+  imports.* A code change re-hashes exactly the tools whose closure includes it; a comment
+  edit re-hashes nothing; a fix in kinetics re-hashes fit, design, solve and profile — which is
+  correct, their outputs changed. Nobody bumps anything for a bug fix, ever again.
+- **The digest is over (module name, normalised AST) pairs, not paths**, so moving a package to
+  its own repository leaves every artifact id where it is -- measured: relocation and a
+  directory rename leave it unchanged, a docstring edit leaves it unchanged, a code edit moves
+  it (`tests/test_identity.py`). This is why the packages were laid out under their future
+  names *before* extraction.
+- The identity is taken over the module where the `Tool` is **defined**, so a stub
+  (`run=None`) plans the same id its implementation mints and `--dry-run` stages pipelines.
+- `.tcat-fingerprint.json` is the **index** from a digest back to a commit, per package; CI
+  fails when it is stale. It no longer gates identity -- the source does.
+- `durable` requires the digest to correspond to a **committed** tree of the tool's own
+  repository and of each library it imports. The previous rule read the analysis hub's tree
+  and could not see the spoke at all.
+
+What this replaced, and why: one hand-maintained number per spoke failed in both directions in
+one week — too rarely (edited source at an unbumped version minted ids claiming to be the
+committed code's) and too often (0.1.0 → 0.10.2 in five days, three numbers never committed) —
+while `tcat-spoke fingerprint` was already computing the truth and using it only to check the
+human. Two concurrent sessions in one working tree then forked a store at 30-to-1 and built four
+notebooks against three source states under one version string. Identity that is a property of
+the *source* rather than of a human's memory dissolves all three.
+
+## Campaigns
+
+A campaign is where science happens and where nothing is implemented. Its record (the
+`campaign` document kind) pins the exact tool identities the study ran with — a lockfile — so
+"which code produced this study" is answerable without walking every artifact. The five
+CO-oxidation notebooks, the PSU reproduction chain, the model-specs and the pipelines are a
+campaign; what remains of `tcat-analysis-coox` after its tools are extracted is the first one.
+
+## Staging
+
+1. **Done 2026-09-08 in place** (`tcat-analysis` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-analysis-coox` from 2cb3f6a): packages laid out under their future names inside one
+   distribution; `tools.py` cut by call graph into one `cli.py` per tool; `campaign.py` cut into
+   its model, fit and design halves; the kinetics↔fitter couplings broken; per-tool identity
+   with automatic digests; spec bodies hashed minus a prose allowlist; `solvers.json`;
+   `tcat-solve` and `tcat-profile` declared. One re-hash.
+2. **After the September meeting:** extraction to repositories via the template, `tcat-fit`
+   first. Directory moves; ids unchanged. Thirteen repositories where there were eight.
+3. **Then:** rename the residue a campaign, make the campaign record its manifest, add a
+   campaign template.

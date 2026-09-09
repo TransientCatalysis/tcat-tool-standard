@@ -1,0 +1,117 @@
+"""The identity digest has four properties, and each is load-bearing (CONTRACT.md,
+"Identity derives from the source"). A change that breaks one silently changes what
+an artifact id means, which is the worst failure this contract knows, so each is
+pinned -- in both directions where a direction can be wrong.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from tcat_standard.spoke import normalised_source_digest
+
+from tcat_analysis.sdk.contract import Tool
+
+
+def _package(tmp_path: Path, name: str = "tcat_probe") -> Path:
+    pkg = tmp_path / "src" / name
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text('"""A probe."""\n__version__ = "0.1.0"\n')
+    (pkg / "science.py").write_text(
+        '"""The science."""\n\n# a comment\ndef rate(k):\n    """Doc."""\n    return k * 2\n')
+    return pkg
+
+
+def test_a_docstring_or_comment_edit_does_not_move_the_digest(tmp_path):
+    """Prose is not behaviour. A rule that re-hashed every artifact on a typo
+    would be switched off within a week, and then it would catch nothing."""
+    pkg = _package(tmp_path)
+    before, _ = normalised_source_digest(pkg)
+    s = pkg / "science.py"
+    s.write_text(s.read_text().replace('"""Doc."""', '"""A much longer docstring."""')
+                 .replace("# a comment", "# a different comment\n# and another") + "\n# trailing\n")
+    after, _ = normalised_source_digest(pkg)
+    assert after == before
+
+
+def test_a_code_edit_moves_the_digest(tmp_path):
+    """The counter-case. Behaviour is behaviour."""
+    pkg = _package(tmp_path)
+    before, _ = normalised_source_digest(pkg)
+    s = pkg / "science.py"
+    s.write_text(s.read_text().replace("return k * 2", "return k * 3"))
+    assert normalised_source_digest(pkg)[0] != before
+
+
+def test_the_digest_survives_relocation_and_a_directory_rename(tmp_path):
+    """Extraction to a separate repository is a directory move, so it must leave
+    every artifact id where it is. The package NAME is carried separately as the
+    tool's name, so even the directory name is not part of the digest."""
+    pkg = _package(tmp_path)
+    d0, _ = normalised_source_digest(pkg)
+    moved = tmp_path / "elsewhere" / "repo" / "src" / "tcat_probe"
+    shutil.copytree(pkg, moved)
+    renamed = tmp_path / "renamed" / "other_name"
+    shutil.copytree(pkg, renamed)
+    assert normalised_source_digest(moved)[0] == d0
+    assert normalised_source_digest(renamed)[0] == d0
+
+
+def test_a_file_that_does_not_parse_still_counts(tmp_path):
+    """Skipping it would let a broken module change behaviour without changing
+    identity -- the one failure this exists to prevent."""
+    pkg = _package(tmp_path)
+    d0, _ = normalised_source_digest(pkg)
+    (pkg / "broken.py").write_text("def (:\n")
+    assert normalised_source_digest(pkg)[0] != d0
+
+
+def _tool(**overrides) -> Tool:
+    def run(ctx):
+        (ctx.workdir / "out").write_text("x")
+
+    kw = dict(name="tcat-probe", prefix="probe", help="h", run=run,
+              spoke="tcat-analysis-test", version="0.1.0")
+    kw.update(overrides)
+    return Tool(**kw)
+
+
+def test_identity_is_version_plus_eight_hex():
+    tool = _tool()
+    version, _, digest = tool.tool_version.partition("+")
+    assert version == "0.1.0" and len(digest) == 8 and int(digest, 16) >= 0
+
+
+def test_a_stub_plans_the_id_its_implementation_mints():
+    """`--dry-run` stages pipelines with declared-but-unimplemented tools, so a
+    Tool with run=None defined beside its implementation must carry the same
+    identity. The identity is therefore taken over the DEFINING module, not run."""
+    assert _tool().tool_version == _tool(run=None, stub_reason="test double").tool_version
+
+
+def test_an_undeclared_library_is_a_lookup_error_not_a_silent_omission(tmp_path):
+    """A name that is not an importable package cannot be part of the identity,
+    and saying nothing would leave the id looking complete."""
+    with pytest.raises(LookupError):
+        _tool(libraries=("tcat_definitely_not_installed",)).identity
+
+
+def test_the_record_carries_the_digest_and_the_tools_own_sha(tmp_path):
+    """What provenance says: the contract version as `version`, the digest beside
+    it, and the sha of the repository the TOOL lives in."""
+    from tcat_analysis.sdk import provenance as prov
+
+    tool = _tool()
+    record = prov.build_record(
+        artifact_id="probe-x-2026-09-08-000000", tool_name=tool.name, inputs=[],
+        parameters={}, durability="ephemeral", tool_version=tool.version,
+        spoke=tool.spoke, source_digest=tool.identity.digest,
+        libraries=tool.identity.libraries_record(), git_sha_value=tool.identity.git_sha(),
+    )
+    assert record["tool"]["version"] == "0.1.0"
+    assert record["tool"]["source_digest"] == tool.identity.digest
+    assert record["tool"]["git_sha"] in ("dirty", "unknown") or len(record["tool"]["git_sha"]) == 7
+    assert "libraries" not in record["tool"], "an empty list is not recorded"

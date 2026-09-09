@@ -23,7 +23,7 @@ def _stage(store, aid, *, durability="durable", payload=b"x", tool="tcat-ingest"
     with store.staging() as work:
         (work / "data.csv").write_bytes(payload)
         prov.write_record(
-            prov.build_record(
+            prov.build_record(tool_version="0.0.0",
                 artifact_id=aid,
                 tool_name=tool,
                 inputs=list(inputs),
@@ -141,7 +141,7 @@ def test_put_across_filesystems_still_commits_atomically(store, tmp_path, monkey
     source.mkdir()
     (source / "data.csv").write_text("x\n", encoding="utf-8")
     prov.write_record(
-        prov.build_record(
+        prov.build_record(tool_version="0.0.0",
             artifact_id=aid, tool_name="tcat-ingest", inputs=[], parameters={},
             durability="durable",
         ),

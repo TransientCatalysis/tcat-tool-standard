@@ -24,12 +24,25 @@ from pathlib import Path
 # 0.2.1 (2026-08-30): the derivative audit reaches the JOINT fitters
 # (campaign.fit_joint gains the winner restart + audited covariance;
 # JointFitResult carries jacobian_source/derivative_audit on both paths).
-__version__ = "0.3.0"
+# 0.4.0 (2026-09-08): identity derives from the SOURCE. `tool_version` is
+#                     `<version>+<digest8>`, the digest over the tool package's
+#                     normalised AST plus every library it declares; `Tool` gains
+#                     `libraries`; provenance gains `source_digest`/`libraries`
+#                     and records the TOOL's repository sha, not the hub's; the
+#                     SDK's `tool_version` has no default. Contract 0.2.0.
+#                     Breaking: every artifact id changed, and any Tool that does
+#                     not declare its libraries has an incomplete identity.
+__version__ = "0.4.0"
 
 
-@functools.lru_cache(maxsize=1)
+@functools.lru_cache(maxsize=None)
 def git_sha(repo: str | Path | None = None) -> str:
-    """Short git sha of the analysis hub, or ``dirty``, or ``unknown``.
+    """Short git sha of a repository, or ``dirty``, or ``unknown``.
+
+    With no argument, the analysis HUB. Since 2026-09-08 the SDK passes the TOOL's
+    own package directory (git resolves the repository from any subdirectory), so
+    provenance records the commit of the code that ran rather than of the hub,
+    which could not see the spoke at all. Cached per repository.
 
     Recorded in provenance, deliberately NOT hashed into artifact ids. Hashing it
     would mean every commit -- including a docstring fix -- invalidated every

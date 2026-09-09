@@ -84,7 +84,19 @@ GAP_X, GAP_Y = 120, 40
 
 #: Attributes each block carries. This tuple is the round-trip contract between
 #: the writer, --check and --replay; adding a field here extends all three.
-NODE_ATTRS = ("artifact_id", "tool", "tool_version", "git_sha", "spoke",
+
+def _hashed_tool_version(tool: dict) -> str:
+    """What the artifact id hashed: `<version>+<digest8>` when the record carries a
+    source digest (schema 0.3.0), else the version as recorded. Rebuilt from the
+    record's fields so a diagram can reproduce and re-run the id. (Records from
+    the 2026-09-02..08 window hashed `<spoke>@<version>` while recording a bare
+    version; those ids cannot be rebuilt from their records by any rule, and were
+    never reproducible by this tool either.)"""
+    version = tool.get("version") or ""
+    digest = tool.get("source_digest")
+    return f"{version}+{digest[:8]}" if digest else version
+
+NODE_ATTRS = ("artifact_id", "tool", "tool_version", "source_digest", "git_sha", "spoke",
               "parameters", "durability", "created_at", "conforming",
               "data_schema_version")
 
@@ -195,7 +207,8 @@ def _node_attributes(node: Node) -> dict[str, str]:
     return {
         "artifact_id": node.artifact_id,
         "tool": node.tool.get("name", ""),
-        "tool_version": node.tool.get("version", ""),
+        "tool_version": _hashed_tool_version(node.tool),
+        "source_digest": node.tool.get("source_digest", ""),
         "git_sha": node.tool.get("git_sha", ""),
         "spoke": node.tool.get("spoke", ""),
         "parameters": json.dumps(node.parameters, sort_keys=True),
@@ -787,8 +800,8 @@ def check(path: Path, store: LocalStore) -> list[str]:
         # is agreement, not drift.
         pairs = [
             ("tool", node.tool.get("name") or "", tool.get("name") or ""),
-            ("tool_version", node.tool.get("version") or "",
-             tool.get("version") or ""),
+            ("tool_version", _hashed_tool_version(node.tool),
+             _hashed_tool_version(tool)),
             ("git_sha", node.tool.get("git_sha") or "",
              tool.get("git_sha") or ""),
             ("spoke", node.tool.get("spoke") or "", tool.get("spoke") or ""),

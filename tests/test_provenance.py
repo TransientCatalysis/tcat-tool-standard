@@ -18,7 +18,7 @@ def _commit(store, aid, *, tool="tcat-fit", inputs=(), durability="durable"):
     with store.staging() as work:
         (work / "out.csv").write_text("x\n", encoding="utf-8")
         prov.write_record(
-            prov.build_record(
+            prov.build_record(tool_version="0.0.0",
                 artifact_id=aid, tool_name=tool, inputs=list(inputs),
                 parameters={}, durability=durability, site=store.site,
             ),
@@ -32,7 +32,7 @@ def _commit(store, aid, *, tool="tcat-fit", inputs=(), durability="durable"):
 
 def test_a_record_validates_against_the_data_standard():
     """The seam between the two repositories. If this fails, one moved."""
-    record = prov.build_record(
+    record = prov.build_record(tool_version="0.0.0",
         artifact_id="fit-x-2026-08-20-abc123",
         tool_name="tcat-fit",
         inputs=["conc-x-2026-08-20-aaaaaa"],
@@ -44,7 +44,7 @@ def test_a_record_validates_against_the_data_standard():
 
 def test_the_tool_stamps_its_own_version_and_code_identity():
     """Never trust manual logging -- it is the first thing to rot."""
-    record = prov.build_record(
+    record = prov.build_record(tool_version="0.0.0",
         artifact_id="fit-x-2026-08-20-abc123", tool_name="tcat-fit",
         inputs=[], parameters={}, durability="durable",
     )
@@ -54,7 +54,7 @@ def test_the_tool_stamps_its_own_version_and_code_identity():
 
 
 def test_timestamps_are_utc():
-    record = prov.build_record(
+    record = prov.build_record(tool_version="0.0.0",
         artifact_id="fit-x-2026-08-20-abc123", tool_name="tcat-fit",
         inputs=[], parameters={}, durability="durable",
     )
@@ -63,11 +63,11 @@ def test_timestamps_are_utc():
 
 def test_environment_is_optional_and_off_by_default():
     """On every ephemeral intermediate it is noise on the artifacts nobody audits."""
-    plain = prov.build_record(
+    plain = prov.build_record(tool_version="0.0.0",
         artifact_id="fit-x-2026-08-20-abc123", tool_name="tcat-fit",
         inputs=[], parameters={}, durability="ephemeral",
     )
-    rich = prov.build_record(
+    rich = prov.build_record(tool_version="0.0.0",
         artifact_id="fit-x-2026-08-20-abc123", tool_name="tcat-fit",
         inputs=[], parameters={}, durability="durable", include_environment=True,
     )
@@ -84,7 +84,7 @@ def test_an_invalid_record_is_never_written(tmp_path):
 
 
 def test_write_then_read_round_trips(tmp_path):
-    record = prov.build_record(
+    record = prov.build_record(tool_version="0.0.0",
         artifact_id="fit-x-2026-08-20-abc123", tool_name="tcat-fit",
         inputs=["conc-x-2026-08-20-aaaaaa"], parameters={"method": "laplace"},
         durability="durable",
@@ -95,7 +95,7 @@ def test_write_then_read_round_trips(tmp_path):
 
 def test_the_interpolation_rule_is_recordable_as_a_parameter():
     """So the choice is auditable rather than buried in code."""
-    record = prov.build_record(
+    record = prov.build_record(tool_version="0.0.0",
         artifact_id="conc-x-2026-08-20-abc123", tool_name="tcat-calibrate",
         inputs=["canon-x-2026-08-20-aaaaaa", "cal-y-2026-08-20-bbbbbb"],
         parameters={"interpolation": "hold_constant"}, durability="durable",
@@ -107,7 +107,7 @@ def test_the_interpolation_rule_is_recordable_as_a_parameter():
 def test_a_derived_artifact_cites_both_signal_and_calibration():
     """The pairing that is the entire audit story: it is what lets one calibration
     id be swapped to re-derive every affected trace."""
-    record = prov.build_record(
+    record = prov.build_record(tool_version="0.0.0",
         artifact_id="conc-x-2026-08-20-abc123", tool_name="tcat-calibrate",
         inputs=["canon-x-2026-08-20-aaaaaa", "cal-msq1-2026-08-20-bbbbbb"],
         parameters={}, durability="durable",

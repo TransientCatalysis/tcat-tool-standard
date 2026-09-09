@@ -97,15 +97,14 @@ before spoke work resumes. (The converse is a gap, not a feature: `git_sha()`
 cannot see the SPOKE at all, so a spoke running edited source still stamps
 `durable` on the strength of the hub being clean. Closing that is owed.)
 
-### While you iterate, change the store — not the version
+### While you iterate, change the store
 
-A version bump mid-work is almost always being used to buy isolation from your
-own earlier results. A fresh `--store` gives you that immediately, for free,
-without re-hashing every artifact in the project or invalidating anybody else's
-cache. Bump once, in the commit that lands the work; the fingerprint check is
-what catches a bump you forgot at landing time, so a bump made early buys
-nothing a directory does not. `org-profile/COLLABORATION.md` §5 has the
-patch/minor/major rule.
+A fresh `--store` gives you isolation from your own earlier results immediately,
+for free, without invalidating anybody else's cache. Since contract 0.2.0 the
+identity digest already distinguishes your edited tree from a colleague's, so a
+version bump adds nothing to that -- and the version now means one thing, the
+CONTRACT, bumped only when the invocable surface changes.
+`org-profile/COLLABORATION.md` §5 has the patch/minor/major rule for that case.
 
 ## Declaring a sandbox
 
@@ -204,7 +203,7 @@ Before connecting a sensor model, run `tcat-provenance --in <derived> --format t
 
 ## Two spokes, one tool
 
-Allowed, and sometimes desirable. The tool version is hashed, so two implementations of the same interface produce distinguishable artifacts, and comparing them against the same data is a legitimate experiment rather than a conflict.
+Allowed, and sometimes desirable. The tool's source digest is hashed, so two implementations of the same interface produce distinguishable artifacts, and comparing them against the same data is a legitimate experiment rather than a conflict.
 
 ## Deprecating
 

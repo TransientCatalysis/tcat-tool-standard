@@ -38,6 +38,8 @@ Neither hub holds the thing it contracts about. That is the point: a hub that ac
 
 ---
 
+**Start with [](ARCHITECTURE.md)** for the map -- tools, libraries, campaigns, and where identity lives -- and  for what a tool must do.
+
 ## Install
 
 ```bash

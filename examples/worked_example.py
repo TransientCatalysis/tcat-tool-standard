@@ -314,6 +314,9 @@ def _seed_calibration(store: LocalStore, *, sensitivity_scale: float = 1.0) -> s
                 artifact_id=aid, tool_name="tcat-calibrate", inputs=[],
                 parameters={"scale": sensitivity_scale, "source": "example"},
                 durability="durable", site=store.site,
+                # A hand-seeded record: the example's version, no source digest,
+                # because no tool ran. Absence of the digest means exactly that.
+                tool_version=EXAMPLE_VERSION, spoke="tcat-analysis-example",
                 notes="Calibration seeded by examples/worked_example.py.",
             ),
             work,

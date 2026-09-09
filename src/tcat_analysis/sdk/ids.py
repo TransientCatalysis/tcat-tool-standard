@@ -34,7 +34,7 @@ def artifact_id(
     tool_name: str,
     inputs: Sequence[str],
     parameters: Mapping[str, Any],
-    tool_version: str = __version__,
+    tool_version: str,
     when: date | None = None,
 ) -> str:
     """Compute the id a tool run will produce.
