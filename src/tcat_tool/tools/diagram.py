@@ -981,20 +981,10 @@ def _identity(artifact_id: str) -> tuple[str, str, str]:
     return parsed.tool, parsed.name, parsed.short_hash
 
 
-_IDENTITY_RE = re.compile(r"\b(\d+\.\d+\.\d+\+[0-9a-f]{8})\b")
-
-
-def command_identity(command: str) -> str | None:
-    """What `<command> --version` says the installed code IS, as
-    `<version>+<digest8>`; None when the command does not answer in the
-    contract's form (a stand-in, a pre-0.2.0 tool, or nothing installed)."""
-    try:
-        done = subprocess.run([command, "--version"], capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    found = _IDENTITY_RE.search(done.stdout + done.stderr)
-    return found.group(1) if found else None
-
+# Moved to `tcat_tool.sdk.identity` (0.6.1): three callers want "ask a command
+# what it is", and the diagram tool was only the first. Re-exported so the
+# campaign standard's older import keeps working.
+from ..sdk.identity import command_identity  # noqa: E402
 
 def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]]],
                    store: LocalStore, nodes: dict[str, Node] | None = None) -> list[str]:

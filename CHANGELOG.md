@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 — 2026-09-09
+
+- `command_identity` moves from the diagram tool to `tcat_tool.sdk.identity`, where three callers can reach it without importing a tool. Re-exported from `tools.diagram` for compatibility.
+- `tcat-diagram`'s declaration now leads with what it is mostly for: rendering a CAMPAIGN from the records that prove it, with the lockfile audited beside the lineage. The single-artifact and schema modes are described as the narrower ones they are.
+
 ## 0.6.0 — 2026-09-09
 
 - **The tool-spoke skeleton ships here** (`tcat_tool/scaffold/tool`, materialised by `tcat-spoke init --kind tool`); `tcat-tool-spoke-template` is retired.

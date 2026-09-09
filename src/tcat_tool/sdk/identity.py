@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import re
 import inspect
 import importlib.util
 import sys
@@ -205,3 +206,26 @@ def import_closure(package: str, *, ignore: tuple[str, ...] = ("tcat_tool", "tca
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 found.add(node.module.split(".")[0])
     return {m for m in found if m.startswith("tcat_") and m not in ignore}
+
+
+_IDENTITY_RE = re.compile(r"\b(\d+\.\d+\.\d+\+[0-9a-f]{8})\b")
+
+
+def command_identity(command: str) -> str | None:
+    """What `<command> --version` says the INSTALLED code is, as `<version>+<digest8>`.
+
+    None when the command does not answer in the contract's form: not installed, a
+    stand-in, or a tool from before contract 0.2.0. Lives here rather than in the
+    diagram tool that first needed it, because "ask a command what it is" is the
+    identity rule read from the outside, and three callers now want it -- the
+    diagram's replay, `tcat-campaign`'s lockfile, and any campaign checking its
+    own toolchain.
+    """
+    import subprocess
+
+    try:
+        done = subprocess.run([command, "--version"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = _IDENTITY_RE.search(done.stdout + done.stderr)
+    return found.group(1) if found else None
