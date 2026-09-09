@@ -26,6 +26,61 @@ spoke's number moved. A fitting CLI is used across projects and has to be one th
 version; a calibration chain is one instrument's and belongs to that instrument's lab. Neither
 fact survives a spoke that holds both.
 
+## Growing: four levers, cheapest first
+
+A new instrument, a new criterion, a new method — each is one of four moves, and picking the
+wrong one is what makes a project either monolithic or unnavigable. **The declaration is an
+interface; the repository is an ownership boundary; the registry is a vocabulary; the library is
+where shared computation goes.** Growth belongs in the last three. Ask, in order:
+
+**1. Does it change what goes in or what comes out?** If not, it is a **capability value**, not a
+new tool. `--param criterion=ds-optimal` and `--param criterion=max-discrimination` are two
+design methods on one interface, and `design-criteria` already names six with four implemented.
+The cost is not zero — the value is hashed into every artifact id, so a registry entry is
+reviewed (`COLLABORATION.md` section 5), and one name meaning two things in two implementations
+is the collision the registry exists to prevent — but it is the cheapest lever by a wide margin.
+
+**2. Does it change who is answerable?** Then it is a **second implementation of the same
+declared tool**: another repository, same interface. `tcat-calibrate-ms` is already named for
+this — the declared tool is `tcat-calibrate`, and the MS chain is one implementation of it. IR
+calibration is `tcat-calibrate-ir`, owned by whoever owns the IR bench. Nothing downstream has to
+care: both emit the same artifact kind, so a fit consumes either — while the two implementations
+have different identities, so their artifacts can never be silently mixed and a comparison
+between them is a legitimate experiment rather than a confusion (`CONTRACT.md`, "Two spokes may
+implement the same declared tool"). **Ownership, not technology, is the signal.** "Who reviews a
+change to this?" is the question that does not scale inside one repository.
+
+**3. Is the same computation appearing in two implementations?** Then it belongs in a **library**
+— `tcat-kinetics` is the first — and the tools stay thin CLIs over it. This, not more declared
+tools, is what prevents a monolith: an implementation grows without bound only when the maths has
+nowhere else to live. One cost to know in advance, because the identity rule bites here: moving
+code between a tool and a library moves the tool's digest (it covers the package AND each
+declared library, so both halves change), which re-hashes that tool's artifacts. Moving a whole
+package between repositories does not. Extraction is therefore cheap early and dearer later.
+
+**4. Only if the interface itself differs** — different input kinds, an input count outside the
+declared range, or a different output artifact kind — is it a **new declared tool**. In-tree
+precedent: `tcat-solve` and `tcat-fit` integrate the same mechanism, but one emits a trajectory
+and the other a fitted model, so they are two declarations. Reaching for this lever first is the
+failure the ordering exists to prevent: it splits into two names a comparison that should have
+been one parameter, and every consumer then has to know which to call.
+
+Worked against the cases that prompted this (PI, 2026-09-09):
+
+| Arriving | Lever | Why |
+|---|---|---|
+| IR calibration | **2** — `tcat-calibrate-ir` | Same interface: instrument signal + sensor model → concentrations. Different bench, different owner. |
+| Another lab's MS chain | **2** if that lab reviews it; **1** (`sensor_model=`) if we do | Ownership decides, not the chemistry. |
+| A discrimination design | **1** — `criterion=max-discrimination` | Already in the registry, and notebook 4 mints it beside a Ds design from the same CLI. |
+| …that needs a second posterior | **1**, still | `tcat-design` declares an optional `competitor` input: the interface anticipated it, and 1–3 inputs is within range. |
+| A criterion consuming a mechanism rather than a posterior | **4** | Different input KIND. That is an interface change, and pretending otherwise makes the declaration lie. |
+| Six criteria at 600 lines each | **3** | The tool is not the problem; the maths having nowhere to live is. |
+
+The reason declarations stay few is that they are what three institutions build against. The
+reason implementations may be many is that a bench, a lab and a student are different owners.
+Conflating the two produces either one tool nobody can review or forty interfaces nobody can
+learn.
+
 ## Where the code is, and why
 
 Measured from the import graph on 2026-09-08 before the split (27 modules), then enforced by it:

@@ -196,7 +196,7 @@ Starting in the sandbox is not a lesser option. **Connecting before the interfac
 
 Granularity is yours: per method, per back-end, per student, per lab, or a monorepo. Nothing joins on a spoke's name.
 
-**Two spokes may implement the same declared tool.** That is fine and sometimes desirable — comparing two implementations of one interface is a legitimate experiment, and their outputs stay distinguishable because **the implementation's identity is hashed**: a tool declares `spoke` and `version`, and the pair goes into every artifact id it mints.
+**Two spokes may implement the same declared tool** — and when a new instrument, criterion or method arrives, which of the four levers it is (a capability value, a second implementation, a library, or a new declaration) is decided in `ARCHITECTURE.md`, "Growing: four levers, cheapest first". **Two spokes may implement the same declared tool.** That is fine and sometimes desirable — comparing two implementations of one interface is a legitimate experiment, and their outputs stay distinguishable because **the implementation's identity is hashed**: a tool declares `spoke` and `version`, and the pair goes into every artifact id it mints.
 
 > Until 2026-09-02 this paragraph was **false as implemented**. The hash carried the declared name and the *hub's* version, so two spokes implementing `tcat-fit` produced the same id for the same inputs — and, worse, a fix inside a spoke changed nothing the hash could see, so a warm store returned the pre-fix artifact under an id that looked correct. Both are fixed, and the fix re-hashed every artifact in the project.
 
