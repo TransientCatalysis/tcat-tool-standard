@@ -169,7 +169,80 @@ announced, before any extraction, so that Stage 2's promise ("directory moves; i
 holds from then on. `tcat-campaign-standard` was seeded at Stage 3 from the kit (2026-09-09), once a second
 campaign was in sight to share it.
 
-**The picture.** This is the canonical drawing; every other copy is derived from it.
+**The picture, twice, and all three copies are canonical here.** The first is the IDEA -- what
+goes on a slide, and what the landing page and tutorial 2 show. The second is the MECHANICS, for
+somebody wiring it up. The mermaid and the ASCII drawing are TWINS and must be changed together;
+the ASCII one exists because notebooks and terminals do not render mermaid.
+
+The idea got lost once: a single drawing carried seven boxes, nine arrows and seven nested
+frames, and read as a machine rather than as a shape (PI, 2026-09-09). The layout of the mermaid
+version is also load-bearing and was checked against a renderer rather than assumed -- an earlier
+attempt to draw all three standards across the top put the campaign standard beside the spokes
+and the campaign off-centre, because dagre ranks a node by its longest path and will not be
+talked out of it. If you edit it, render it and look.
+
+### The idea
+
+```mermaid
+flowchart TB
+    DS["<b>tcat-data-standard</b><br/><i>what a valid record is</i>"]
+    TS["<b>tcat-tool-standard</b><br/><i>what a valid tool is</i>"]
+    D["<b>data spokes</b><br/>your measurements<br/>any granularity you work in"]
+    T["<b>tool spokes</b><br/>your methods<br/>one CLI each, over shared libraries"]
+    C(["<b>campaigns</b> — data × tools → science<br/><i>tcat-campaign-standard says what a valid study is;</i><br/><i>campaign.json pins the tools this one ran</i>"])
+    DS -.-> D
+    TS -.-> T
+    D ==> C
+    T ==> C
+    classDef standard fill:#E8EEF7,stroke:#41618F,color:#101010
+    classDef spoke fill:#EAF4EA,stroke:#47804A,color:#101010
+    classDef campaign fill:#FBF1DF,stroke:#A97C22,color:#101010
+    class DS,TS standard
+    class D,T spoke
+    class C campaign
+```
+
+The same drawing for a terminal, a slide, or a notebook:
+
+```
+       tcat-data-standard                          tcat-tool-standard
+         a valid RECORD                               a valid TOOL
+                │                                           │
+                ▼                                           ▼
+           data spokes                                 tool spokes
+       your measurements,                             your methods,
+         any granularity                              one CLI each
+                │                                           │
+                └───────────────► campaigns ◄───────────────┘
+                           data × tools → science
+                       campaign.json pins what it ran
+```
+
+*Dotted: the standard each side conforms to. Solid: measurements and methods meeting in a study.*
+
+**The top row is the part that must not move.** A standard per kind of thing, and **none of them
+holds the thing itself** — the data standard holds no data, the tool standard holds no tools, the
+campaign standard holds no science. A standard that accumulated what it defines would become the
+place everyone edits, and then it is no longer something three institutions can build against.
+
+**The bottom row is the part that is yours.** A data spoke is any repository whose records
+validate, at whatever granularity you actually work in; a tool spoke is one CLI over shared
+libraries. Nobody has to agree on how you work — only on what a valid record and a valid tool
+look like. **Standardisation where it buys interoperability, freedom everywhere else**, and the
+diagram is symmetric because the two sides genuinely are: same pattern, one standard and many
+spokes, on data and on methods alike.
+
+**Campaigns are where the two halves meet, and that join is the point: it decouples methods from
+science.** A method is written once, in its own repository, and reused by every campaign that
+wants it; a campaign swaps a method — or a dataset — without touching either. What a campaign
+adds is the record of which was combined with which: `campaign.json` pins the exact identity of
+every tool it ran, so a study stays reproducible without the tools having to be frozen.
+
+Off this picture deliberately, because it is the idea rather than the wiring: **libraries** (code
+several tools import, minting nothing, folded into each tool's identity), the content-addressed
+**store** the artifacts land in, and **`tcat-index`**, the registry that records who has what. They are mechanics, and they are below.
+
+### The mechanics
 
 ```mermaid
 flowchart LR
