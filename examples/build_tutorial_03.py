@@ -342,11 +342,13 @@ def _refuse_if_dirty() -> None:
     """
     from tcat_tool.version import git_sha
 
-    # Scoped to `src/`: a sibling builder writing its own tracked notebook must
-    # not refuse this one (tutorial 3 was refused because tutorial 2 had just
-    # written its .ipynb). A modified notebook changes nothing the sha exists
-    # to recover; modified CODE does.
-    sha = git_sha(paths=("src",))
+    # Scoped to the code that MINTS: the SDK and the toy tools the tutorials run
+    # (`examples/worked_example.py` defines them, so an edit there is what a
+    # record's git_sha exists to recover). Not the whole tree: a sibling builder
+    # writing its own tracked notebook must not refuse this one (tutorial 3 was
+    # refused because tutorial 2 had just written its .ipynb), and not `src/`
+    # alone: tutorial 1 minted `dirty` under an uncommitted worked_example.py.
+    sha = git_sha(paths=("src", "examples/worked_example.py"))
     if sha in ("dirty", "unknown"):
         raise SystemExit(
             f"REFUSING TO EXECUTE: the analysis hub's tree is {sha!r}.\n"
