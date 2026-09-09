@@ -298,6 +298,7 @@ def _seed_calibration(store: LocalStore, *, sensitivity_scale: float = 1.0) -> s
         )
         aid = artifact_id(
             prefix="cal", name="msq1-synthetic", tool_name="tcat-calibrate",
+            tool_version=EXAMPLE_VERSION,
             inputs=[], parameters={"scale": sensitivity_scale, "source": "example"},
         )
         document["calibration_id"] = aid

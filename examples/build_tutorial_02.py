@@ -415,7 +415,11 @@ def _refuse_if_dirty() -> None:
     """
     from tcat_tool.version import git_sha
 
-    sha = git_sha()
+    # Scoped to `src/`: a sibling builder writing its own tracked notebook must
+    # not refuse this one (tutorial 3 was refused because tutorial 2 had just
+    # written its .ipynb). A modified notebook changes nothing the sha exists
+    # to recover; modified CODE does.
+    sha = git_sha(paths=("src",))
     if sha in ("dirty", "unknown"):
         raise SystemExit(
             f"REFUSING TO EXECUTE: the analysis hub's tree is {sha!r}.\n"

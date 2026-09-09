@@ -195,3 +195,16 @@ def test_calibration_uncertainty_reached_the_derived_trace(pipeline):
         row = next(csv.DictReader(fh))
     assert "m44_conc" in row and "m44_conc_sigma" in row
     assert float(row["m44_conc_sigma"]) > 0
+
+
+def test_the_revised_calibration_can_be_seeded(tmp_path):
+    """The staleness demonstration re-seeds the calibration with scaled
+    sensitivities and a recomputed id. That branch ran in no test, so when
+    `artifact_id` started requiring `tool_version` (0.4.0) it broke silently
+    and tutorial 1 failed to build months of commits later."""
+    from tcat_tool.sdk.store import LocalStore
+
+    store = LocalStore(str(tmp_path))
+    original = worked_example._seed_calibration(store)
+    revised = worked_example._seed_calibration(store, sensitivity_scale=1.1)
+    assert revised != original and store.exists(revised)
