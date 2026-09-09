@@ -115,3 +115,31 @@ def test_the_record_carries_the_digest_and_the_tools_own_sha(tmp_path):
     assert record["tool"]["source_digest"] == tool.identity.digest
     assert record["tool"]["git_sha"] in ("dirty", "unknown") or len(record["tool"]["git_sha"]) == 7
     assert "libraries" not in record["tool"], "an empty list is not recorded"
+
+
+def test_dirt_outside_the_package_does_not_make_the_tool_dirty(tmp_path):
+    """A notebook builder writes its own tracked exhibit; the next build in the
+    same tree must not be refused for it. Dirty means uncommitted CODE."""
+    import subprocess
+
+    repo = tmp_path / "repo"
+    (repo / "src" / "tcat_probe").mkdir(parents=True)
+    (repo / "src" / "tcat_probe" / "__init__.py").write_text('__version__ = "0.1.0"\n')
+    (repo / "examples").mkdir()
+    (repo / "examples" / "exhibit.ipynb").write_text("{}")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "x"], cwd=repo, check=True)
+    from tcat_analysis.version import git_sha
+
+    (repo / "examples" / "exhibit.ipynb").write_text('{"executed": true}')
+    assert git_sha(str(repo)) == "dirty", "the whole tree IS dirty"
+    assert git_sha(str(repo), paths=(str(repo / "src" / "tcat_probe"),)) != "dirty", "but the code is not"
+    (repo / "src" / "tcat_probe" / "science.py").write_text("x = 1\n")
+    subprocess.run(["git", "add", "src/tcat_probe/science.py"], cwd=repo, check=True)
+    (repo / "src" / "tcat_probe" / "science.py").write_text("x = 2\n")
+    # `git_sha` is cached per (repo, paths) for the life of a process -- a tool
+    # process mints once, so that is safe -- and this test asks the same question
+    # twice with a different answer, so it clears the cache between them.
+    git_sha.cache_clear()
+    assert git_sha(str(repo), paths=(str(repo / "src" / "tcat_probe"),)) == "dirty", "and now it is"

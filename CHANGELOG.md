@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 — 2026-09-08
+
+`git_sha` narrows "dirty" to the paths asked about, and the identity asks about the
+tool's and its libraries' **package directories**. Uncommitted code makes an artifact
+ephemeral; a modified notebook, README or fixture elsewhere in the repository does
+not, because it changes nothing the sha is recorded to recover. Found when a
+notebook builder wrote its own tracked exhibit and the next build in the same tree
+was refused for it.
+
 ## 0.4.0 — 2026-09-08 · contract 0.2.0
 
 **A tool's identity derives from its source. The version is the contract.**

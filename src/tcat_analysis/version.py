@@ -32,17 +32,28 @@ from pathlib import Path
 #                     SDK's `tool_version` has no default. Contract 0.2.0.
 #                     Breaking: every artifact id changed, and any Tool that does
 #                     not declare its libraries has an incomplete identity.
-__version__ = "0.4.0"
+# 0.4.1 (2026-09-08): `git_sha` narrows "dirty" to the paths asked about, and the
+#                     identity asks about the tool's and its libraries' PACKAGE
+#                     directories -- uncommitted code makes an artifact ephemeral;
+#                     a modified notebook or README elsewhere in the repo does not.
+__version__ = "0.4.1"
 
 
 @functools.lru_cache(maxsize=None)
-def git_sha(repo: str | Path | None = None) -> str:
+def git_sha(repo: str | Path | None = None, paths: tuple[str, ...] = ()) -> str:
     """Short git sha of a repository, or ``dirty``, or ``unknown``.
 
     With no argument, the analysis HUB. Since 2026-09-08 the SDK passes the TOOL's
     own package directory (git resolves the repository from any subdirectory), so
     provenance records the commit of the code that ran rather than of the hub,
-    which could not see the spoke at all. Cached per repository.
+    which could not see the spoke at all. Cached per (repository, paths).
+
+    ``paths`` narrows what counts as dirty. The sha is recorded so the CODE behind
+    a result can be recovered, so uncommitted code under the tool's package makes
+    the record ``dirty`` -- and a modified notebook, README or fixture elsewhere in
+    the repository does not: it changes nothing the sha is there to recover. The
+    first version counted the whole tree, and a notebook builder that wrote its own
+    tracked exhibit then refused to build the next one.
 
     Recorded in provenance, deliberately NOT hashed into artifact ids. Hashing it
     would mean every commit -- including a docstring fix -- invalidated every
@@ -73,7 +84,7 @@ def git_sha(repo: str | Path | None = None) -> str:
     if not sha:
         return "unknown"
 
-    status = _git("status", "--porcelain", "--untracked-files=no")
+    status = _git("status", "--porcelain", "--untracked-files=no", "--", *paths)
     if status:
         return "dirty"
     return sha

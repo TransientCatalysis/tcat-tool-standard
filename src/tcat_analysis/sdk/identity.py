@@ -144,24 +144,38 @@ class ToolIdentity:
             out[name] = _repo_of(package_dir(name))
         return out
 
+    def _locations(self) -> dict[str, Path]:
+        out = {self.package: self._own_location}
+        for name, _, _ in self.libraries:
+            out[name] = package_dir(name)
+        return out
+
     def git_sha(self) -> str:
-        """The TOOL's repository's short sha, or `dirty`, or `unknown`."""
+        """The TOOL's repository's short sha, or `dirty` if the tool's own PACKAGE
+        has uncommitted changes, or `unknown` (a wheel)."""
         from ..version import git_sha
 
         repo = self.repositories()[self.package]
-        return git_sha(str(repo)) if repo else "unknown"
+        if repo is None:
+            return "unknown"
+        return git_sha(str(repo), paths=(str(self._own_location),))
 
     def dirty_repositories(self) -> list[str]:
-        """Every repository in the closure with uncommitted changes, by package.
+        """Every package in the closure whose SOURCE has uncommitted changes.
 
-        A wheel (no repository) is not dirty: that is exactly when `durable` is
-        right. The hub is deliberately NOT consulted -- its version is no longer
-        in the hash, and a dirty hub refusing every spoke's builds was the wrong
-        granularity (STREAMLINING section 6)."""
+        Scoped to the package directories, not the repositories: the sha exists so
+        the code behind a result can be recovered, and a modified notebook or
+        README elsewhere in the repository changes nothing it is there to recover.
+        (The first version counted the whole tree, and a notebook builder that
+        wrote its own tracked exhibit refused to build the next one.) A wheel (no
+        repository) is not dirty: that is exactly when `durable` is right. The hub
+        is deliberately NOT consulted -- its version is no longer in the hash, and
+        a dirty hub refusing every spoke's builds was the wrong granularity."""
         from ..version import git_sha
 
-        return sorted(pkg for pkg, repo in self.repositories().items()
-                      if repo is not None and git_sha(str(repo)) == "dirty")
+        repos = self.repositories()
+        return sorted(pkg for pkg, loc in self._locations().items()
+                      if repos[pkg] is not None and git_sha(str(repos[pkg]), paths=(str(loc),)) == "dirty")
 
 
 def import_closure(package: str, *, ignore: tuple[str, ...] = ("tcat_analysis", "tcat_standard")) -> set[str]:
