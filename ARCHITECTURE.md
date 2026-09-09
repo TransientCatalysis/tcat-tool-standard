@@ -133,8 +133,12 @@ without opening a record.
    its model, fit and design halves; the kinetics↔fitter couplings broken; per-tool identity
    with automatic digests; spec bodies hashed minus a prose allowlist; `solvers.json`;
    `tcat-solve` and `tcat-profile` declared. One re-hash.
-2. **After the September meeting:** extraction to repositories via the template, `tcat-fit`
-   first. Directory moves; ids unchanged. Thirteen repositories where there were eight.
+2. **Done 2026-09-09.** The renames (`tcat-tool-standard`/`tcat_tool`, `tcat_data`;
+   one re-hash), then extraction with `git filter-repo` so each repository keeps the history
+   of its modules: `tcat-kinetics` and the six tool repositories, each with CI, manifest,
+   CODEOWNERS, CITATION and the bare command name. A second, smaller re-hash came with it,
+   because each tool now stamps its own repository as its spoke and that literal is in
+   the AST. Fifteen repositories where there were eight.
 3. **Then:** rename the residue `tcat-campaign-coox`, make the campaign record its manifest,
    add `tcat-campaign-template`, and redraw the framework picture everywhere it appears
    (tutorials 1-4, the org profile, the top-level map, the slides) from the diagram below.
