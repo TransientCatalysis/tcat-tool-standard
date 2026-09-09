@@ -8,7 +8,7 @@ abstract: >-
   citable artifacts, parameter uncertainty stored as a sample rather than a summary,
   and interfaces for model-based design of experiments.
 type: software
-version: 0.5.0
+version: 0.5.1
 date-released: "2026-09-09"
 license: MIT
 license-url: "https://github.com/TransientCatalysis/tcat-tool-standard/blob/main/LICENSE"

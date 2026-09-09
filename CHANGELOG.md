@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 — 2026-09-09
+
+The single-file identity digest uses the data standard's text normaliser (0.5.1), so a
+script tool's identity is interpreter-independent like a package's. Found by CI: the hub's
+own fingerprint check passed on 3.11 and failed on 3.12 because `ast.dump` differs between
+them — the same source, two digests, two identities. Every digest moves once.
+
 ## 0.5.0 — 2026-09-09
 
 **The repository is `tcat-tool-standard` and the package is `tcat_tool`** (were `tcat-analysis` / `tcat_analysis`). "Analysis" named a hub that implements no analysis; the three standards now read data / tool / campaign (`ARCHITECTURE.md`, "Names"). Console scripts (`tcat-tools`, `tcat-conform`, `tcat-provenance`, `tcat-diagram`, `tcat-store`) and contract 0.2.0 are unchanged; import paths and the dependency name `tcat-tool-standard` are the whole change. The spoke template is `tcat-tool-spoke-template`. Every tool's identity digest moves once, because its source imports the SDK by name — the one re-hash Stage 2 opens with, after which extraction moves directories and no id.

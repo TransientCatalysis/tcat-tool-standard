@@ -47,17 +47,13 @@ def package_dir(package: str) -> Path:
 
 
 def _file_digest(path: Path) -> str:
-    """The normalised digest of a single source file, for tools that are not packages."""
-    import ast
+    """The normalised digest of a single source file, for tools that are not packages.
+    The same text normalisation as a package's digest, so it too is independent of
+    the interpreter (an `ast.dump` form was not: 3.11 and 3.12 disagreed)."""
+    from tcat_data.spoke import normalised_source_text
 
-    from tcat_data.spoke import _strip_docstrings
-
-    raw = path.read_bytes()
-    try:
-        dumped = ast.dump(_strip_docstrings(ast.parse(raw)), include_attributes=False).encode()
-    except SyntaxError:
-        dumped = b"!raw:" + raw
-    h = hashlib.sha256(); h.update(path.name.encode()); h.update(b"\0"); h.update(dumped)
+    h = hashlib.sha256(); h.update(path.name.encode()); h.update(b"\0")
+    h.update(normalised_source_text(path.read_bytes()))
     return h.hexdigest()
 
 
