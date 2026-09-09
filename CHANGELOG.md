@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3 — 2026-09-09
+
+`tcat-tools show` no longer crashes on a declaration that omits the optional `inputs.max`
+(tcat-solve, tcat-profile). Found by CI on the 0.4.2 push: `check` accepted what `show`
+could not render, and nothing local ran `show`. Now every declaration is rendered in both
+forms by a test.
+
 ## 0.4.2 — 2026-09-08
 
 `tcat-diagram` catches up with contract 0.2.0 and the campaign lockfile.

@@ -69,8 +69,11 @@ def _show_tool(args) -> int:
             print(f"  {para}\n")
 
     inputs = doc["inputs"]
-    bound = "unbounded" if inputs["max"] is None else inputs["max"]
-    print(f"  INPUTS  min {inputs['min']}, max {bound}  (ORDER IS HASHED)")
+    # `max` is optional in a declaration (absent means unbounded, like null);
+    # indexing it crashed `show` on the first declaration to omit it.
+    bound = inputs.get("max")
+    bound = "unbounded" if bound is None else bound
+    print(f"  INPUTS  min {inputs.get('min', 0)}, max {bound}  (ORDER IS HASHED)")
     for i, role in enumerate(inputs["roles"]):
         opt = " [optional]" if role.get("optional") else ""
         layer = f" layer={role['layer']}" if role.get("layer") else ""
