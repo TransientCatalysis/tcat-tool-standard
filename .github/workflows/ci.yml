@@ -16,11 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
-    env:
-      # Set at JOB level, not per step. The worked example and its tests both
-      # need it, and so will the next step somebody adds -- putting it on
-      # individual steps is how this came back a second time within one commit.
-      TCAT_STANDARD_EXAMPLES: ${{ github.workspace }}/_tcat-data-standard/examples
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +32,6 @@ jobs:
           python -m pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git@main"
           python -m pip install -e ".[dev]"
 
-      - name: Check out the data standard's example documents
       - name: Test
         run: python -m pytest -q
 
