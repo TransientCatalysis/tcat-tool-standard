@@ -100,43 +100,35 @@ not the point at the time. The content-addressed store was built so an artifact
 id would mean one computation. It turns out to be the right **seam between
 documents** as well — and nothing else in the framework exploits that yet.
 
-## Four builders have no committed notebook, for two different reasons
+## Four earlier notebooks were retired, for two different reasons
 
 Do not skip this. The reasons are the lesson, and they are not interchangeable.
 
-**Three are withheld as unvouched-for.** The axially-dispersed bed, the two beds
-compared with the estimability work, and the simultaneous collocation
-transcription have builders in `tcat-analysis-coox/examples/` and no committed
-output:
+Until 2026-09-08 the spoke carried four more builders with no committed output.
+**Three were withheld as unvouched-for**: the axially-dispersed bed, the two
+beds compared with the estimability work, and the simultaneous collocation
+transcription. A committed notebook is read as a result, and those had not
+earned it — the paths were recent, the derivative audit that reworked the solver
+post-dated some of what they contained, and nobody had gone through their
+numbers and stood behind them. That is exactly a `sandbox`/`working` record:
+real work, actively pursued, not yet vouched for by a named human. Publishing
+them anyway, in a repository whose whole argument is that maturity should be
+stated rather than assumed, would have made the framework's own language a lie
+the first time it cost anything. They were retired, not promoted, once
+`psu_reproduction.ipynb` did what they did against a store whose provenance is
+stated (its §3–4 and §6–7), and once the error-controlled solver answered the
+question the third was built for.
 
-| Builder | What it produces |
-|---|---|
-| `build_axial_notebook.py` | The axially-dispersed packed bed. The gradientless treatment assumes a well-mixed reactor; the published PSU fit assumes a bed. A rate constant is not portable between the two. |
-| `build_bed_comparison.py` | The two reactor treatments side by side, plus which parameters this experiment can actually determine — the Yao/McAuley ranking and the Wu/McAuley/Harris subset criterion. |
-| `build_simultaneous_notebook.py` | The same bed equations transcribed as one NLP over states *and* constants, rather than marched. Same physics, different numerics. |
-
-A committed notebook is read as a result, and these have not earned that: the
-paths are recent, the derivative audit that reworked the solver post-dates some
-of what they contain, and nobody has gone through their numbers and stood behind
-them. That is exactly a `sandbox`/`working` record — real work, actively
-pursued, not yet vouched for by a named human. Publishing them anyway, in a
-repository whose whole argument is that maturity should be stated rather than
-assumed, would make the framework's own language a lie the first time it cost
-anything.
-
-So the recipes are public, the unvouched-for numbers are not, and when somebody
-signs their name to them — the `reviewed` rung — three lines come out of a
-`.gitignore` and they land.
-
-**The fourth is different: `build_notebook.py` is SUPERSEDED, not withheld.** It
-is the 82-cell monolith the four demonstration notebooks were split out of. Its
-numbers were not doubted; its structure was the problem, and its last execution
-predated its own builder by two days — which is precisely the prose-and-numbers
-drift the claim register exists to make impossible, so committing it was not an
-option either. The builder stays because a builder is the recipe.
+**The fourth was SUPERSEDED, not withheld.** It was the 82-cell monolith the
+four demonstration notebooks were split out of. Its numbers were not doubted;
+its structure was the problem, and its last execution predated its own builder
+by two days — which is precisely the prose-and-numbers drift the claim register
+exists to make impossible, so committing it was not an option either.
 
 Two words for two situations, and a project that uses one word for both cannot
-tell you which it is in.
+tell you which it is in. `tcat-analysis-coox/examples/README.md` names the
+commit each retired notebook is recoverable from; nothing was rewritten out of
+history.
 
 Run any of them locally if you are working on that analysis. Start with
 `examples/AXIAL-NOTEBOOK-RUNBOOK.md`, which carries the cache traps and the
