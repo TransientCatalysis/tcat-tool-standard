@@ -18,7 +18,7 @@ do science — and identity belongs to the tool.**
 | **data spoke** | data, manifests, instrument converters | per record (checksums) | `tcat-data-psu-coox` |
 | **tool spoke** | *one* CLI, one importable package, one owner | `<name>@<semver>+<digest>` | `tcat-fit`, `tcat-calibrate-ms` |
 | **library** | code several tools import; mints nothing | `<name>@<semver>+<digest>`, folded into each tool's digest | `tcat-kinetics` |
-| **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `coox-campaign` |
+| **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `tcat-campaign-coox` |
 
 A **spoke is a CLI.** The earlier design put six tools in one spoke (`tcat-analysis-coox`) with one
 version, and a fix to the fitter re-hashed every calibration artifact in every store because the
@@ -126,5 +126,65 @@ campaign; what remains of `tcat-analysis-coox` after its tools are extracted is 
    `tcat-solve` and `tcat-profile` declared. One re-hash.
 2. **After the September meeting:** extraction to repositories via the template, `tcat-fit`
    first. Directory moves; ids unchanged. Thirteen repositories where there were eight.
-3. **Then:** rename the residue a campaign, make the campaign record its manifest, add a
-   campaign template.
+3. **Then:** rename the residue `tcat-campaign-coox`, make the campaign record its manifest,
+   add `tcat-campaign-template`, and redraw the framework picture everywhere it appears
+   (tutorials 1-4, the org profile, the top-level map, the slides) from the diagram below.
+
+## Names, and the picture (decided 2026-09-08, PI)
+
+Three hubs, one per kind of thing that has a standard, named the same way:
+
+| today | becomes | package | defines |
+|---|---|---|---|
+| `tcat-data-standard` | `tcat-data-standard` | `tcat_standard` → `tcat_data` | what a valid **record** is (every document kind, `campaign` included) |
+| `tcat-analysis` | `tcat-tool-standard` | `tcat_analysis` → `tcat_tool` | what a valid **tool** is: contract, declarations, SDK, `tcat-conform` |
+| — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (today `tcat-analysis-coox/examples/_notebook_kit.py` + `tcat_coox.notebook.Session`), a `tcat-campaign check` |
+
+"Analysis" was ambiguous — it named a hub that implements no analysis — and the data/tool/campaign
+triple reads without explanation. `tcat-index` stays as the DMSP's research database (the
+registry campaigns deposit into) but leaves the framework picture: it is a service beside the
+framework, not one of its kinds.
+
+**Sequencing.** The repository renames are free (GitHub redirects). The PACKAGE renames are not: a
+tool's digest is over its AST, `from tcat_analysis.sdk ...` included, so renaming the hub package
+moves every tool's identity — one re-hash. Do both renames together as the FIRST step of Stage 2,
+announced, before any extraction, so that Stage 2's promise ("directory moves; ids unchanged")
+holds from then on. `tcat-campaign-standard` is seeded at Stage 3 from the kit, not created empty
+now: a hub with nothing in it is a name, and the kit only becomes shared infrastructure once a
+second campaign exists to share it.
+
+**The picture.** This is the canonical drawing; every other copy is derived from it.
+
+```mermaid
+flowchart LR
+  subgraph standards [three standards]
+    DS["tcat-data-standard<br/>what a valid record is"]
+    TS["tcat-tool-standard<br/>what a valid tool is"]
+    CS["tcat-campaign-standard<br/>what a valid study is"]
+  end
+  subgraph D [data spokes]
+    d1["tcat-data-psu-coox"]
+  end
+  subgraph L [libraries]
+    k["tcat-kinetics"]
+  end
+  subgraph T [tool spokes — one CLI each]
+    t1["tcat-fit"]; t2["tcat-design"]; t3["tcat-calibrate-ms"]; t4["tcat-spec · tcat-ingest · tcat-report"]
+  end
+  subgraph C [campaigns — data × tools → science]
+    c1["tcat-campaign-coox<br/>specs · pipelines · notebooks · lockfile"]
+  end
+  DS -. governs .-> D
+  TS -. governs .-> T
+  CS -. governs .-> C
+  L --> T
+  D --> C
+  T --> C
+  C --> A[("artifacts + provenance<br/>(content-addressed store)")]
+  A -. deposited in .-> I["tcat-index<br/>the research database"]
+```
+
+Identity flows left to right: a library's digest folds into each tool that declares it; a tool's
+`name@semver+digest8` is what a campaign pins; an artifact's id hashes the tool identity, its
+inputs and its hashed parameters. Nothing to the right of a box can change without the change
+showing in that box's identity.
