@@ -1,0 +1,178 @@
+"""A manifest entry's location -> local bytes. The seam, not an implementation.
+
+Three address spaces, three seams, and conflating any two of them is how this
+gets hard to change later:
+
+* ``ManifestEntry.resolve`` maps a repository-relative PATH to a file. It is
+  path-only on purpose -- the data standard describes data and does not move it.
+* ``ArtifactStore`` maps an ARTIFACT ID to a directory. ``store/__init__.py``
+  asks callers to resist adding methods, and it is right: every method added is
+  one every future backend must implement.
+* This module maps a LOCATION -- a scheme-tagged ``uri`` -- to verified bytes.
+
+Resolvers are discovered through the ``tcat_tool.resolvers`` entry-point group
+and are NEVER imported by name from a tool. That is load-bearing rather than
+tidiness: ``identity.import_closure`` is a static AST scan that sees lazy,
+inside-a-function imports too, so naming a resolver package anywhere in a tool's
+source folds a REST client's source digest into that tool's identity and
+re-hashes every artifact it ever minted on a retry-backoff change.
+
+Which is only sound because fetching cannot change an output. ``fetch_entry``
+verifies ``sha256`` AND ``size_bytes`` against the entry before returning, so a
+resolver either produces exactly the declared bytes or raises. Transport is not
+computation -- the same argument that lets ``git clone`` over ssh and https
+produce one tree.
+
+The gate lives HERE, in the shared helper, and in no resolver. A rule that each
+implementation is trusted to apply is a rule that is one implementation away
+from not applying, and this particular rule is the only thing standing between a
+relocated dataset and a silently different analysis. It matters more here than
+the usual belt-and-braces argument would suggest: the platform this was written
+against verifies its own checksums in BLAKE3, so a server's assurance is not
+even in our units.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import uuid
+from pathlib import Path
+from typing import Protocol, runtime_checkable
+
+ENTRY_POINT_GROUP = "tcat_tool.resolvers"
+_CHUNK = 1 << 20
+
+
+class ResolverError(RuntimeError):
+    """A location could not be turned into bytes."""
+
+
+class ChecksumMismatch(ResolverError):
+    """Fetched bytes are not the bytes the manifest describes."""
+
+
+@runtime_checkable
+class LocationResolver(Protocol):
+    """One scheme's route from a uri to a local file."""
+
+    scheme: str  # without "://", e.g. "dataerai"
+
+    def fetch(self, uri: str, *, dest: Path) -> Path:
+        """Write the bytes ``uri`` names into ``dest`` and return the path.
+
+        MUST NOT verify the checksum: ``fetch_entry`` does that for every
+        resolver, so that no resolver can forget to.
+
+        MUST NOT interpret ``format``, ``media_type`` or ``compression``. The
+        checksum is over the STORED bytes, so any transform on the way in makes
+        it fail for a reason that has nothing to do with the bytes being wrong.
+        """
+        ...
+
+
+_registered: dict[str, LocationResolver] = {}
+
+
+def register(resolver: LocationResolver) -> None:
+    """Register a resolver in-process, for tests and notebooks.
+
+    Entry points are the production route. This exists so the hub's own test
+    suite can exercise the gate without a network, an optional dependency, or
+    an installed adapter.
+    """
+    _registered[resolver.scheme] = resolver
+
+
+def resolvers() -> dict[str, LocationResolver]:
+    """Every resolver visible to this process: entry points plus registrations."""
+    from importlib.metadata import entry_points
+
+    found: dict[str, LocationResolver] = {}
+    for ep in entry_points(group=ENTRY_POINT_GROUP):
+        try:
+            found[ep.name] = ep.load()()
+        except Exception as exc:  # a broken plugin must not break the rest
+            raise ResolverError(
+                f"resolver entry point {ep.name!r} failed to load: {exc}"
+            ) from exc
+    found.update(_registered)
+    return found
+
+
+def scheme_of(uri: str) -> str:
+    head, sep, _ = uri.partition("://")
+    if not sep or not head:
+        raise ResolverError(f"not a scheme-tagged uri: {uri!r}")
+    return head
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(_CHUNK), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch_entry(entry, *, cache: Path) -> Path:
+    """A manifest entry -> a verified local file. The only supported route.
+
+    ``entry`` is a ``tcat_data.ManifestEntry`` (or anything with the same
+    ``path`` / ``uri`` / ``sha256`` / ``size_bytes`` attributes).
+
+    Cached by checksum, because the checksum is the content address: two records
+    pointing at the same bytes fetch once. The commit is a rename, matching the
+    atomicity argument in ``store/local.py`` -- a killed fetch must not leave a
+    half-file under a name that says it is verified.
+    """
+    if getattr(entry, "path", None) is not None:
+        raise ResolverError(
+            "path-form entries are resolved by ManifestEntry.resolve(repo_root), "
+            "which needs no resolver and no network"
+        )
+    uri = getattr(entry, "uri", None)
+    if uri is None:
+        for legacy in ("url", "lfs_oid"):
+            if getattr(entry, legacy, None) is not None:
+                raise NotImplementedError(
+                    f"{legacy}-form entries have no resolver yet; this helper "
+                    "handles uri-form. Register one, or use a uri."
+                )
+        raise ResolverError("entry has no location")
+
+    cached = cache / entry.sha256
+    if cached.exists() and cached.stat().st_size == entry.size_bytes:
+        return cached
+
+    scheme = scheme_of(uri)
+    available = resolvers()
+    if scheme not in available:
+        raise ResolverError(
+            f"no resolver registered for scheme {scheme!r} (uri {uri!r}); "
+            f"available: {sorted(available) or 'none'}. Install the adapter for "
+            "this scheme, or fetch the bytes another way -- the checksum in the "
+            "entry is what proves they are the right ones."
+        )
+
+    cache.mkdir(parents=True, exist_ok=True)
+    staging = cache / f".incoming-{uuid.uuid4().hex}"
+    staging.mkdir()
+    try:
+        got = available[scheme].fetch(uri, dest=staging)
+        size = got.stat().st_size
+        if size != entry.size_bytes:
+            raise ChecksumMismatch(
+                f"{uri} returned {size} bytes, manifest declares {entry.size_bytes}"
+            )
+        digest = sha256_file(got)
+        if digest != entry.sha256:
+            raise ChecksumMismatch(
+                f"{uri} returned bytes with sha256 {digest}, manifest declares "
+                f"{entry.sha256}. These are not the bytes the record describes."
+            )
+        os.replace(got, cached)
+        return cached
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
