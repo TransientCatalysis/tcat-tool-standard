@@ -59,11 +59,17 @@ class LocationResolver(Protocol):
 
     scheme: str  # without "://", e.g. "dataerai"
 
-    def fetch(self, uri: str, *, dest: Path) -> Path:
+    def fetch(self, uri: str, *, dest: Path, sha256: str = "") -> Path:
         """Write the bytes ``uri`` names into ``dest`` and return the path.
 
+        ``sha256`` is an ADDRESS HINT, not a verification input. A resolver may
+        use it to find the bytes when the uri's own identifiers have gone stale
+        -- a platform migration renumbering its assets, say -- which is what lets
+        a locator committed to git outlive the deployment it was written against.
+
         MUST NOT verify the checksum: ``fetch_entry`` does that for every
-        resolver, so that no resolver can forget to.
+        resolver, so that no resolver can forget to, and so that a resolver
+        handed a hint cannot mistake having the hint for having checked it.
 
         MUST NOT interpret ``format``, ``media_type`` or ``compression``. The
         checksum is over the STORED bytes, so any transform on the way in makes
@@ -160,7 +166,7 @@ def fetch_entry(entry, *, cache: Path) -> Path:
     staging = cache / f".incoming-{uuid.uuid4().hex}"
     staging.mkdir()
     try:
-        got = available[scheme].fetch(uri, dest=staging)
+        got = available[scheme].fetch(uri, dest=staging, sha256=entry.sha256)
         size = got.stat().st_size
         if size != entry.size_bytes:
             raise ChecksumMismatch(

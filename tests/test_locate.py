@@ -27,9 +27,11 @@ class FakeResolver:
 
     def __init__(self, payload=PAYLOAD, filename="run.csv"):
         self.payload, self.filename, self.calls = payload, filename, 0
+        self.hints = []
 
-    def fetch(self, uri, *, dest):
+    def fetch(self, uri, *, dest, sha256=""):
         self.calls += 1
+        self.hints.append(sha256)
         target = dest / self.filename
         target.write_bytes(self.payload)
         return target
@@ -90,6 +92,26 @@ def test_refused_bytes_do_not_survive_in_the_cache(tmp_path):
         fetch_entry(_entry(), cache=tmp_path)
     assert not (tmp_path / SHA).exists()
     assert not list(tmp_path.glob(".incoming-*")), "staging was not cleaned up"
+
+
+def test_the_resolver_is_handed_the_checksum_as_an_address_hint(tmp_path):
+    """The hint is what lets a resolver find bytes whose recorded ids went stale
+    -- a platform renumbering its assets, say -- so a locator committed to git
+    outlives the deployment it was written against. It is NOT verification input:
+    the gate below still runs, which `test_wrong_bytes_are_refused` proves by
+    handing a resolver the right hint and the wrong bytes."""
+    fake = FakeResolver()
+    register(fake)
+    fetch_entry(_entry(), cache=tmp_path)
+    assert fake.hints == [SHA]
+
+
+def test_a_hint_does_not_excuse_a_resolver_from_the_gate(tmp_path):
+    """A resolver that received the checksum and returned other bytes anyway is
+    exactly the case where trusting the hint would be fatal."""
+    register(FakeResolver(payload=b"not those bytes"))
+    with pytest.raises(ChecksumMismatch):
+        fetch_entry(_entry(), cache=tmp_path)
 
 
 def test_an_unknown_scheme_names_what_is_available(tmp_path):
