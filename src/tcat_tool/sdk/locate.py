@@ -38,7 +38,7 @@ import hashlib
 import os
 import shutil
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Protocol, runtime_checkable
 
 ENTRY_POINT_GROUP = "tcat_tool.resolvers"
@@ -112,6 +112,42 @@ def scheme_of(uri: str) -> str:
     if not sep or not head:
         raise ResolverError(f"not a scheme-tagged uri: {uri!r}")
     return head
+
+
+def filename_for(entry) -> str:
+    """The name this file should have inside an artifact, whatever its location.
+
+    An artifact must look the same regardless of where its bytes came from. The
+    fetch cache is content-addressed, so a fetched file arrives named by its
+    digest; copying that into an artifact would give a `uri`-form run a different
+    directory listing from a `path`-form run of the same data, and anything
+    downstream matching on a filename would break for one and not the other.
+    Caught exactly that way: two ingests of one dataset produced identical ids
+    and different file names.
+
+    path form is its basename. For a scheme-tagged location, a `?file=` query
+    parameter wins -- it is what the locator carries when one content version
+    holds several files -- and otherwise the last non-empty path segment.
+    """
+    from urllib.parse import parse_qs, unquote, urlsplit
+
+    local = getattr(entry, "path", None)
+    if local:
+        return PurePosixPath(local).name
+    location = getattr(entry, "uri", None) or getattr(entry, "url", None)
+    if not location:
+        raise ResolverError("entry has no location, so it has no filename")
+    parts = urlsplit(location)
+    named = parse_qs(parts.query).get("file")
+    if named and named[0]:
+        return PurePosixPath(unquote(named[0])).name
+    tail = PurePosixPath(unquote(parts.path)).name
+    if not tail:
+        raise ResolverError(
+            f"cannot tell what to call the file at {location!r}: no ?file= and no "
+            "final path segment. Add ?file=<name> to the locator."
+        )
+    return tail
 
 
 def sha256_file(path: Path) -> str:

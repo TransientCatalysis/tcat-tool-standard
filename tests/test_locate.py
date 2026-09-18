@@ -129,3 +129,37 @@ def test_a_path_form_entry_is_sent_back_to_the_data_standard(tmp_path):
 def test_a_url_form_entry_says_what_is_missing_rather_than_failing_vaguely(tmp_path):
     with pytest.raises(NotImplementedError, match="url-form"):
         fetch_entry(_entry(uri=None, url="https://example.com/run.csv"), cache=tmp_path)
+
+
+def test_a_fetched_file_is_named_the_same_as_a_local_one():
+    """An artifact must look the same whatever the bytes' origin.
+
+    The fetch cache is content-addressed, so a fetched file arrives named by its
+    digest. Copying that straight into an artifact gave a `uri`-form run a
+    different directory listing from a `path`-form run of the same data --
+    identical artifact ids, different filenames -- which breaks anything
+    downstream that matches on a name. Found by diffing two stores, not by a test,
+    so here is the test.
+    """
+    from tcat_tool.sdk.locate import filename_for
+
+    local = ManifestEntry(sha256=SHA, size_bytes=1, format="csv",
+                          path="canonical/coox-b29/run1_200C_counts.csv")
+    hosted = ManifestEntry(sha256=SHA, size_bytes=1, format="csv",
+                           uri="dataerai://tcat/asset/a/content/b?file=run1_200C_counts.csv")
+    assert filename_for(local) == filename_for(hosted) == "run1_200C_counts.csv"
+
+
+def test_a_locator_with_no_file_hint_falls_back_to_its_last_segment():
+    from tcat_tool.sdk.locate import filename_for
+
+    e = ManifestEntry(sha256=SHA, size_bytes=1, format="csv", uri="s3://bucket/runs/data.csv")
+    assert filename_for(e) == "data.csv"
+
+
+def test_a_locator_that_names_no_file_at_all_says_to_add_one():
+    from tcat_tool.sdk.locate import filename_for
+
+    e = ManifestEntry(sha256=SHA, size_bytes=1, format="csv", uri="dataerai://tcat/")
+    with pytest.raises(ResolverError, match=r"\?file="):
+        filename_for(e)
