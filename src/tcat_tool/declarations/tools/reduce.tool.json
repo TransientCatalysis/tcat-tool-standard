@@ -1,0 +1,67 @@
+{
+  "contract_version": "0.2.0",
+  "name": "tcat-reduce",
+  "prefix": "red",
+  "summary": "Reduce a mechanism to the parameters its data can support, emitting the reduced mechanism as a new model-spec with its derivation recorded.",
+  "description": "Every other tool in the palette moves an analysis ALONG the pipeline -- file to canonical, canonical to concentration, concentration to fit, fit to design. This one moves sideways at the model layer: it consumes a mechanism and the evidence about which of its directions the data actually constrains, and emits a DIFFERENT MECHANISM, which then re-enters the pipeline at `tcat-fit` exactly as the parent did. That is why it is a tool rather than a parameter on the fitter: its output is a model-spec, not a number, and a model-spec is an artifact other people's work can be built on.\n\nThe distinction from the estimability machinery already in `tcat-fit` is the whole reason this exists, and conflating the two would be a serious error. Estimability RANKS and HOLDS: the Yao/McAuley orthogonalisation and the Wu/McAuley/Harris subset criterion decide which constants to fix at prior values, the model keeps all of its parameters, and every remaining estimate is biased by however wrong those held values are -- carried and named, never optimised against. A reduction REMOVES: the boundary limit produces a model with fewer parameters that is a valid limit of the parent, so there are no held values left to be wrong about, and the removed combination is itself a mechanistic finding. A pipeline that offers only the first will keep reporting conditional intervals on parameters the experiment cannot see; a pipeline that offers only the second will reduce away structure that a better experiment could have resolved. The project needs both, and needs them to be visibly different operations.\n\nThe output carries `derived_from` (the parent specification's artifact id) and `derivation` (the limit that was taken, in one line), which the model-spec schema has carried since 0.2.0 with `DRC-reduced at 500 K` as one of its own examples. So the lineage from a nine-constant mechanism to the four-constant one actually quoted in a paper is a chain of artifact ids a reader can walk, rather than a sentence in a methods section.",
+  "inputs": {
+    "min": 2,
+    "max": 2,
+    "roles": [
+      {
+        "role": "model_spec",
+        "accepts": "model-spec",
+        "description": "The mechanism to reduce. Becomes the output's `derived_from`, so a reduction chain is walkable back to the mechanism somebody first proposed."
+      },
+      {
+        "role": "evidence",
+        "accepts": "uncertainty-ensemble",
+        "description": "The fit that says which directions of this mechanism the data constrains and which it does not. Required, and required to be a fit OF THIS SPEC: a reduction is a statement about a model AND a dataset jointly, and reducing against someone else's fit of a different mechanism is not a defensible operation. The tool refuses when the ensemble's provenance does not name the spec at input 0."
+      }
+    ]
+  },
+  "output": {
+    "kind": "model-spec",
+    "quantity_change": "none",
+    "description": "A model-spec with fewer parameters than its parent, carrying `derived_from`, `derivation`, and a record of the limit taken -- which combination went to which bound, the geodesic's path length, and the cost of the reduced model against the parent on the same residual. A reduction that does not fit the data as well as its parent is still a valid output and must be minted rather than suppressed: how much was lost is the number a reader needs to judge it."
+  },
+  "parameters": [
+    {
+      "name": "method",
+      "type": "enum",
+      "capability": "reduction-methods",
+      "hashed": true,
+      "description": "Which reduction procedure. Required: there is no defensible default, and two procedures reducing one parent are different scientific claims."
+    },
+    {
+      "name": "target_parameters",
+      "type": "integer",
+      "hashed": true,
+      "description": "Stop when the model is down to this many parameters. Hashed because it bounds the answer. Absent means take ONE step, which is the honest default -- each MBAM step is a mechanistic claim that deserves to be read before the next is taken, and a tool that silently walks a mechanism down five limits produces something nobody has inspected."
+    },
+    {
+      "name": "step_tolerance",
+      "type": "number",
+      "default": 0.001,
+      "hashed": true,
+      "description": "Geodesic integration tolerance. Hashed: it changes where the boundary is found, and therefore which parameter combination is removed."
+    }
+  ],
+  "agent": {
+    "when_to_use": "When a fit reports parameters with no finite interval, or a parameter correlation near one, AND the question is mechanistic rather than predictive -- a reduction tells you WHICH combination the data cannot separate, in the language of elementary steps. Run it after the estimability decision, not instead of it: the ranking is nearly free and tells you whether a reduction is even worth its cost.",
+    "when_not_to_use": "To make a model fit better -- it will not, and a reduction that improves the residual means the parent was not at its optimum and the answer is a refit. Not on a fit whose covariance guard refused columns: the metric the geodesic walks IS that covariance, so a reduction computed on refused columns removes a parameter chosen by the discarded tangent. And not as a substitute for a better experiment -- reducing away a parameter records that THIS data could not see it, which is a different statement from the parameter not mattering, and `tcat-design` answers the other one.",
+    "cost": "hours",
+    "runs_after": [
+      "tcat-fit"
+    ],
+    "runs_before": [
+      "tcat-fit"
+    ]
+  },
+  "status": "declared",
+  "blocked_on": "The `reduction-methods` registry carries the per-method blockers; for `mbam`, the only name currently declared, they are second-order derivatives this tree cannot yet certify and a symbolic boundary-limit step. Two things are needed here regardless of which method lands first. (1) The refusal in the `evidence` role -- checking that the ensemble's provenance actually names the spec at input 0 -- needs a provenance query the SDK does not expose as a first-class call today, and it must be a refusal rather than a warning, because a reduction against the wrong fit produces a plausible mechanism with no error anywhere. (2) `model-spec` carries the step network as data but nothing manipulates it programmatically; a reduction must be able to rewrite a mechanism, not merely annotate one, and that editing layer is the piece with no owner. Neither is blocked on anything outside this project.",
+  "implementations": [],
+  "durability_default": "durable",
+  "resumable": false,
+  "notes": "Declared now, ahead of an implementation, on purpose: the registry name is hashed into any artifact a reduction ever mints, so reserving it before anything mints against it costs nothing, and settling the shape while the slot is empty is cheaper than agreeing it later across three institutions. The model-spec schema already anticipated this tool -- `derived_from` is documented as 'the specification this one was produced from -- by reduction, ...' and `derivation`'s own example is 'DRC-reduced at 500 K' -- so what is being added here is the tool that writes fields the data standard has carried since 0.2.0 and no tool has ever filled."
+}

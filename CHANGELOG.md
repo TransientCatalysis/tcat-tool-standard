@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased — declarations only, 2026-09-20
+
+**No version bump, deliberately.** `tcat_tool/version.py` is hub source, so `__version__` is a
+re-hash lever whether or not anyone means it as one: bumping it was measured to move the hub's
+source digest (037a9e2b -> d678e2c9) and therefore the identities of the three tools implemented
+here -- `tcat-diagram`, `tcat-provenance`, `tcat-store` -- whose behaviour these declarations do
+not touch. Minting new ids for an identical computation is the churn content addressing exists to
+prevent, so the version waits for a change that earns it. The six science tools were unaffected
+either way: their digests are over their own packages, and the hub version is reported beside
+them rather than hashed into them (measured, both before and after).
+
+- **`tcat-reduce` is declared** (status `declared`, prefix `red`): a model-spec in, a model-spec
+  out. Every other tool moves an analysis along the pipeline; this one moves sideways at the model
+  layer and hands the result back to `tcat-fit`. It exists because reducing a mechanism and holding
+  parameters fixed are different operations and the framework could only express the second: the
+  estimability machinery RANKS and HOLDS, so the model keeps every parameter and the held ones bias
+  whatever stays free, while a reduction REMOVES, by evaluating a limit of the parent that is itself
+  a valid model. A pipeline offering only the first keeps reporting conditional intervals on
+  parameters the experiment cannot see.
+- **New hashed capability registry `reduction-methods`**, holding `mbam` (Transtrum & Qiu 2014).
+  One name on purpose: the graph-based family (DRG, DRGEP, CSP, lumping) belongs there and waits on
+  the same catalyst down-select `models.reduced-mkm` waits on, and a registry name nobody can act on
+  is a promise rather than a plan.
+- Neither is implemented, and both say what blocks them. For `mbam` it is second-order derivatives
+  this tree cannot yet certify — the geodesic's metric is the fit covariance, and where the geodesic
+  stops IS the answer, so an error there does not widen a band, it removes the wrong parameter and
+  returns a different mechanism with no error anywhere — plus a symbolic boundary-limit step that
+  published applications leave to a human.
+- **Nothing re-hashes.** Verified by measurement, not argument: the six implemented tools print
+  byte-identical identities before and after. A registry name enters an id only when a tool reads
+  it, and no tool reads this one yet — which is exactly why reserving the name now is free and
+  agreeing it later across three institutions would not be.
+- The model-spec schema needed no change: `derived_from` and `derivation` have carried this
+  lineage since 0.2.0, with "DRC-reduced at 500 K" as one of their own examples. What was missing
+  was the tool that writes them.
+
 ## 0.6.1 — 2026-09-09
 
 - `command_identity` moves from the diagram tool to `tcat_tool.sdk.identity`, where three callers can reach it without importing a tool. Re-exported from `tools.diagram` for compatibility.
