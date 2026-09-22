@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.2.0 -->
+<!-- VERSION: 0.3.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.2.0
+**Contract version:** 0.3.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---

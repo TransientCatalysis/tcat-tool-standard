@@ -1,0 +1,216 @@
+{
+  "contract_version": "0.3.0",
+  "name": "tcat-peaks",
+  "prefix": "band",
+  "summary": "Locate the spectral features a time series of spectra can support, and emit them as a band model-spec.",
+  "description": "A band list is the hypothesis a per-frame spectral fit is conditioned on -- which bands exist, roughly where, how wide they may be -- and the walkthrough this tool ports demonstrates numerically that ONE spectrum cannot determine it: any smooth curve is reproduced arbitrarily well by enough overlapping profiles, in many different ways. A TIME SERIES can, because real species evolve smoothly and detector noise does not. So this tool consumes a 2-D absorbance dataset and emits a model-spec: the anchors, their bounds derived from the nearest-neighbour spacing, and the line shape, under a content-addressed id, with the dataset and every hyperparameter in its provenance. tcat-calibrate then takes that spec as its optional `model` input.\n\nIt is a tool rather than a parameter on tcat-calibrate because its output is a different artifact KIND (lever 4 in ARCHITECTURE.md): a model-spec other work is built on, comparable by `--in` against a literature list registered by hand through tcat-spec. The name is `tcat-peaks`, not `tcat-discover`: `discover` is reserved in spirit for MECHANISM discovery (the model-spec schema's own example derivation is 'proposed by discover_mechanism run 14'), and a peak list is not a mechanism.",
+  "inputs": {
+    "min": 1,
+    "max": 1,
+    "roles": [
+      {
+        "role": "spectra",
+        "accepts": "dataset",
+        "layer": "derived",
+        "description": "A 2-D spectral dataset (frames x wavenumber) whose values are absorbance, as tcat-calibrate-ir's ir-absorbance stage emits. Position 0. NOT a path: the anchors are computed FROM an artifact and record its id, so the hypothesis is traceable to the data that produced it."
+      }
+    ]
+  },
+  "output": {
+    "kind": "model-spec",
+    "quantity_change": "none",
+    "validates_against": "model-spec",
+    "description": "A model-spec of family `generated`: `free_parameters` in the packing order [centres, heights, fwhms] with the bounds the fit will enforce, `provenance` naming this run, `derivation` stating the method and hyperparameters in one line, and `extensions.bands` carrying per band the anchor, its saliency, its nearest-neighbour spacing and the line shape (pseudo_voigt, eta). A hand-authored literature list registered via tcat-spec has the same shape, which is what makes the two swappable."
+  },
+  "parameters": [
+    {
+      "name": "method",
+      "type": "enum",
+      "capability": "peak-methods",
+      "hashed": true,
+      "description": "Which discovery procedure. Required: two procedures producing one anchor list are different scientific claims and must not collide on an id."
+    },
+    {
+      "name": "explained_variance",
+      "type": "number",
+      "default": 0.999,
+      "hashed": true,
+      "description": "pca-saliency: keep the fewest components explaining at least this fraction of variance. Hashed: it bounds how many directions the saliency can see."
+    },
+    {
+      "name": "lag",
+      "type": "integer",
+      "default": 10,
+      "hashed": true,
+      "description": "pca-saliency: the lag, in frames, of the autocorrelation that separates chemistry (smooth) from noise (white). Too small and adjacent-frame persistence passes noise; too large and a fast transient decorrelates and is discarded."
+    },
+    {
+      "name": "r_threshold",
+      "type": "number",
+      "default": 0.1,
+      "hashed": true,
+      "description": "pca-saliency: a component contributes to the saliency only if |r(lag)| exceeds this."
+    },
+    {
+      "name": "r_power",
+      "type": "number",
+      "default": 2.0,
+      "hashed": true,
+      "description": "pca-saliency: the exponent on |r| in the weight evr * |r|^power. 2 is the walkthrough's soft choice; the method is insensitive to it when the two populations are well separated."
+    },
+    {
+      "name": "min_separation_cm1",
+      "type": "number",
+      "default": 20.0,
+      "hashed": true,
+      "description": "Minimum anchor separation in cm-1 -- the resolving power of the experiment. Two anchors closer than this reintroduce the single-spectrum degeneracy through the back door."
+    },
+    {
+      "name": "prominence_fraction",
+      "type": "number",
+      "default": 0.1,
+      "hashed": true,
+      "description": "Minimum peak prominence as a fraction of the saliency's median; rejects ripples on the shoulders of large features."
+    },
+    {
+      "name": "baseline",
+      "type": "enum",
+      "enum": [
+        "none",
+        "rubberband",
+        "asls"
+      ],
+      "default": "rubberband",
+      "hashed": true,
+      "description": "Applied per frame before the decomposition. The same vocabulary as tcat-calibrate's, less joint-spline (there is no band fit here to join it to). Hashed: the loadings change with it."
+    },
+    {
+      "name": "baseline_lambda",
+      "type": "number",
+      "default": 100000.0,
+      "hashed": true,
+      "description": "baseline=asls: smoothness penalty. Canonicalised away under any other baseline."
+    },
+    {
+      "name": "baseline_p",
+      "type": "number",
+      "default": 0.01,
+      "hashed": true,
+      "description": "baseline=asls: asymmetry weight. Canonicalised away under any other baseline."
+    },
+    {
+      "name": "baseline_iterations",
+      "type": "integer",
+      "default": 10,
+      "hashed": true,
+      "description": "baseline=asls: fixed iteration count. Canonicalised away under any other baseline."
+    },
+    {
+      "name": "eta",
+      "type": "number",
+      "default": 0.5,
+      "hashed": true,
+      "description": "The pseudo-Voigt Gaussian fraction written into the emitted spec's line shape. Fixed rather than fitted because it is strongly correlated with the width; fixing it is an assumption the downstream fit's sensitivity report prices."
+    },
+    {
+      "name": "centre_drift",
+      "type": "number",
+      "default": 0.25,
+      "hashed": true,
+      "description": "Each anchor's centre may move +/- centre_drift times its nearest-neighbour spacing. Must be < 0.5 so adjacent boxes cannot overlap, which is what makes the downstream ordering constraints redundant."
+    },
+    {
+      "name": "fwhm_ceiling",
+      "type": "number",
+      "default": 2.0,
+      "hashed": true,
+      "description": "Each band's FWHM ceiling as a multiple of its nearest-neighbour spacing: crowded regions get narrow bands, isolated ones may be broad."
+    },
+    {
+      "name": "fwhm_floor",
+      "type": "number",
+      "default": 1.0,
+      "hashed": true,
+      "description": "The FWHM floor in cm-1 -- not narrower than the instrument. Without it a band can collapse to a spike that costs a parameter and destabilises the fit."
+    },
+    {
+      "name": "frames",
+      "type": "string",
+      "hashed": true,
+      "description": "Inclusive frame window `start:stop`. Absent = every frame, canonicalised away."
+    },
+    {
+      "name": "window_cm1",
+      "type": "string",
+      "hashed": true,
+      "description": "Wavenumber window `lo:hi`. Absent = the whole axis, canonicalised away."
+    }
+  ],
+  "agent": {
+    "when_to_use": "Once per absorbance dataset, before the band-area stage of tcat-calibrate-ir, when no literature assignment is to be assumed -- or beside one, to see which bands the data supports without being told. Re-run under a small grid of hyperparameters and compare the anchor lists: the discovery is discrete, so its sensitivity is measured by re-running, not by differentiating.",
+    "when_not_to_use": "Not for a species at constant concentration: the saliency responds to CHANGE, and a band that never moves contributes no variance and is invisible to it -- a static census needs a literature list via tcat-spec. Not on a single spectrum, where the anchor count is undetermined by construction. Not to assign chemistry: a principal component is not a species, and this tool never says what a band is, only where the data has time-correlated structure.",
+    "cost": "seconds",
+    "runs_after": [
+      "tcat-calibrate"
+    ],
+    "runs_before": [
+      "tcat-calibrate"
+    ]
+  },
+  "status": "conforming",
+  "durability_default": "durable",
+  "resumable": false,
+  "implementations": [
+    {
+      "spoke": "tcat-peaks-ir",
+      "repository": "https://github.com/TransientCatalysis/tcat-peaks-ir",
+      "language": "python",
+      "install": "pip install -e \".[fit]\"",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-peaks-ir",
+        "checked": "2026-09-22"
+      },
+      "notes": "Gunnar L. Sly's (PSU) PCA-saliency discovery, via the library tcat-spectra: centred SVD of the (frames x wavenumber) matrix, lag autocorrelation of each score, saliency S(nu) = sum evr |r|^power |loading|, scipy find_peaks with a separation and a prominence floor. Reproduces his five components, their variance ratios and lag-10 correlations, and his seven anchors on the 2054 export to the printed precision, with no scikit-learn dependency.",
+      "stages": [
+        {
+          "name": "baseline",
+          "module": "tcat_spectra/baseline.py",
+          "summary": "Per-frame baseline before the decomposition.",
+          "hashed_choices": [
+            "baseline",
+            "baseline_lambda",
+            "baseline_p",
+            "baseline_iterations"
+          ]
+        },
+        {
+          "name": "decomposition",
+          "module": "tcat_spectra/decompose.py",
+          "summary": "Centred SVD, autocorrelation, saliency, anchors.",
+          "hashed_choices": [
+            "explained_variance",
+            "lag",
+            "r_threshold",
+            "r_power",
+            "min_separation_cm1",
+            "prominence_fraction"
+          ]
+        },
+        {
+          "name": "spec",
+          "module": "tcat_peaks_ir/cli.py",
+          "summary": "The anchors become a model-spec: free_parameters with bounds from the nearest-neighbour spacing, the line shape, provenance and a one-line derivation.",
+          "hashed_choices": [
+            "eta",
+            "centre_drift",
+            "fwhm_ceiling",
+            "fwhm_floor"
+          ]
+        }
+      ]
+    }
+  ],
+  "notes": "Declared and implemented together on 2026-09-22 with the IR chain. The registry holds one method; NMF and MCR-ALS belong there when someone has a use for interpretable components, and should be added with a blocked_on rather than as promises."
+}

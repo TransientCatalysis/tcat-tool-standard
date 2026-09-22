@@ -1,12 +1,12 @@
 {
-  "contract_version": "0.2.0",
+  "contract_version": "0.3.0",
   "name": "tcat-calibrate",
   "prefix": "conc",
   "summary": "Apply a sensor model to a canonical signal, emitting a derived trace in physical units.",
   "description": "Where the QUANTITY changes: ion current to concentration, absorbance to surface coverage, edge position to fraction reduced. That is why the sensor model is a separate, versioned, cited artifact rather than a step in a script.\n\nThe emitted provenance cites BOTH inputs. That pairing is the entire audit story: one calibration id can be swapped to re-derive every affected trace, and `tcat-provenance --reverse` then names exactly which downstream fits went stale.\n\nMust handle a single-entry (fixed) calibration through the general time-indexed path, with no special case. A fixed calibration is the degenerate case of a drifting one; code that branches on entry count grows exactly the branch that breaks when a before/after bracket arrives.\n\nMust propagate calibration uncertainty into the output -- AS A RANK-q SENSITIVITY, never folded into a per-point sigma. A calibration coefficient's error is SYSTEMATIC: marginalising it is GLS with Sigma = Sigma_iid + J_phi Sigma_phi J_phi^T, whose second term is rank-q and fully correlated across every time point, so a diagonal per-point sigma column is the WRONG SHAPE for it -- it cannot represent an error that moves every point together, and folding it in silently converts a systematic into noise. The correct output is the per-coefficient sensitivity of each channel (which a marginalized fit consumes through the `nuisance` input role on tcat-fit), or an explicit kind='none'/family='unknown' WITH A REASON where the source states no uncertainty -- the honest gap, which the prior-free envelope then covers downstream. Dropping the question entirely makes every derived trace look more certain than it is, and the loss is invisible downstream. DRAFT (2026-08): this corrects an earlier obligation that prescribed the per-point-sigma shape; no implementation ever met it, and it was wrong to meet.\n\nMust declare CENSORING that it creates. Where a sensor model carries a floor -- and legacy MS pipelines routinely clamp a background-subtracted channel at zero -- the clamped points are bounds, not measurements. The derived dataset must carry a censoring block naming the bound and a flag column identifying the points, because once written to a CSV a clamp is indistinguishable from a measurement and every downstream fit treats it as an exact observation. Whether to clamp at all belongs to a hashed parameter, not to a default.",
   "inputs": {
     "min": 2,
-    "max": 4,
+    "max": 5,
     "roles": [
       {
         "role": "signal",
@@ -18,6 +18,12 @@
         "role": "calibration",
         "accepts": "calibration",
         "description": "The sensor model. Position 1 onward. ORDER MATTERS -- input order is hashed, so supplying the same calibrations in a different order is a different call producing a different id. More than one is legal and often necessary: an MS chain needs a sensitivity AND a cracking matrix, and neither alone can produce a mole fraction. An implementation that needs a pair must REFUSE a partial one rather than apply half a calibration and label the result derived."
+      },
+      {
+        "role": "model",
+        "accepts": "model-spec",
+        "optional": true,
+        "description": "OPTIONAL, routed by document kind: the band model a spectroscopic implementation fits to each frame -- for IR, the anchor list with its bounds and line shape, minted by tcat-peaks or registered by hand from a literature assignment via tcat-spec. It is an input rather than a parameter because it is a HYPOTHESIS about the sample (which bands exist), and the framework's rule is that hypotheses are model-spec artifacts: switching from a discovered list to a literature list is `--in <other spec>`, and two analyses conditioned on different band lists can never collide on one id. Added in contract 0.3.0 for tcat-calibrate-ir; the MS implementation takes none and refuses one."
       }
     ]
   },
@@ -54,6 +60,99 @@
         "apply",
         "preserve"
       ]
+    },
+    {
+      "name": "baseline",
+      "type": "enum",
+      "enum": [
+        "none",
+        "rubberband",
+        "asls",
+        "joint-spline"
+      ],
+      "default": "rubberband",
+      "hashed": true,
+      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands; none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
+    },
+    {
+      "name": "baseline_lambda",
+      "type": "number",
+      "default": 100000.0,
+      "hashed": true,
+      "description": "IR, baseline=asls: the smoothness penalty. Hashed; canonicalised away under any other baseline so an inert value cannot fork an id."
+    },
+    {
+      "name": "baseline_p",
+      "type": "number",
+      "default": 0.01,
+      "hashed": true,
+      "description": "IR, baseline=asls: the asymmetry weight given to points above the baseline. Hashed; canonicalised away under any other baseline."
+    },
+    {
+      "name": "baseline_iterations",
+      "type": "integer",
+      "default": 10,
+      "hashed": true,
+      "description": "IR, baseline=asls: the FIXED iteration count. Part of the result (an AsLS baseline at 5 iterations is a different baseline), and what makes the estimate a smooth function of its hyperparameters. Canonicalised away under any other baseline."
+    },
+    {
+      "name": "baseline_bases",
+      "type": "integer",
+      "default": 6,
+      "hashed": true,
+      "description": "IR, baseline=joint-spline: the number of cubic B-spline bases fitted with the bands. Few on purpose: a baseline that can bend as fast as a band is a band. Canonicalised away under any other baseline."
+    },
+    {
+      "name": "solver",
+      "type": "enum",
+      "enum": [
+        "slsqp-reference",
+        "trf-jax"
+      ],
+      "default": "trf-jax",
+      "hashed": true,
+      "description": "IR (ir-band-area): which bounded least-squares solver fits each frame. trf-jax = scipy's trust-region-reflective solver driven by an automatically differentiated Jacobian, the default and the only one whose optimum carries sensitivities; slsqp-reference = the walkthrough's SLSQP algorithm verbatim, kept to reproduce the frozen notebook outputs. Different computations, so hashed (fragile 16); measured to disagree on overlapped-band areas by tens of per cent where the SLSQP stops early on a flat valley."
+    },
+    {
+      "name": "warm_start",
+      "type": "enum",
+      "enum": [
+        "none",
+        "previous"
+      ],
+      "default": "none",
+      "hashed": true,
+      "description": "IR (ir-band-area): none = every frame starts from the anchors and frames are independent; previous = frame i starts from frame i-1's optimum. The second makes a frame's fit depend on the frames before it, so it is hashed. Measured 2026-09-22 on the 2054 export: no change in total residual, so none is the default."
+    },
+    {
+      "name": "stride",
+      "type": "integer",
+      "default": 1,
+      "hashed": true,
+      "description": "IR (ir-band-area): fit every stride-th frame. Hashed because it decides which frames the output holds; 1 is the production value and the only one the reproduction tests use."
+    },
+    {
+      "name": "frames",
+      "type": "string",
+      "hashed": true,
+      "description": "IR: an inclusive frame window `start:stop` to analyse. Absent means every frame, and absence is canonicalised (not hashed) so the whole-run analysis has one id. Hashed when present because it changes what the PCA sees and which frames are fitted."
+    },
+    {
+      "name": "window_cm1",
+      "type": "string",
+      "hashed": true,
+      "description": "IR: a wavenumber window `lo:hi` to analyse. Absent means the whole axis, canonicalised away. Hashed when present: it changes every fit and every loading."
+    },
+    {
+      "name": "sensitivity",
+      "type": "enum",
+      "enum": [
+        "none",
+        "ift"
+      ],
+      "default": "ift",
+      "hashed": true,
+      "description": "IR (ir-band-area): whether the report carries d(area)/d(assumption) for each frame and band by the implicit function theorem at the optimum, audited against a finite-difference refit on a sample of frames. Changes the report, so hashed; none exists for a quick look, not for a result anyone quotes."
     }
   ],
   "agent": {
@@ -118,6 +217,61 @@
           "hashed_choices": [
             "interpolation",
             "sensor_model"
+          ]
+        }
+      ]
+    },
+    {
+      "spoke": "tcat-calibrate-ir",
+      "repository": "https://github.com/TransientCatalysis/tcat-calibrate-ir",
+      "language": "python",
+      "install": "pip install -e \".[fit]\"",
+      "status": "conforming",
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-calibrate-ir",
+        "checked": "2026-09-22"
+      },
+      "notes": "The transient-IR chain, in two sensor models on one CLI. ir-absorbance: a canonical single-beam dataset (the 2-D Zarr container) plus an ir_reference calibration -> a derived 2-D absorbance dataset, -log10(I/I0), no baseline, so the reference spectrum is a cited artifact and swappable. ir-band-area: that absorbance dataset plus a band model-spec (from tcat-peaks-ir, or hand-registered) -> a derived tidy CSV of per-band integrated areas, FWHMs, centres and Gunnar Sly's geometric resolution score per frame, with the baseline, solver and stride hashed and the frame's convergence certificate recorded. The report carries d(area)/d(eta), d(area)/d(reference spectrum), d(area)/d(baseline hyperparameters) per frame and band, computed by the implicit function theorem at the fitted optimum and audited against finite-difference refits -- the analytic version of the data-side nuisance column marginalize.py obtains by differences through the MS chain.\n\nAll numerics live in the library tcat-spectra (declared in Tool.libraries). Ported from Gunnar L. Sly's (PSU) walkthrough; the discovery stage reproduces his five components and seven anchors to printed precision, the slsqp-reference solver reproduces his frozen per-frame fits to the solver's own tolerance (residual within 0.8 %), and the default trf-jax solver reaches a lower residual on 1944 of 1999 frames.",
+      "stages": [
+        {
+          "name": "verify-or-refuse",
+          "module": "tcat_calibrate_ir/cli.py",
+          "summary": "Inputs routed by document kind; a dataset that already records the absorbance conversion or a band fit under corrections_applied is refused rather than double-corrected."
+        },
+        {
+          "name": "absorbance",
+          "module": "tcat_spectra/beer_lambert.py",
+          "summary": "-log10(I/I0) against the reference spectrum the ir_reference calibration cites. No baseline here: the baseline is a modelling assumption and is applied where the model is fitted."
+        },
+        {
+          "name": "baseline",
+          "module": "tcat_spectra/baseline.py",
+          "summary": "rubberband / asls / joint-spline / none, per frame; rubberband's support search is combinatorial (numpy) and its interpolation is a differentiable linear map at fixed support.",
+          "hashed_choices": [
+            "baseline",
+            "baseline_lambda",
+            "baseline_p",
+            "baseline_iterations",
+            "baseline_bases"
+          ]
+        },
+        {
+          "name": "band fit",
+          "module": "tcat_spectra/bandfit.py",
+          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged.",
+          "hashed_choices": [
+            "solver",
+            "warm_start",
+            "stride"
+          ]
+        },
+        {
+          "name": "sensitivity",
+          "module": "tcat_spectra/sensitivity.py",
+          "summary": "d(area)/d(phi) by the implicit function theorem on the free columns, FD-audited on sampled frames; jacobian_source recorded.",
+          "hashed_choices": [
+            "sensitivity"
           ]
         }
       ]

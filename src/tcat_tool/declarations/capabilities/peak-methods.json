@@ -1,0 +1,18 @@
+{
+  "contract_version": "0.3.0",
+  "registry": "peak-methods",
+  "description": "How a band list was located in a time series of spectra by tcat-peaks. The name is hashed because the anchor list IS the output, and two procedures locating anchors in one dataset are different scientific claims that must not collide on an id. Few and stable: a specific anchor list is a model-spec artifact, never a registry entry (fragile 12).",
+  "hashed": true,
+  "entries": [
+    {
+      "name": "pca-saliency",
+      "description": "Principal components of the mean-centred (frames x wavenumber) matrix; the lag autocorrelation of each score separates chemistry (smooth in time, |r| near 1) from detector noise (white, |r| near 0); the saliency S(nu) = sum_k evr_k |r_k|^power |V_k(nu)| over the components passing an |r| threshold marks the wavenumbers where time-correlated variance lives; a peak finder with a minimum separation and a prominence floor turns S into anchors. Responds to CHANGE, not presence: a species at constant concentration is invisible to it.",
+      "status": "available",
+      "references": [
+        "G. L. Sly, Fitting Transient IR Spectra Without Assuming the Chemistry (walkthrough notebook), The Pennsylvania State University, 2026"
+      ],
+      "notes": "Implemented in tcat-peaks-ir through tcat-spectra.decompose. The components are used only as a LOCATOR -- where in wavenumber structure lives -- never as an assignment; that question is invariant to the rotation ambiguity that makes principal components chemically uninterpretable."
+    }
+  ],
+  "notes": "Holds ONE name today. NMF / MCR-ALS (components constrained non-negative, hence interpretable as pure-component spectra) are the natural additions and should arrive with a blocked_on naming the dataset that needs them."
+}

@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.2.0",
+  "contract_version": "0.3.0",
   "registry": "converters",
   "description": "Instrument-native to canonical. A converter changes the CONTAINER, not the quantity: it must emit the same physical quantity it read, in an open format with units and uncertainty declared per channel.\n\nConversion happens at ingestion, once. Never commit binary instrument blobs, and never carry an instrument-native file past the raw layer -- the data standard's schema enforces the second half, and these converters are the first.",
   "hashed": true,
@@ -22,8 +22,8 @@
     {
       "name": "ir-spectra",
       "description": "IR spectra to canonical Zarr. Covers gas-phase IR used as a composition analyser and transient IR used to watch surface species. A (time, wavenumber) array with both axes stored explicitly.",
-      "status": "declared",
-      "blocked_on": "real IR exports and the export format, plus whether the instrument already ratios against a background -- in which case that background becomes its own cited artifact, or the chain has a hole in it"
+      "status": "available",
+      "notes": "Available since 2026-09-22 for the Bruker OPUS data point table (.dpt) export PSU uses: tcat-data-psu-ir/scripts/convert_dpt.py reads it through tcat_spectra.dpt and writes the canonical (frames x wavenumber) Zarr container with explicit axes, the reference column carried alongside, deterministically. The precedent is ms-csv: 'available' names the converter the data spoke actually runs, while the data standard's IRSpectraConverter class stays a stub (the standard is pure Python). The background question is answered for this export -- column 1 is the single-beam reference, ratioing happens downstream in tcat-calibrate-ir -- and open for OPUS binary, SPA and JCAMP-DX, which nobody has sent."
     },
     {
       "name": "xas",

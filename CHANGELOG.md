@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.3.0 -- the IR chain arrives, 2026-09-22
+
+**Contract minor bump**, because the surface a caller can invoke grew (COLLABORATION.md section 5):
+`tcat-calibrate` gained an optional input role and eleven hashed parameters, and a declared tool was
+added. Nothing already minted changes meaning -- every new parameter is canonicalised away where it
+does not apply, so an MS calibration hashes exactly what it hashed under 0.2.0.
+
+- **`tcat-calibrate` takes an optional `model` input (`model-spec`)**, routed by document kind,
+  `max` inputs 4 -> 5. The band list a spectroscopic implementation fits to each frame is a
+  HYPOTHESIS about the sample -- which bands exist, roughly where -- and the framework's rule is that
+  hypotheses are model-spec artifacts, never parameters or registry names (fragile 12): a discovered
+  list and a literature list are then `--in <spec>` apart and can never collide on one id. The MS
+  implementation takes none and refuses one.
+- **Eleven IR parameters declared on `tcat-calibrate`**, each saying which `sensor_model` reads it
+  and stating that an implementation canonicalises it away elsewhere: `baseline` (+ `_lambda`, `_p`,
+  `_iterations`, `_bases`), `solver` (`slsqp-reference` | `trf-jax`), `warm_start`, `stride`,
+  `frames`, `window_cm1`, `sensitivity`. All hashed. The solver name is hashed for fragile 16's
+  reason and was measured to matter: the two solvers disagree on overlapped-band areas by tens of
+  per cent where SLSQP stops early on a flat valley.
+- **`tcat-peaks` is declared and implemented** (prefix `band`): a 2-D absorbance dataset in, a band
+  model-spec out. A new declaration because the output KIND differs (lever 4). Named `peaks`, not
+  `discover` -- `discover` is reserved in spirit for mechanism discovery, which the model-spec
+  schema's own example derivation already names. Its first implementation is `tcat-peaks-ir`.
+- **New hashed capability registry `peak-methods`**, holding `pca-saliency` (G. L. Sly, PSU, 2026),
+  status `available`.
+- **`sensor-models`**: `ir-absorbance` and `ir-band-area` added as `available`; `ir-coverage` stays
+  `declared` with its `blocked_on` narrowed to extinction coefficients and band assignments -- the
+  export-format half of the old blocker is answered.
+- **`converters`**: `ir-spectra` `declared` -> `available`, on the `ms-csv` precedent (the name
+  refers to the converter the data spoke runs, `tcat-data-psu-ir/scripts/convert_dpt.py`).
+- `tcat-calibrate-ir` registered under `implementations` with its five stages; conformance checked
+  2026-09-22. Both new spokes declare the library `tcat-spectra`.
+
+Two facts recorded here because the declarations cannot carry them. The first Zarr in the framework:
+the IR canonical and absorbance layers are `(frames x wavenumber)` arrays in one ZipStore file each,
+channels keyed by array name as `dataset.schema.json` always allowed and nothing had ever used. And
+the standard's advisory "rung `working` with no date" on a spoke manifest asks for a field
+(`entered_at`) that `spoke_maturity` refuses -- a validator advising an edit its own schema rejects,
+noted for the data standard rather than fixed here.
+
 ## Unreleased — declarations only, 2026-09-20
 
 **No version bump, deliberately.** `tcat_tool/version.py` is hub source, so `__version__` is a
