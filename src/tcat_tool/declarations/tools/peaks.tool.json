@@ -28,7 +28,8 @@
       "type": "enum",
       "capability": "peak-methods",
       "hashed": true,
-      "description": "Which discovery procedure. Required: two procedures producing one anchor list are different scientific claims and must not collide on an id."
+      "description": "Which discovery procedure. Defaults to pca-saliency, the only name the registry holds; hashed either way, so when a second method arrives the default stays and the two can never collide on an id.",
+      "default": "pca-saliency"
     },
     {
       "name": "explained_variance",
