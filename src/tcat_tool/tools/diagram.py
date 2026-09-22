@@ -52,7 +52,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shlex
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -1134,6 +1136,14 @@ def main(argv: list[str] | None = None) -> int:
         if "=" not in item:
             p.error(f"--map expects DECLARED=COMMAND, got {item!r}")
         declared_name, _, cmd = item.partition("=")
+        # A command name, never a path. The documented use is pointing a
+        # declared tool at a differently-named implementation
+        # (`--map tcat-fit=tcat-fit-coox`), and the replay runs whatever this
+        # says -- so `--map tcat-calibrate=/bin/rm` was equally accepted. A
+        # bare name still has to be found on PATH, which is the same trust
+        # boundary every other command here sits behind.
+        if not cmd or os.sep in cmd or (os.altsep and os.altsep in cmd):
+            p.error(f"--map takes a command name, not a path: {cmd!r}")
         command_map[declared_name] = cmd
 
     def emit(text: str) -> int:
@@ -1229,7 +1239,11 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"#   {aid}")
         print("# commands, in dependency order")
         for _aid, argv_ in commands:
-            print(" ".join(argv_))
+            # Quoted, because this output exists to be pasted into a shell and
+            # the parameter values in it came out of the .drawio file. The
+            # executable is allow-listed, but a value containing `;` would
+            # otherwise print a second command the reader did not notice.
+            print(shlex.join(argv_))
         return 0
 
     store = LocalStore(args.store)

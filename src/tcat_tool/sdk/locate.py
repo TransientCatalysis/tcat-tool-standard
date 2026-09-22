@@ -91,19 +91,59 @@ def register(resolver: LocationResolver) -> None:
     _registered[resolver.scheme] = resolver
 
 
-def resolvers() -> dict[str, LocationResolver]:
-    """Every resolver visible to this process: entry points plus registrations."""
+def _entry_points():
     from importlib.metadata import entry_points
 
-    found: dict[str, LocationResolver] = {}
-    for ep in entry_points(group=ENTRY_POINT_GROUP):
+    return entry_points(group=ENTRY_POINT_GROUP)
+
+
+def resolver_names() -> set[str]:
+    """Which schemes are resolvable, WITHOUT importing any of their code.
+
+    An entry point's name is the scheme it serves, and the name is readable
+    from installed metadata. So the common paths -- reporting what is
+    available, and deciding whether a scheme is handled -- need not run a
+    single line of a third party's module.
+    """
+    return {ep.name for ep in _entry_points()} | set(_registered)
+
+
+def resolver_for(scheme: str) -> LocationResolver | None:
+    """Load ONLY the resolver for this scheme, or None.
+
+    `ep.load()` imports the declaring module and `()` instantiates the class,
+    so loading every entry point in order to use one means every installed
+    package advertising this group runs its module-level code -- including
+    resolvers for schemes this process will never touch. Installing a package
+    should not be the same act as running it. Registrations win over entry
+    points, as they always did, so a test or a notebook can still override.
+    """
+    if scheme in _registered:
+        return _registered[scheme]
+    for ep in _entry_points():
+        if ep.name != scheme:
+            continue
         try:
-            found[ep.name] = ep.load()()
-        except Exception as exc:  # a broken plugin must not break the rest
+            return ep.load()()
+        except Exception as exc:  # name the plugin: the failure is not ours
             raise ResolverError(
                 f"resolver entry point {ep.name!r} failed to load: {exc}"
             ) from exc
-    found.update(_registered)
+    return None
+
+
+def resolvers() -> dict[str, LocationResolver]:
+    """Every resolver visible to this process: entry points plus registrations.
+
+    This LOADS every one of them, so prefer `resolver_for`/`resolver_names`.
+    Kept because listing the live objects is genuinely what a caller sometimes
+    wants, and because it is the honest way to say what the eager cost is.
+    """
+    found: dict[str, LocationResolver] = {}
+    for name in resolver_names():
+        resolver = resolver_for(name)
+        if resolver is not None:
+            found[name] = resolver
     return found
 
 
@@ -189,7 +229,7 @@ def fetch_entry(entry, *, cache: Path) -> Path:
         return cached
 
     scheme = scheme_of(uri)
-    available = resolvers()
+    available = resolver_names()
     if scheme not in available:
         raise ResolverError(
             f"no resolver registered for scheme {scheme!r} (uri {uri!r}); "
@@ -198,11 +238,17 @@ def fetch_entry(entry, *, cache: Path) -> Path:
             "entry is what proves they are the right ones."
         )
 
+    resolver = resolver_for(scheme)
+    if resolver is None:  # named in metadata but gone at load time
+        raise ResolverError(
+            f"resolver for scheme {scheme!r} is advertised but could not be loaded"
+        )
+
     cache.mkdir(parents=True, exist_ok=True)
     staging = cache / f".incoming-{uuid.uuid4().hex}"
     staging.mkdir()
     try:
-        got = available[scheme].fetch(uri, dest=staging, sha256=entry.sha256)
+        got = resolver.fetch(uri, dest=staging, sha256=entry.sha256)
         size = got.stat().st_size
         if size != entry.size_bytes:
             raise ChecksumMismatch(
