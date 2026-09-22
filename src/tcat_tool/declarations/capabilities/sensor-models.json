@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.2.0",
+  "contract_version": "0.3.0",
   "registry": "sensor-models",
   "description": "Maps an instrument signal to a physical state variable. A sensor model changes the QUANTITY -- ion current to concentration, absorbance to surface coverage, edge position to fraction reduced. A converter changes the container; a sensor model changes the meaning.\n\nSensor models clear a higher bar than fitting tools, because everything downstream depends on them: reviewed by whoever owns the instrument, never silently applied to existing artifacts, and calibration uncertainty must propagate. See PROMOTION.md.",
   "hashed": true,
@@ -23,7 +23,7 @@
       "name": "ir-coverage",
       "description": "IR absorbance to surface coverage.",
       "status": "declared",
-      "blocked_on": "band assignments and, where they exist, extinction coefficients; the export format (OPUS, SPA, JCAMP-DX, or text); and whether the instrument already ratios against a background",
+      "blocked_on": "extinction coefficients (per band, per material) and band assignments -- the two things that turn an integrated area into a coverage. The export format question is answered (Bruker OPUS .dpt, read by tcat-data-psu-ir/scripts/convert_dpt.py) and ir-band-area now emits the areas this model would scale.",
       "notes": "The hardest sensor model here: the map from band area to coverage needs an extinction coefficient that is often unknown and site-dependent. Two transformations must NOT be folded in, each getting its own cited artifact -- background subtraction (which background, acquired when, under what gas) and reference-spectrum selection (which reference defines the assignment). Both are judgement calls that get revisited and both change the answer; folding either in means a later revision cannot be traced to the traces it affected. For modulation-excitation IR there is a third: phase-sensitive demodulation, whose phase convention must be recorded, because phase is where the mechanistic content lives."
     },
     {
@@ -32,6 +32,18 @@
       "status": "declared",
       "blocked_on": "beamline and endstation assignment, a sample export from the Frenkel group, beamline/reactor clock alignment, and NSLS-II's data-policy answer on what we retain versus link",
       "notes": "This is the route from spectra to materials descriptors, and therefore what makes correlating a fitted constant against a materials descriptor possible at all. Transformations that stay separate and cited: energy alignment against a reference standard, background removal and normalisation, linear-combination fitting against standards (whose selection changes the answer), and phase-sensitive demodulation with an explicit phase convention. For MES that last one is not preprocessing -- the phase lag between perturbation and spectral response IS the mechanistic signal. Beamline data is also the one modality this project does not own end to end: large-facility data follows the facility's policies, and what belongs in a spoke is the converted derivative plus enough metadata to find the original."
+    },
+    {
+      "name": "ir-absorbance",
+      "description": "Single-beam IR intensity to decadic absorbance, A = -log10(I/I0), against a reference (background) single-beam spectrum cited as an ir_reference calibration. Changes the quantity from an instrument response to the one linear in concentration; applies NO baseline, so the baseline remains a modelling assumption made, and hashed, where a model is fitted.",
+      "status": "available",
+      "notes": "Implemented in tcat-calibrate-ir via tcat-spectra.beer_lambert. Emits the framework's first 2-D derived dataset (frames x wavenumber, Zarr). The reference is an input artifact rather than a column read silently, per the ir-coverage note: which background defines absorbance is a decision that gets revisited and changes every area downstream."
+    },
+    {
+      "name": "ir-band-area",
+      "description": "Absorbance to per-band integrated area (plus FWHM, centre and a geometric resolution score) versus frame, by fitting a sum of pseudo-Voigt bands at the anchors a band model-spec declares, within its bounds, to each frame independently. Area is the quantitative observable -- proportional to the amount of the absorbing species up to an extinction coefficient this model does not know, which is what ir-coverage adds.",
+      "status": "available",
+      "notes": "Implemented in tcat-calibrate-ir via tcat-spectra.bandfit, with the baseline, solver, warm start and stride hashed and a convergence certificate per frame. The report carries implicit-function sensitivities of every area to eta, to the reference spectrum and to the baseline hyperparameters, audited against finite-difference refits -- so 'how much does this assumption move this band' is a number in the artifact rather than a re-run. The resolution score is geometric (what fraction of a band's area no neighbour can claim), not statistical; a band with a low score has an area that should not be read quantitatively, and the score says so per frame."
     }
   ]
 }
