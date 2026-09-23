@@ -173,6 +173,13 @@
       "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at 800 K while CO2 read 395 K). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area."
     },
     {
+      "name": "smoothness",
+      "type": "number",
+      "default": 0,
+      "hashed": true,
+      "description": "IR (ir-band-area): 0 (default, canonicalised away) fits every frame on its own; a positive value refits all frames jointly with a second-difference (Whittaker) penalty of that weight on every parameter trajectory, in the fitter's own scales -- the mildest form of the coupling global analysis and MCR impose from the start. Needs weighting=noise (the penalty is in whitened units). Hashed: it moves every area. The report says what it cost in data chi-square and what it bought in trace roughness."
+    },
+    {
       "name": "noise_frames",
       "type": "string",
       "hashed": true,
@@ -297,7 +304,8 @@
             "warm_start",
             "stride",
             "weighting",
-            "gas_temperature"
+            "gas_temperature",
+            "smoothness"
           ]
         },
         {
