@@ -40,6 +40,27 @@ the standard's advisory "rung `working` with no date" on a spoke manifest asks f
 (`entered_at`) that `spoke_maturity` refuses -- a validator advising an edit its own schema rejects,
 noted for the data standard rather than fixed here.
 
+## Unreleased — declarations only, 2026-09-23
+
+Again no version bump, for the reason the 2026-09-20 entry gives. Four parameters and two stages
+are added to the IR declarations so that the IR chain's rigor pass can be conformed against them;
+the runtime never reads these files, so nothing minted before this commit changes identity.
+
+- **`tcat-calibrate` gains `weighting` (`none` | `noise`, default `noise`), `noise_frames`
+  (`lo:hi`, ir-absorbance only) and `gas_temperature` (`resolved` | `fit` | kelvin, default
+  `resolved`)**, and a `noise model` stage. `noise` whitens the residual with the absorbance
+  container's per-wavenumber sigma and its AR(1) correlation length, so the fit is a
+  maximum-likelihood fit and each band area carries a conditional standard error rather than a
+  post-hoc residual scale. `gas_temperature` exists because the gas above the bed has ONE
+  temperature for the run: estimated per frame, a buried CO envelope ran to its 800 K ceiling and
+  served as a pedestal under the surface bands while the isolated CO2 envelope read 395 K in the
+  same frames; `resolved` estimates T once from the most isolated species over sampled frames and
+  holds it everywhere.
+- **`tcat-peaks` gains `gas` (`auto` | `none` | comma list, default `auto`) and `count`
+  (`prominence` | `bic`, default `prominence`)**, and a `gas species and band count` stage. An
+  anchor at a P or R branch maximum is a wing of one species, not a band of its own, so it leaves
+  the band list for `extensions.gas_species`; `bic` turns the band count into a model comparison.
+
 ## Unreleased — declarations only, 2026-09-20
 
 **No version bump, deliberately.** `tcat_tool/version.py` is hub source, so `__version__` is a

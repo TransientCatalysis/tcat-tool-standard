@@ -153,6 +153,30 @@
       "default": "ift",
       "hashed": true,
       "description": "IR (ir-band-area): whether the report carries d(area)/d(assumption) for each frame and band by the implicit function theorem at the optimum, audited against a finite-difference refit on a sample of frames. Changes the report, so hashed; none exists for a quick look, not for a result anyone quotes."
+    },
+    {
+      "name": "weighting",
+      "type": "enum",
+      "enum": [
+        "none",
+        "noise"
+      ],
+      "default": "noise",
+      "hashed": true,
+      "description": "IR (ir-band-area): `noise` whitens the residual with the absorbance container's per-wavenumber noise model and its AR(1) correlation length along the axis, so the fit is a maximum-likelihood fit, chi-square is a chi-square, and the reported area errors are conditional standard errors rather than a post-hoc residual scale; `none` is the unweighted least squares of the source walkthrough (and the only value `slsqp-reference` accepts). Hashed: the two give different optima on heteroscedastic, correlated noise."
+    },
+    {
+      "name": "gas_temperature",
+      "type": "string",
+      "default": "resolved",
+      "hashed": true,
+      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at 800 K while CO2 read 395 K). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area."
+    },
+    {
+      "name": "noise_frames",
+      "type": "string",
+      "hashed": true,
+      "description": "IR (ir-absorbance): an inclusive frame window `lo:hi` of replicate spectra from which the noise model is estimated (std of consecutive-frame differences / sqrt(2), so slow drift cancels). Absent means the frames before the first change, detected on the baseline-corrected total absorbance; absence is canonicalised away. Hashed when present: it changes the sigma every downstream fit weights by."
     }
   ],
   "agent": {
@@ -245,6 +269,14 @@
           "summary": "-log10(I/I0) against the reference spectrum the ir_reference calibration cites. No baseline here: the baseline is a modelling assumption and is applied where the model is fitted."
         },
         {
+          "name": "noise model",
+          "module": "tcat_spectra/noise.py",
+          "summary": "Per-wavenumber sigma from the pre-step replicate frames, its correlation length along the axis, the quantisation floor, and a prior width for reference-spectrum error -- written into the absorbance container (arrays noise_sigma, sigma_reference) so every consumer weights by the same model.",
+          "hashed_choices": [
+            "noise_frames"
+          ]
+        },
+        {
           "name": "baseline",
           "module": "tcat_spectra/baseline.py",
           "summary": "rubberband / asls / joint-spline / none, per frame; rubberband's support search is combinatorial (numpy) and its interpolation is a differentiable linear map at fixed support.",
@@ -259,11 +291,13 @@
         {
           "name": "band fit",
           "module": "tcat_spectra/bandfit.py",
-          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged.",
+          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error.",
           "hashed_choices": [
             "solver",
             "warm_start",
-            "stride"
+            "stride",
+            "weighting",
+            "gas_temperature"
           ]
         },
         {

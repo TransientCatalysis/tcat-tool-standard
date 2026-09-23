@@ -145,6 +145,24 @@
       "type": "string",
       "hashed": true,
       "description": "Wavenumber window `lo:hi`. Absent = the whole axis, canonicalised away."
+    },
+    {
+      "name": "gas",
+      "type": "string",
+      "default": "auto",
+      "hashed": true,
+      "description": "Which gas-phase species to model as whole rovibrational envelopes rather than as pairs of bands: `auto` (a species is declared when a picked anchor sits within 8 cm-1 of one of its P or R branch maxima anywhere in 300-600 K), `none`, or a comma list from co, co2. An absorbed anchor leaves the band list and enters `extensions.gas_species`; the downstream fit gives the species one amplitude, temperature and width. Hashed: it changes what the spec declares."
+    },
+    {
+      "name": "count",
+      "type": "enum",
+      "enum": [
+        "prominence",
+        "bic"
+      ],
+      "default": "prominence",
+      "hashed": true,
+      "description": "How the band COUNT is decided. `prominence` keeps every anchor the prominence floor admits (the source walkthrough's rule). `bic` fits the k most salient anchors, k = 1..n, plus any gas templates to 24 frames spread over the run under the absorbance's noise model, and keeps the k that minimises the Bayesian information criterion -- a model comparison rather than a heuristic. Hashed: the two can return different lists."
     }
   ],
   "agent": {
@@ -208,6 +226,15 @@
             "centre_drift",
             "fwhm_ceiling",
             "fwhm_floor"
+          ]
+        },
+        {
+          "name": "gas species and band count",
+          "module": "tcat_peaks_ir/cli.py",
+          "summary": "Anchors at CO or CO2 branch maxima are absorbed into gas templates; the band count is the prominence rule's or a BIC comparison over the salient anchors.",
+          "hashed_choices": [
+            "gas",
+            "count"
           ]
         }
       ]
