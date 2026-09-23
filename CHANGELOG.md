@@ -56,6 +56,10 @@ the runtime never reads these files, so nothing minted before this commit change
   served as a pedestal under the surface bands while the isolated CO2 envelope read 395 K in the
   same frames; `resolved` estimates T once from the most isolated species over sampled frames and
   holds it everywhere.
+- **`tcat-calibrate` also gains `smoothness`** (number, default 0, canonicalised away at 0): a
+  second-difference penalty coupling the frames' parameter trajectories, needing
+  `weighting=noise`. Measured on 200 consecutive frames across the 2054 step: 1e3 / 1e4 cut the
+  area-trace roughness 3x / 5x for +0.012 % / +0.019 % data chi-square.
 - **`tcat-peaks` gains `gas` (`auto` | `none` | comma list, default `auto`) and `count`
   (`prominence` | `bic`, default `prominence`)**, and a `gas species and band count` stage. An
   anchor at a P or R branch maximum is a wing of one species, not a band of its own, so it leaves
