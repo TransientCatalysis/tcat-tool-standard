@@ -170,7 +170,20 @@
       "type": "string",
       "default": "resolved",
       "hashed": true,
-      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at 800 K while CO2 read 395 K). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area."
+      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature AND ONE instrument line width for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at 800 K while CO2 read 395 K). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area. The line width is held with the temperature: it is the spectrometer's, not the species'."
+    },
+    {
+      "name": "lineshape",
+      "type": "enum",
+      "enum": [
+        "spec",
+        "pseudo-voigt",
+        "free-eta",
+        "split"
+      ],
+      "default": "spec",
+      "hashed": true,
+      "description": "IR (ir-band-area): the band profile family. `spec` (default) uses the family the model-spec's lineshape block names, pseudo_voigt unless it says otherwise; `pseudo-voigt` is one fixed mixing eta for every band (the source walkthrough's model); `free-eta` fits the mixing per band; `split` fits one asymmetry per band (a log width ratio between the two sides, eta fixed) for bands with a tail, such as linear CO on metal particles. Hashed: the family changes every area. A family is a modelling choice a report can compare by chi-square per point, not a tuning knob."
     },
     {
       "name": "smoothness",
@@ -298,14 +311,15 @@
         {
           "name": "band fit",
           "module": "tcat_spectra/bandfit.py",
-          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error.",
+          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error. The profile family (fixed eta, free eta, split asymmetric) is a hashed choice.",
           "hashed_choices": [
             "solver",
             "warm_start",
             "stride",
             "weighting",
             "gas_temperature",
-            "smoothness"
+            "smoothness",
+            "lineshape"
           ]
         },
         {

@@ -60,6 +60,20 @@ the runtime never reads these files, so nothing minted before this commit change
   second-difference penalty coupling the frames' parameter trajectories, needing
   `weighting=noise`. Measured on 200 consecutive frames across the 2054 step: 1e3 / 1e4 cut the
   area-trace roughness 3x / 5x for +0.012 % / +0.019 % data chi-square.
+- **`tcat-calibrate` gains `lineshape`** (`spec` | `pseudo-voigt` | `free-eta` | `split`, default
+  `spec`): the band profile family, hashed. Added because the linear-CO band on Pd particles is
+  asymmetric and a symmetric pseudo-Voigt at fixed eta left chi-square per point at 10-15 on the
+  high-coverage frames of the 2054 export; a split profile is the mildest general remedy and a
+  free per-band eta the other. `gas_temperature=resolved` now holds the instrument line width
+  with the temperature, both from the resolved species.
+- **`tcat-peaks` gains `segments`** (`auto` | integer, default `auto`) and its `gas` rule becomes
+  a BIC decision rather than a position test. Measured on the 2054 export: the position rule
+  absorbed a 16 cm-1-wide surface carbonyl at 2115 cm-1 into the 53 cm-1-wide gas-CO P branch
+  because it sat 3 cm-1 from the branch maximum, and the fit then used the template as a pedestal
+  (chi-square per point 4.8 -> 1.3 on a post-switch frame once the band was allowed). Regime
+  discovery exists so a species present in one regime only is not outvoted by the whole run; a
+  regime anchor earns its band by BIC on that regime's frames, because a relative prominence floor
+  otherwise admits a quiet regime's noise peaks (13 of them, measured).
 - **`tcat-peaks` gains `gas` (`auto` | `none` | comma list, default `auto`) and `count`
   (`prominence` | `bic`, default `prominence`)**, and a `gas species and band count` stage. An
   anchor at a P or R branch maximum is a wing of one species, not a band of its own, so it leaves
