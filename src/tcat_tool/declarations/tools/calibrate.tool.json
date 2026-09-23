@@ -72,7 +72,7 @@
       ],
       "default": "rubberband",
       "hashed": true,
-      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands; none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
+      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands, so its coefficients sit in the covariance (the principled choice where the spline and the bands are jointly identifiable, which on broad bands they may not be -- an implementation should say what it measured before making it a default); none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
     },
     {
       "name": "baseline_lambda",
@@ -153,6 +153,50 @@
       "default": "ift",
       "hashed": true,
       "description": "IR (ir-band-area): whether the report carries d(area)/d(assumption) for each frame and band by the implicit function theorem at the optimum, audited against a finite-difference refit on a sample of frames. Changes the report, so hashed; none exists for a quick look, not for a result anyone quotes."
+    },
+    {
+      "name": "weighting",
+      "type": "enum",
+      "enum": [
+        "none",
+        "noise"
+      ],
+      "default": "noise",
+      "hashed": true,
+      "description": "IR (ir-band-area): `noise` whitens the residual with the absorbance container's per-wavenumber noise model and its AR(1) correlation length along the axis, so the fit is a maximum-likelihood fit, chi-square is a chi-square, and the reported area errors are conditional standard errors rather than a post-hoc residual scale; `none` is the unweighted least squares of the source walkthrough (and the only value `slsqp-reference` accepts). Hashed: the two give different optima on heteroscedastic, correlated noise."
+    },
+    {
+      "name": "gas_temperature",
+      "type": "string",
+      "default": "resolved",
+      "hashed": true,
+      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature AND ONE instrument line width for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at 800 K while CO2 read 395 K). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area. The line width is held with the temperature: it is the spectrometer's, not the species'."
+    },
+    {
+      "name": "lineshape",
+      "type": "enum",
+      "enum": [
+        "spec",
+        "pseudo-voigt",
+        "free-eta",
+        "split"
+      ],
+      "default": "spec",
+      "hashed": true,
+      "description": "IR (ir-band-area): the band profile family. `spec` (default) uses the family the model-spec's lineshape block names, pseudo_voigt unless it says otherwise; `pseudo-voigt` is one fixed mixing eta for every band (the source walkthrough's model); `free-eta` fits the mixing per band; `split` fits one asymmetry per band (a log width ratio between the two sides, eta fixed) for bands with a tail, such as linear CO on metal particles. Hashed: the family changes every area. A family is a modelling choice a report can compare by chi-square per point, not a tuning knob."
+    },
+    {
+      "name": "smoothness",
+      "type": "number",
+      "default": 0,
+      "hashed": true,
+      "description": "IR (ir-band-area): 0 (default, canonicalised away) fits every frame on its own; a positive value refits all frames jointly with a second-difference (Whittaker) penalty of that weight on every parameter trajectory, in the fitter's own scales -- the mildest form of the coupling global analysis and MCR impose from the start. Needs weighting=noise (the penalty is in whitened units). Hashed: it moves every area. The report says what it cost in data chi-square and what it bought in trace roughness."
+    },
+    {
+      "name": "noise_frames",
+      "type": "string",
+      "hashed": true,
+      "description": "IR (ir-absorbance): an inclusive frame window `lo:hi` of replicate spectra from which the noise model is estimated (std of consecutive-frame differences / sqrt(2), so slow drift cancels). Absent means the frames before the first change, detected on the baseline-corrected total absorbance; absence is canonicalised away. Hashed when present: it changes the sigma every downstream fit weights by."
     }
   ],
   "agent": {
@@ -245,6 +289,14 @@
           "summary": "-log10(I/I0) against the reference spectrum the ir_reference calibration cites. No baseline here: the baseline is a modelling assumption and is applied where the model is fitted."
         },
         {
+          "name": "noise model",
+          "module": "tcat_spectra/noise.py",
+          "summary": "Per-wavenumber sigma from the pre-step replicate frames, its correlation length along the axis, the quantisation floor, and a prior width for reference-spectrum error -- written into the absorbance container (arrays noise_sigma, sigma_reference) so every consumer weights by the same model.",
+          "hashed_choices": [
+            "noise_frames"
+          ]
+        },
+        {
           "name": "baseline",
           "module": "tcat_spectra/baseline.py",
           "summary": "rubberband / asls / joint-spline / none, per frame; rubberband's support search is combinatorial (numpy) and its interpolation is a differentiable linear map at fixed support.",
@@ -259,11 +311,15 @@
         {
           "name": "band fit",
           "module": "tcat_spectra/bandfit.py",
-          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged.",
+          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error. The profile family (fixed eta, free eta, split asymmetric) is a hashed choice.",
           "hashed_choices": [
             "solver",
             "warm_start",
-            "stride"
+            "stride",
+            "weighting",
+            "gas_temperature",
+            "smoothness",
+            "lineshape"
           ]
         },
         {

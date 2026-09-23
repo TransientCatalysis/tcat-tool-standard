@@ -145,6 +145,31 @@
       "type": "string",
       "hashed": true,
       "description": "Wavenumber window `lo:hi`. Absent = the whole axis, canonicalised away."
+    },
+    {
+      "name": "gas",
+      "type": "string",
+      "default": "auto",
+      "hashed": true,
+      "description": "Which gas-phase species to consider as whole rovibrational envelopes rather than as pairs of bands: `auto` (a species is a candidate when a picked anchor sits within 8 cm-1 of one of its P or R branch maxima anywhere in 300-600 K), `none`, or a comma list from the library's species. Position only nominates: the decision is a BIC comparison on sampled frames under the noise model between the template alone, the template plus a band at each candidate anchor, and the bands alone -- so a surface band that happens to sit under a branch maximum keeps its band, and a species with no envelope is not declared. An absorbed anchor leaves the band list for `extensions.gas_species`; every test is recorded in `extensions.gas_absorption_tests`. Hashed: it changes what the spec declares."
+    },
+    {
+      "name": "count",
+      "type": "enum",
+      "enum": [
+        "prominence",
+        "bic"
+      ],
+      "default": "prominence",
+      "hashed": true,
+      "description": "How the band COUNT is decided. `prominence` keeps every anchor the prominence floor admits (the source walkthrough's rule). `bic` fits the k most salient anchors, k = 1..n, plus any gas templates to 24 frames spread over the run under the absorbance's noise model, and keeps the k that minimises the Bayesian information criterion -- a model comparison rather than a heuristic. Hashed: the two can return different lists."
+    },
+    {
+      "name": "segments",
+      "type": "string",
+      "default": "auto",
+      "hashed": true,
+      "description": "Regimes for discovery. `auto` (default) splits the run at the change points of its leading time traces (binary segmentation, BIC-accepted, each regime at least 5 % of the frames), discovers in each regime as well as over the whole run, and keeps a regime's anchor only when a band there lowers the BIC on that regime's own frames; an integer caps the number of regimes; `1` is the whole-run discovery of the source walkthrough. Exists because a whole-run saliency weights every frame by its variance, so a species present in one regime only can fall under the prominence floor. Hashed: it changes the anchor list."
     }
   ],
   "agent": {
@@ -208,6 +233,16 @@
             "centre_drift",
             "fwhm_ceiling",
             "fwhm_floor"
+          ]
+        },
+        {
+          "name": "regimes, gas species and band count",
+          "module": "tcat_peaks_ir/cli.py",
+          "summary": "The run is segmented at its change points and discovery repeated per regime, each regime anchor earning its band by BIC; anchors at CO or CO2 branch maxima are candidates for a gas template, decided by BIC between template-only, template-and-bands and bands-only; the band count is the prominence rule's or a BIC comparison over the salient anchors.",
+          "hashed_choices": [
+            "gas",
+            "count",
+            "segments"
           ]
         }
       ]

@@ -40,6 +40,45 @@ the standard's advisory "rung `working` with no date" on a spoke manifest asks f
 (`entered_at`) that `spoke_maturity` refuses -- a validator advising an edit its own schema rejects,
 noted for the data standard rather than fixed here.
 
+## Unreleased — declarations only, 2026-09-23
+
+Again no version bump, for the reason the 2026-09-20 entry gives. Four parameters and two stages
+are added to the IR declarations so that the IR chain's rigor pass can be conformed against them;
+the runtime never reads these files, so nothing minted before this commit changes identity.
+
+- **`tcat-calibrate` gains `weighting` (`none` | `noise`, default `noise`), `noise_frames`
+  (`lo:hi`, ir-absorbance only) and `gas_temperature` (`resolved` | `fit` | kelvin, default
+  `resolved`)**, and a `noise model` stage. `noise` whitens the residual with the absorbance
+  container's per-wavenumber sigma and its AR(1) correlation length, so the fit is a
+  maximum-likelihood fit and each band area carries a conditional standard error rather than a
+  post-hoc residual scale. `gas_temperature` exists because the gas above the bed has ONE
+  temperature for the run: estimated per frame, a buried CO envelope ran to its 800 K ceiling and
+  served as a pedestal under the surface bands while the isolated CO2 envelope read 395 K in the
+  same frames; `resolved` estimates T once from the most isolated species over sampled frames and
+  holds it everywhere.
+- **`tcat-calibrate` also gains `smoothness`** (number, default 0, canonicalised away at 0): a
+  second-difference penalty coupling the frames' parameter trajectories, needing
+  `weighting=noise`. Measured on 200 consecutive frames across the 2054 step: 1e3 / 1e4 cut the
+  area-trace roughness 3x / 5x for +0.012 % / +0.019 % data chi-square.
+- **`tcat-calibrate` gains `lineshape`** (`spec` | `pseudo-voigt` | `free-eta` | `split`, default
+  `spec`): the band profile family, hashed. Added because the linear-CO band on Pd particles is
+  asymmetric and a symmetric pseudo-Voigt at fixed eta left chi-square per point at 10-15 on the
+  high-coverage frames of the 2054 export; a split profile is the mildest general remedy and a
+  free per-band eta the other. `gas_temperature=resolved` now holds the instrument line width
+  with the temperature, both from the resolved species.
+- **`tcat-peaks` gains `segments`** (`auto` | integer, default `auto`) and its `gas` rule becomes
+  a BIC decision rather than a position test. Measured on the 2054 export: the position rule
+  absorbed a 16 cm-1-wide surface carbonyl at 2115 cm-1 into the 53 cm-1-wide gas-CO P branch
+  because it sat 3 cm-1 from the branch maximum, and the fit then used the template as a pedestal
+  (chi-square per point 4.8 -> 1.3 on a post-switch frame once the band was allowed). Regime
+  discovery exists so a species present in one regime only is not outvoted by the whole run; a
+  regime anchor earns its band by BIC on that regime's frames, because a relative prominence floor
+  otherwise admits a quiet regime's noise peaks (13 of them, measured).
+- **`tcat-peaks` gains `gas` (`auto` | `none` | comma list, default `auto`) and `count`
+  (`prominence` | `bic`, default `prominence`)**, and a `gas species and band count` stage. An
+  anchor at a P or R branch maximum is a wing of one species, not a band of its own, so it leaves
+  the band list for `extensions.gas_species`; `bic` turns the band count into a model comparison.
+
 ## Unreleased — declarations only, 2026-09-20
 
 **No version bump, deliberately.** `tcat_tool/version.py` is hub source, so `__version__` is a
