@@ -72,7 +72,7 @@
       ],
       "default": "rubberband",
       "hashed": true,
-      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands; none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
+      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands, so its coefficients sit in the covariance (the principled choice where the spline and the bands are jointly identifiable, which on broad bands they may not be -- an implementation should say what it measured before making it a default); none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
     },
     {
       "name": "baseline_lambda",
