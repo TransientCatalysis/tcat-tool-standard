@@ -65,7 +65,7 @@
       "spoke": "tcat-reduce",
       "repository": "https://github.com/TransientCatalysis/tcat-reduce",
       "status": "conforming",
-      "notes": "The `limit-ladder` method. Reads the evidence fit's per-run flat directions, rewrites the step network under the proposed limit, refits each child warm from the parent's optimum and gates on the F-form likelihood ratio; mints the best-ratio child with its verdict. Refuses `mbam` (declared, not implemented), axial specs, joint fits and closure-constrained steps, each by name.",
+      "notes": "The `limit-ladder` method. Reads the evidence fit's per-run flat directions, rewrites the step network under the proposed limit (five moves: equilibrate, irreversible, merge, the Briggs-Haldane qss, and the equilibrium lump; the two cross-step ones need schema 0.6.0's structured rate_law), refits each child warm from the parent's optimum and gates on the F-form likelihood ratio; mints the best-ratio child with its verdict. Refuses `mbam` (declared, not implemented), axial specs, joint fits and closure-constrained steps, each by name.",
       "language": "python",
       "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
       "uses_sdk": true,
@@ -90,7 +90,7 @@
         {
           "name": "rewrite",
           "module": "tcat_reduce/network.py",
-          "summary": "The child document: constraint, reversibility or merged step; K bounds as the projection of the parent's box; sympy's eliminated coverages and rate law for the report."
+          "summary": "The child document: constraint, reversibility, a merged step, or a merged step with a structured rate law (Briggs-Haldane denominator, or the released site as a divisor); K and Q bounds as projections of the parent's box; sympy's eliminated coverages and rate law for the report, certified against the structure."
         },
         {
           "name": "score + gate",

@@ -2,6 +2,13 @@
 
 ## Unreleased — declarations only, 2026-09-28
 
+Later the same day: `limit-ladder`'s entry describes five moves. `qss` (Briggs-Haldane: an
+intermediate's consumers loaded together with the same sign) and `lump` (an equilibrated step's
+K and its consumer's k with opposite signs) are the cross-step limits; both need the data
+standard's schema 0.6.0 structured `rate_law` (its own pull request, awaiting the PI's
+approval as a standards bump). The registry name does not change: the procedure's family is
+the same and the source digest already re-hashes the tool.
+
 No version bump, for the 2026-09-20 reason: the runtime never reads these files, so nothing
 minted before this commit changes identity.
 
