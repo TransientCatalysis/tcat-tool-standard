@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased — declarations only, 2026-09-28
+
+No version bump, for the 2026-09-20 reason: the runtime never reads these files, so nothing
+minted before this commit changes identity.
+
+- **`reduction-methods` gains `limit-ladder`** (status `prototype`, implemented by
+  [`tcat-reduce`](https://github.com/TransientCatalysis/tcat-reduce), conformance checked
+  2026-09-28, 18/18). Boundary limits proposed from the fit's flat directions -- k_i and k_-i
+  loaded together: quasi-EQUILIBRATE the step (one free `K{i}` in place of two; species pooling
+  when the step joins two adsorbates); k_-i alone: make it IRREVERSIBLE; k_j alone on an
+  irreversible consumer of a one-producer intermediate: MERGE the two steps -- each refitted
+  warm from the parent's optimum and gated by the F-form likelihood ratio at the effective
+  sample size (Maiwald et al. 2016's classification; Transtrum & Qiu's limit property; Radulescu
+  et al.'s pooling). No geodesic and no second derivatives, which is why it runs today and
+  `mbam` does not. The level, candidate cap and scoring multistart are constants of the name.
+- **`tcat-reduce`: `declared` -> `prototype`**, `tcat-reduce` registered under `implementations`
+  with four stages. `step_tolerance`'s description now says a non-geodesic method REFUSES it
+  rather than hashing a value it ignores (fragile 47); the output description names the
+  evidence each method records; `blocked_on` lists what remains (mbam, the bed, joint fits,
+  closure beside an equilibrated step), each with its follow-up.
+- Two facts recorded here because the declarations cannot carry them. `equilibrated` in the
+  model-spec schema was parsed by `tcat-kinetics` but integrated FORWARD-ONLY until this date;
+  it is now an index-1 DAE inside the gradientless backward-Euler step under the same solver
+  name, with both goldens bit-identical for specs without such steps, and every other integrator
+  refuses by step name. And the first measured reduction (the eight-constant CO-oxidation fit's
+  flattest direction, `k_3` with `k4`) was REJECTED at a residual ratio of 16 against a
+  threshold of 1.006: a direction spanning two steps is read step by step, and the refit says
+  what the reading costs, which is the gate working rather than failing.
+
 ## 0.3.0 -- the IR chain arrives, 2026-09-22
 
 **Contract minor bump**, because the surface a caller can invoke grew (COLLABORATION.md section 5):

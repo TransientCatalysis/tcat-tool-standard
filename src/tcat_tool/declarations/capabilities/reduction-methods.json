@@ -14,7 +14,25 @@
         "Transtrum, Machta & Sethna, Geometry of nonlinear least squares, Phys. Rev. E 83, 036701 (2011)"
       ],
       "notes": "The evidence for wanting this is already in the tree rather than hypothetical: the real joint Laplace fit returns a 0.999 parameter correlation, and the (k3,k4) objective slice is 5x elongated along a stiff direction that is a SUM -- and that 5x is the residue AFTER estimability selection, not the ridge in full. A sloppy manifold with a boundary in a known direction is the precise situation MBAM was built for. Note also what it would give this project that estimability cannot: a reduced mechanism is a `model-spec` artifact, so it is directly comparable against the parent through the same fitter, and `derived_from` / `derivation` record the lineage without a human writing it down."
+    },
+    {
+      "name": "limit-ladder",
+      "description": "Boundary limits proposed from the fit's flat directions and settled by refit. The fit artifact records, per run, what each flat singular direction of the Jacobian is made of (loadings on the constants); those loadings are read into one of three limits of the parent, following Maiwald et al. 2016's classification of a parameter driven to its limit -- k_i and k_-i loaded together at comparable weight: the step is quasi-EQUILIBRATED (k_i, k_-i -> inf at fixed K_i, one free constant in place of two; when the step joins two adsorbates this is species pooling); k_-i loaded alone: the step is made IRREVERSIBLE (k_-i -> 0); k_j loaded alone on an irreversible step that consumes an intermediate produced by exactly one other step: the two steps are MERGED (k_j -> inf, the intermediate quasi-steady at zero). Each candidate child is refitted warm from the embedding point -- the parent's optimum, where the child reproduces the parent's residual in the limit -- and accepted by the F-form likelihood-ratio gate at the effective sample size, the profile-likelihood threshold generalised to d removed parameters. The best-ratio candidate is minted whether accepted or not, with the verdict; `target_parameters` walks accepted rungs. No geodesic and no second derivatives: the direction is linearised, the limit is exact, and the refit is what decides -- which is why it can run today and `mbam` cannot.",
+      "status": "prototype",
+      "implementations": [
+        {
+          "spoke": "tcat-reduce",
+          "status": "conforming",
+          "notes": "tcat_reduce.propose reads the directions, tcat_reduce.network rewrites the step network (sympy derives the eliminated coverages and the Langmuir-Hinshelwood form for the report), tcat_reduce.score refits through tcat_fit.fit.fit_campaign and applies tcat_fit.threshold.f_form_threshold. Gradientless per-temperature fits only; quasi-equilibrated steps are integrated by tcat-kinetics as an index-1 DAE inside the same backward-Euler step."
+        }
+      ],
+      "references": [
+        "Maiwald, Hass, Steiert, Kreutz, Timmer et al., Driving the model to its limit: profile likelihood based model reduction, PLoS One 11, e0162366 (2016)",
+        "Transtrum & Qiu, Bridging mechanistic and phenomenological models of complex biological systems, PLoS Comput. Biol. 12, e1004915 (2016)",
+        "Radulescu, Gorban, Zinovyev & Noel, Reduction of dynamical biochemical reactions networks in computational biology, Front. Genet. 3, 131 (2012)"
+      ],
+      "notes": "The acceptance level (0.95), the candidate cap (4) and the scoring multistart (one random start beside the embedding seed) are constants of this name, not parameters: a different level is a different procedure (CLAUDE.md fragile 22). Two limits the reading cannot express are recorded in the report rather than acted on -- k_i loaded alone on a reversible step (the limit removes a route) and k_i, k_-i loaded with opposite signs (the ratio is what the data does not see, at fixed product). A flat direction that spans two steps (k_-3 with k4 on the eight-constant CO-oxidation fit) is read step by step, and the refit says what that costs: 16x on the first measured run, i.e. rejected, which is the gate working."
     }
   ],
-  "notes": "Deliberately holds ONE name today. The graph-based reduction family (DRG, DRGEP, CSP, lumping) belongs here and is not listed, because it is blocked on the same thing `models.reduced-mkm` is blocked on -- the Phase I catalyst down-select and a candidate elementary-step network from PSU -- and a registry name nobody can act on is a promise rather than a plan. Add them when the down-select lands, which is additive and re-hashes nothing."
+  "notes": "Two names today. `limit-ladder` is the prototype that runs; `mbam` waits on its two blockers. The graph-based reduction family (DRG, DRGEP, CSP) belongs here and is not listed, because it is blocked on the same thing `models.reduced-mkm` is blocked on -- the Phase I catalyst down-select and a candidate elementary-step network from PSU -- and a registry name nobody can act on is a promise rather than a plan. Add them when the down-select lands, which is additive and re-hashes nothing."
 }
