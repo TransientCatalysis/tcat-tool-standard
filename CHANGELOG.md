@@ -2,6 +2,18 @@
 
 ## Unreleased — declarations only, 2026-09-28
 
+Latest (evening): `limit-ladder` has **four moves and no irreversible one**. `irreversible(i)`
+(k_-i -> 0) was removed rather than made opt-in: it sets one K_i -> inf and breaks the cycle
+constraint thermodynamic closure enforces, and an unconstrained per-temperature fit cannot
+see the violation. Three extensions recorded in the same entry: the Briggs-Haldane `qss`
+takes a REVERSIBLE consumer (the merged step's reverse is k_-p k_-j / k_j, detailed balance on
+the numerator, so no irreversibility is assumed); `equilibrate` acts on a closure-constrained
+step (K derived, `constraint.equilibrated: true`, only the forward goes); and the same moves
+act on a JOINT thermodynamic fit in the physical parameter space (an equilibrated step drops
+its (prefactor, barrier) pair with nothing added; a Q carries an (dH_Q, dS_Q) pair; the child
+is refitted jointly, warm from the parent by lineage). `tcat-reduce`'s `blocked_on` shrinks to
+`mbam` and the bed. Text only; no version bump.
+
 Later the same day: `limit-ladder`'s entry describes five moves. `qss` (Briggs-Haldane: an
 intermediate's consumers loaded together with the same sign) and `lump` (an equilibrated step's
 K and its consumer's k with opposite signs) are the cross-step limits; both need the data

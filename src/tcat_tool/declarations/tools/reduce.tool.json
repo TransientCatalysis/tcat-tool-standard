@@ -59,13 +59,13 @@
     ]
   },
   "status": "prototype",
-  "blocked_on": "Implemented for the gradientless per-temperature path by `tcat-reduce` (`limit-ladder`). What remains: `mbam` itself (the registry carries its two blockers); the axially-dispersed bed, whose integrators refuse a quasi-equilibrated step by name until they carry the DAE the gradientless step now does; joint thermodynamic fits, where an equilibrated step is natural (log10 K from the fitted dH, dS) and blocked only on slot bookkeeping in `thermo_model`; and closure-constrained steps, which `thermo.closure_map` refuses beside an equilibrated one until it gains a selector row per K. Each refusal names its follow-up.",
+  "blocked_on": "Implemented for the gradientless path by `tcat-reduce` (`limit-ladder`): per-temperature and joint thermodynamic fits, closure-constrained specifications included (2026-09-28). What remains: `mbam` itself (the registry carries its two blockers), and the axially-dispersed bed, whose integrators refuse a quasi-equilibrated step and a rational rate law by name until they carry the DAE the gradientless step now does.",
   "implementations": [
     {
       "spoke": "tcat-reduce",
       "repository": "https://github.com/TransientCatalysis/tcat-reduce",
       "status": "conforming",
-      "notes": "The `limit-ladder` method. Reads the evidence fit's per-run flat directions, rewrites the step network under the proposed limit (five moves: equilibrate, irreversible, merge, the Briggs-Haldane qss, and the equilibrium lump; the two cross-step ones need schema 0.6.0's structured rate_law), refits each child warm from the parent's optimum and gates on the F-form likelihood ratio; mints the best-ratio child with its verdict. Refuses `mbam` (declared, not implemented), axial specs, joint fits and closure-constrained steps, each by name.",
+      "notes": "The `limit-ladder` method. Reads the evidence fit's per-run flat directions, rewrites the step network under the proposed limit (four moves: equilibrate, merge, the Briggs-Haldane qss, and the equilibrium lump; the cross-step ones need schema 0.6.0's structured rate_law; no irreversible move, since k_-i -> 0 breaks thermodynamic closure), refits each child warm from the parent's optimum and gates on the F-form likelihood ratio; mints the best-ratio child with its verdict. On a joint fit the same moves act on the physical parameters and the child is refitted jointly. Refuses `mbam` (declared, not implemented) and axial specs, each by name.",
       "language": "python",
       "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
       "uses_sdk": true,
@@ -82,7 +82,7 @@
         {
           "name": "propose",
           "module": "tcat_reduce/propose.py",
-          "summary": "Flat directions and marginal non-identifiability read into equilibrate / irreversible / merge candidates; unsupported limits recorded, never acted on.",
+          "summary": "Flat directions (per run, or the joint fit's one geometry read into the step and adsorbate vocabulary) and marginal non-identifiability read into equilibrate / qss / merge / lump candidates; unsupported limits -- a lone reverse (irreversibility breaks closure), a lone forward on a reversible step, an opposite-sign pair -- recorded, never acted on.",
           "hashed_choices": [
             "method"
           ]
