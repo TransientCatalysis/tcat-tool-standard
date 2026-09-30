@@ -97,7 +97,7 @@
       "type": "enum",
       "default": "best",
       "hashed": true,
-      "description": "arrhenius-detailed-balance fits only: which deterministic warm-start family to run -- 'best' (both, keep the lower residual), 'anchored', or 'physical-scale'. Hashed because it selects the BASIN: on a ridged landscape the families converge to different local optima (anchored to interior/textbook thermochemistry, physical-scale to a better-fitting bound-pinned corner), and which basin an artifact reports must be readable from its id. Each family always gets multistart/2 jittered starts, so a single-family artifact reproduces the corresponding attempt of a 'best' run exactly."
+      "description": "Joint (thermodynamically consistent) fits only, either parameterisation: which deterministic warm-start family to run -- 'best' (both, keep the lower residual), 'anchored', or 'physical-scale'. 'anchored' keeps a fit seeded from an anchor in the anchor's basin; 'best' can leave it (measured 2026-09-30: the physical-scale family won and landed on a bound-pinned corner). Hashed because it selects the BASIN: on a ridged landscape the families converge to different local optima (anchored to interior/textbook thermochemistry, physical-scale to a better-fitting bound-pinned corner), and which basin an artifact reports must be readable from its id. Each family always gets multistart/2 jittered starts, so a single-family artifact reproduces the corresponding attempt of a 'best' run exactly."
     },
     {
       "name": "weighting",

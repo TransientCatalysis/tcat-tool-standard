@@ -7,7 +7,7 @@
   "entries": [
     {
       "name": "backward-euler-damped-20x20",
-      "description": "Fixed-step backward Euler on the differential (gradientless) reactor with 20 projected + 20 damped Newton iterations per step. The default. Converges to ~1e-15 at every B29 temperature and is stable at 60+60, so it is a converged answer rather than a bigger number.",
+      "description": "Fixed-step backward Euler on the differential (gradientless) reactor with 20 projected + 20 damped Newton iterations per step. The default until 2026-09-30, when sdirk2-damped-20x40 replaced it; kept by name (the goldens pin it, and the collocation solver's warm-start march uses it). Converges to ~1e-15 at every B29 temperature and is stable at 60+60, so it is a converged answer rather than a bigger number.",
       "status": "available",
       "family": "integrator",
       "stiff": true,
