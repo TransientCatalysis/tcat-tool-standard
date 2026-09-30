@@ -62,6 +62,22 @@
       "family": "estimation-method",
       "stiff": true,
       "notes": "Returns CONSTANTS, not a trajectory, so it is an estimation method wearing an integrator's parameter name. Certificate: worst constraint violation at the solution. A HYBRID and load-bearing (fragile 21): it transcribes only the buffered measured window with its initial state pinned from a marching trajectory, because the startup carries ~0.1 ms surface relaxation layers no affordable element grid resolves. Its L-BFGS Hessian option is a constant of the name, not a knob (fragile 22). Lives in the fitter, not the kinetics library."
+    },
+    {
+      "name": "sdirk2-damped-20x20",
+      "description": "Alexander's two-stage SDIRK (L-stable, stiffly accurate, second order) on the differential reactor at the data grid, each stage the backward-Euler step's own 20 + 20 damped Newton solve; the first step is a backward-Euler step. Lumped and quasi-steady mechanisms supported; equilibrated steps refused.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on B29's measured forcing: 0.08 residual sigma at 50 ms, where backward Euler is off by 0.91 (LESSONS 59), at about twice the cost."
+    },
+    {
+      "name": "kvaerno3-diffrax-rtol1e-3",
+      "description": "diffrax Kvaerno3 (L-stable ESDIRK with an embedded error estimate) under a PID controller at rtol 1e-3, forward-mode derivatives, on the differential reactor. Mass-action and Briggs-Haldane mechanisms only: equilibrated, lumped and quasi-steady mechanisms carry algebraic unknowns and are refused.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Certificate: 0 for a successful, finite solve, +inf otherwise, so the 1e-6 gate reads it; rejected steps are cost, not failure. 0.07 sigma against the reference, backward Euler's residual cost, a 2.6x faster Jacobian (LESSONS 59)."
     }
   ]
 }

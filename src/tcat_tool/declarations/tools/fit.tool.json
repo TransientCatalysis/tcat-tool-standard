@@ -115,6 +115,12 @@
       "type": "string",
       "hashed": true,
       "description": "DRAFT (2026-08): axial-reworked branch. Comma-separated, SORTED-canonical set of nuisance quantities to marginalize the reported intervals over (method laplace_marginalized), e.g. 'bed_geometry,calibration,feed'. Absence -- and the explicit spelling 'none', which implementations must canonicalise away rather than hash -- is today's meaning: intervals conditional on every upstream number, per the ensemble's conditioning block whose absence says exactly that. Hashed when passed because a marginalized and a conditional interval are different computations. Implementations must sort the set before hashing so 'a,b' and 'b,a' are one artifact."
+    },
+    {
+      "name": "pulses",
+      "type": "integer",
+      "hashed": true,
+      "description": "Differential (gradientless) reactor only: fit each run's first N forcing pulses (rising edges of the CO channel), with the dead time before the first pulse discarded -- the integrator starts a fixed 5 s buffer before the first edge from a clean surface and nothing before the edge is scored; the window ends at the next edge after the last pulse kept. Absent = the whole record. Refused on the axial bed. Measured on B29 at 186 C (2026-09-29): nine pulses keep the reduced mechanism's constants identifiable at a fraction of the full record's cost."
     }
   ],
   "agent": {
