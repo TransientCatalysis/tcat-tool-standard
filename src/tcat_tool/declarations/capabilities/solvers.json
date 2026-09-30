@@ -64,12 +64,12 @@
       "notes": "Returns CONSTANTS, not a trajectory, so it is an estimation method wearing an integrator's parameter name. Certificate: worst constraint violation at the solution. A HYBRID and load-bearing (fragile 21): it transcribes only the buffered measured window with its initial state pinned from a marching trajectory, because the startup carries ~0.1 ms surface relaxation layers no affordable element grid resolves. Its L-BFGS Hessian option is a constant of the name, not a knob (fragile 22). Lives in the fitter, not the kinetics library."
     },
     {
-      "name": "sdirk2-damped-20x20",
-      "description": "Alexander's two-stage SDIRK (L-stable, stiffly accurate, second order) on the differential reactor at the data grid, each stage the backward-Euler step's own 20 + 20 damped Newton solve; the first step is a backward-Euler step. Lumped and quasi-steady mechanisms supported; equilibrated steps refused.",
+      "name": "sdirk2-damped-20x40",
+      "description": "Alexander's two-stage SDIRK (L-stable, stiffly accurate, second order) on the differential reactor at the data grid, each stage the backward-Euler step's own damped Newton solve (20 projected + 40 polish iterations); the first step is a backward-Euler step, and any step that leaves the simplex or misses the certificate is retaken by backward Euler. Every mechanism kind (plain, lumped, quasi-steady, equilibrated). The gradientless default since 2026-09-29.",
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on B29's measured forcing: 0.08 residual sigma at 50 ms, where backward Euler is off by 0.91 (LESSONS 59), at about twice the cost."
+      "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on B29's measured forcing: 0.08 residual sigma at 50 ms, where backward Euler is off by 0.91 (LESSONS 59), at two to three times the cost. The 40 polish iterations are measured: the second stage starts from an extrapolated point, and 20 left a joint quasi-steady child at 1.25e-4."
     },
     {
       "name": "kvaerno3-diffrax-rtol1e-3",
