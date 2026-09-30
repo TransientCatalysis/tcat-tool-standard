@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.3.0",
+  "contract_version": "0.4.0",
   "name": "tcat-reduce",
   "prefix": "red",
   "summary": "Reduce a mechanism to the parameters its data can support, emitting the reduced mechanism as a new model-spec with its derivation recorded.",

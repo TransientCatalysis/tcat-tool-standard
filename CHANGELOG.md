@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — contract, 2026-09-30
+
+Approved by the PI 2026-09-30 (COLLABORATION section 5). Minor: every change adds a
+name or a parameter. `solvers`: `sdirk2-damped-20x40` (the gradientless default since
+2026-09-29) and `kvaerno3-diffrax-rtol1e-3`. `tcat-fit`: hashed `start_time` / `end_time`
+(replacing the never-released `pulses`). `reduction-methods`: `limit-ladder` (five moves, own-
+direction proposal, reachability; `tcat-reduce`). Every declaration now targets 0.4.0.
+
 ## Unreleased — declarations only, 2026-09-28
 
 Latest (evening): `limit-ladder` has **four moves and no irreversible one**. `irreversible(i)`
@@ -17,8 +25,8 @@ is refitted jointly, warm from the parent by lineage). `tcat-reduce`'s `blocked_
 Later the same day: `limit-ladder`'s entry describes five moves. `qss` (Briggs-Haldane: an
 intermediate's consumers loaded together with the same sign) and `lump` (an equilibrated step's
 K and its consumer's k with opposite signs) are the cross-step limits; both need the data
-standard's schema 0.6.0 structured `rate_law` (its own pull request, awaiting the PI's
-approval as a standards bump). The registry name does not change: the procedure's family is
+standard's schema 0.6.0 structured `rate_law` (its own pull request; approved by the PI
+2026-09-30). The registry name does not change: the procedure's family is
 the same and the source digest already re-hashes the tool.
 
 No version bump, for the 2026-09-20 reason: the runtime never reads these files, so nothing

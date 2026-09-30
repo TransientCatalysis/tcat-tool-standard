@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.3.0",
+  "contract_version": "0.4.0",
   "registry": "reduction-methods",
   "description": "How a model-spec was reduced to produce another model-spec. These names are the ANSWER to a question the estimability machinery cannot answer: estimability HOLDS parameters fixed, so the model keeps every parameter and the held ones bias everything left free by however wrong their priors are; a reduction REMOVES parameters, by evaluating a limit of the parent model that is itself a valid model. The two are complementary and must never be conflated -- one narrows the estimation problem, the other changes what is being estimated. The name is hashed because the reduced mechanism IS the output, and two reductions of one parent by different procedures are different scientific claims that must not collide on an id.",
   "hashed": true,
