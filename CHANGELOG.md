@@ -15,6 +15,11 @@ audit neither holds it to the pinned code nor walks its ancestry (PI: initial gu
 be recorded, not reproduced). `declare.seed_kinds` / `is_seed` recover the role from the
 input's kind; `tcat-diagram`'s lockfile check uses `diagram.evidence_ids`.
 
+`tcat-profile` moves from declared to prototype (2026-10-01), implemented by the new
+[`tcat-profile`](https://github.com/TransientCatalysis/tcat-profile) spoke: a hashed `run`
+parameter (a walk is per run), and its input role accepts `uncertainty-ensemble`, the kind a
+fit actually emits.
+
 ## Unreleased — declarations only, 2026-09-28
 
 Latest (evening): `limit-ladder` has **four moves and no irreversible one**. `irreversible(i)`

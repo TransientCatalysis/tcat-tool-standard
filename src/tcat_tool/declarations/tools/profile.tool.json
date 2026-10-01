@@ -10,8 +10,8 @@
     "roles": [
       {
         "role": "fit",
-        "accepts": "model",
-        "description": "The fit artifact whose constants are walked. Its report supplies the optimum, the held set (walked and held are matched by construction: one `fixed` dict feeds both), the residual's effective sample size, and the parameterisation."
+        "accepts": "uncertainty-ensemble",
+        "description": "The per-temperature fit artifact whose constants are walked. Its report supplies the optimum and the held set (walked and held are matched by construction); its provenance names the specification, data and settings, from which the walk rebuilds the fit's own residual -- and refuses unless that residual reproduces the reported RSS."
       }
     ]
   },
@@ -26,6 +26,12 @@
       "type": "string",
       "hashed": true,
       "description": "Which constants to walk, comma-separated by NAME; default all free. Hashed. Note the distinction this parameter must preserve: constants not walked stay FREE to re-optimise at each pin -- a walk that freezes them is a CONDITIONAL profile, never wider than the true one, and `profile(only=...)` did exactly that until 0.10.x (CLAUDE.md fragile 48d)."
+    },
+    {
+      "name": "run",
+      "type": "string",
+      "hashed": true,
+      "description": "Which run of the fit to walk, by label; required when the fit has more than one. A walk is per run: each run's residual is its own objective, and the shared scale is held on every run but the one it was fitted on."
     },
     {
       "name": "level",
@@ -60,9 +66,15 @@
       "tcat-design"
     ]
   },
-  "status": "declared",
-  "blocked_on": "Wiring `tcat_coox.profile.profile` (the walk, the F-form threshold, the admissibility gate, `best_point`) behind a conforming CLI in a `tcat-profile` spoke that depends on the kinetics library for the residual; the `uncertainty-ensemble` schema already carries `method_family` and `components` for it. Today the walk lives in the CO-oxidation campaign as in-process code and a `Session.profile_cache` pickle, which is the wrong long-term shape because a cache beside the store has no provenance.",
-  "implementations": [],
+  "status": "prototype",
+  "implementations": [
+    {
+      "spoke": "tcat-profile",
+      "repository": "https://github.com/TransientCatalysis/tcat-profile",
+      "status": "conforming",
+      "notes": "Gradientless per-temperature fits. Rebuilds the fit's residual from its provenance (window, dt, censoring, solver) and refuses unless it reproduces the reported RSS; holds the fit's `pinned` set; gates every re-optimisation on the integrator certificate; `restarts` other than 2 is refused (the walk's best-of-two is built in). Writes ensemble.json (method profile_likelihood, approximation profiled, bounds and the three-state classification under identifiability), profile-report.json (the walk), and report.json in tcat-fit's anchor shape carrying the best point, so a moved reference is answered by `tcat-fit --in <profile>`. Refuses joint and axial fits by name."
+    }
+  ],
   "durability_default": "durable",
   "resumable": false,
   "notes": "Cost detail: Minutes to tens of minutes on the differential reactor (17 min for four constants after estimability, 401 min for six before it); hours on the bed. Runs after: tcat-fit. Runs before: tcat-design, whose criterion should be given a target subspace that excludes what the profile found unbounded."
