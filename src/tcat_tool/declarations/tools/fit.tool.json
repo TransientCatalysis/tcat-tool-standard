@@ -22,7 +22,9 @@
       {
         "role": "anchor",
         "accepts": "uncertainty-ensemble",
-        "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains."
+        "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains. A SEED: the anchor is recorded in provenance and must be retrievable, but it is an initial guess, not evidence, so a lockfile audit does not require it, or anything upstream of it, to be reproducible on the pinned toolchain (PI, 2026-10-01).",
+        "seed": true,
+        "optional": true
       },
       {
         "role": "nuisance",

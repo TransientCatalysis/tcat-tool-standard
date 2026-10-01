@@ -8,6 +8,13 @@ name or a parameter. `solvers`: `sdirk2-damped-20x40` (the gradientless default 
 (replacing the never-released `pulses`). `reduction-methods`: `limit-ladder` (five moves, own-
 direction proposal, reachability; `tcat-reduce`). Every declaration now targets 0.4.0.
 
+Added 2026-10-01, same release: an input role may declare `seed: true` (schema), and
+`tcat-fit`'s `anchor` does (and is now marked `optional`, as its description always said). A
+seed is an initial guess: recorded in provenance and required to be present, but a lockfile
+audit neither holds it to the pinned code nor walks its ancestry (PI: initial guesses need to
+be recorded, not reproduced). `declare.seed_kinds` / `is_seed` recover the role from the
+input's kind; `tcat-diagram`'s lockfile check uses `diagram.evidence_ids`.
+
 ## Unreleased — declarations only, 2026-09-28
 
 Latest (evening): `limit-ladder` has **four moves and no irreversible one**. `irreversible(i)`
