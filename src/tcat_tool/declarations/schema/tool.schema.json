@@ -114,6 +114,11 @@
               "optional": {
                 "type": "boolean",
                 "default": false
+              },
+              "seed": {
+                "type": "boolean",
+                "default": false,
+                "description": "The input is an INITIAL GUESS, not evidence: it chooses where the computation starts, and the result is what the computation found from there. A seed must be recorded (it is an input, so it is in the provenance and must be retrievable) but need not be reproducible: a lockfile audit reports it and does not walk its ancestry or hold its code to the pins."
               }
             },
             "additionalProperties": false

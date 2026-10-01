@@ -217,3 +217,37 @@ def check_all() -> list[str]:
                 )
 
     return problems
+
+
+def output_kind(tool_name: str) -> str | None:
+    """The document kind a declared tool emits, or None for an undeclared tool."""
+    try:
+        return tool(tool_name)["output"]["kind"]
+    except DeclarationError:
+        return None
+
+
+def seed_kinds(tool_name: str) -> frozenset[str]:
+    """Document kinds the tool accepts ONLY as a seed -- an initial guess, not evidence.
+
+    An input of such a kind is recorded (provenance names it, and it must be
+    retrievable) but a lockfile audit neither holds it to the pinned code nor walks
+    its ancestry: where a computation STARTED does not need to be reproducible, only
+    recorded (PI, 2026-10-01). A kind the tool also accepts in a non-seed role is
+    not a seed kind, because then the role cannot be read off the kind alone."""
+    try:
+        roles = tool(tool_name)["inputs"].get("roles", [])
+    except DeclarationError:
+        return frozenset()
+    seeded = {r["accepts"] for r in roles if r.get("seed")}
+    plain = {r["accepts"] for r in roles if not r.get("seed")}
+    return frozenset(seeded - plain)
+
+
+def is_seed(consumer_tool: str, input_tool: str | None) -> bool:
+    """Whether an input minted by `input_tool` fills a seed role of `consumer_tool`.
+
+    Provenance records inputs as a flat list, so the role is recovered from the
+    declarations: the input's kind is what its own tool emits."""
+    kind = output_kind(input_tool) if input_tool else None
+    return kind is not None and kind in seed_kinds(consumer_tool)

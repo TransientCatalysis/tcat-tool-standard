@@ -530,6 +530,33 @@ def _identity_of(tool: dict) -> str:
     return _hashed_tool_version(tool)
 
 
+def evidence_ids(inputs_by_id: dict[str, list[str]], tool_by_id: dict[str, str],
+                 roots=None) -> set[str]:
+    """The artifacts a study's results rest on AS EVIDENCE: everything reachable from
+    `roots` (default: every artifact nothing else consumes) along non-seed edges.
+
+    An input filling a SEED role of its consumer (`declare.is_seed`; today only
+    `tcat-fit`'s anchor) is an initial guess: recorded, and required to be present,
+    but neither its code nor its ancestry has to be on the pinned toolchain (PI,
+    2026-10-01). Everything outside the returned set is seed ancestry."""
+    from tcat_tool.declare import is_seed
+
+    if roots is None:
+        consumed = {src for srcs in inputs_by_id.values() for src in srcs}
+        roots = [aid for aid in inputs_by_id if aid not in consumed]
+    seen: set[str] = set()
+    stack = list(roots)
+    while stack:
+        aid = stack.pop()
+        if aid in seen:
+            continue
+        seen.add(aid)
+        for src in inputs_by_id.get(aid, []):
+            if src in inputs_by_id and not is_seed(tool_by_id.get(aid, ""), tool_by_id.get(src)):
+                stack.append(src)
+    return seen
+
+
 def pin_violations(tools_by_id: dict[str, dict], pins: list[dict[str, str]]) -> list[str]:
     """Every artifact whose recorded code is not the code the campaign pins.
 
@@ -630,8 +657,15 @@ def render_campaign_drawio(record: dict[str, Any], store: LocalStore) -> str:
                     "shape=note;whiteSpace=wrap;html=1;fillColor=#EEF6EE;strokeColor=#557755;align=left",
                     820, 16, w=380, h=28 + 16 * len(pins),
                     attributes={"lockfile": "campaign", "pins": json.dumps(pins, sort_keys=True)})
-        for line in pin_violations({aid: n.tool for aid, n in nodes.items() if not n.missing}, pins):
+        live = {aid: n for aid, n in nodes.items() if not n.missing}
+        evidence = evidence_ids({aid: list(n.inputs) for aid, n in live.items()},
+                                {aid: n.tool.get("name", "") for aid, n in live.items()})
+        for line in pin_violations({aid: n.tool for aid, n in live.items() if aid in evidence}, pins):
             print(f"tcat-diagram: lockfile: {line}", file=sys.stderr)
+        seeds = sorted(set(live) - evidence)
+        if seeds:
+            print(f"tcat-diagram: lockfile: {len(seeds)} seed artifact(s) and their ancestry, "
+                  f"recorded and not audited against the pins: {seeds}", file=sys.stderr)
 
     external = [m for m in record.get("artifacts", [])
                 if m.get("kind") == "external"]
@@ -915,9 +949,11 @@ def check(path: Path, store: LocalStore) -> list[str]:
     # here by name even when every block still agrees with its own record.
     pins = json.loads(meta.get("pins") or "[]")
     if pins:
-        stored_tools = {aid: (store.provenance(aid).get("tool") or {})
-                        for aid, node in nodes.items()
-                        if not node.missing and store.exists(aid)}
+        stored = {aid: store.provenance(aid) for aid, node in nodes.items()
+                  if not node.missing and store.exists(aid)}
+        evidence = evidence_ids({aid: list(r.get("inputs") or []) for aid, r in stored.items()},
+                                {aid: (r.get("tool") or {}).get("name", "") for aid, r in stored.items()})
+        stored_tools = {aid: (r.get("tool") or {}) for aid, r in stored.items() if aid in evidence}
         problems += [f"lockfile: {line}" for line in pin_violations(stored_tools, pins)]
     return problems
 

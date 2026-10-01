@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.3.0",
+  "contract_version": "0.4.0",
   "registry": "thermochemistry",
   "description": "Sources of reference thermochemical data, and the finite-temperature form used to correct them. A mechanism may declare a step's reverse constant to be fixed by thermodynamic closure rather than fitted; computing that constant needs dG(T) = dH(T) - T dS(T) for the step, and WHICH source supplied each part changes the number. So the source is a hashed name, exactly like a sensor model or a design criterion.\n\nTWO SOURCES ARE ALWAYS NEEDED, not one. A reference network gives enthalpies of formation at a reference temperature; it does not give absolute entropies and does not give heat capacities, so it cannot on its own produce dG at a reaction temperature. The temperature dependence and the entropy come from a parameterisation -- Shomate, NASA, or a table. An entry from each group is required to close anything.\n\nThe registry holds SOURCES and FUNCTIONAL FORMS, never the numbers themselves. Species data belongs in a reference artifact with its own id and its own uncertainties, for the same reason a cracking pattern does: it is revised independently of everything that cites it.",
   "hashed": true,

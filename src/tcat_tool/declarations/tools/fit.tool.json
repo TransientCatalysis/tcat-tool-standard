@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.3.0",
+  "contract_version": "0.4.0",
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
@@ -22,7 +22,9 @@
       {
         "role": "anchor",
         "accepts": "uncertainty-ensemble",
-        "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains."
+        "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains. A SEED: the anchor is recorded in provenance and must be retrievable, but it is an initial guess, not evidence, so a lockfile audit does not require it, or anything upstream of it, to be reproducible on the pinned toolchain (PI, 2026-10-01).",
+        "seed": true,
+        "optional": true
       },
       {
         "role": "nuisance",
@@ -97,7 +99,7 @@
       "type": "enum",
       "default": "best",
       "hashed": true,
-      "description": "arrhenius-detailed-balance fits only: which deterministic warm-start family to run -- 'best' (both, keep the lower residual), 'anchored', or 'physical-scale'. Hashed because it selects the BASIN: on a ridged landscape the families converge to different local optima (anchored to interior/textbook thermochemistry, physical-scale to a better-fitting bound-pinned corner), and which basin an artifact reports must be readable from its id. Each family always gets multistart/2 jittered starts, so a single-family artifact reproduces the corresponding attempt of a 'best' run exactly."
+      "description": "Joint (thermodynamically consistent) fits only, either parameterisation: which deterministic warm-start family to run -- 'best' (both, keep the lower residual), 'anchored', or 'physical-scale'. 'anchored' keeps a fit seeded from an anchor in the anchor's basin; 'best' can leave it (measured 2026-09-30: the physical-scale family won and landed on a bound-pinned corner). Hashed because it selects the BASIN: on a ridged landscape the families converge to different local optima (anchored to interior/textbook thermochemistry, physical-scale to a better-fitting bound-pinned corner), and which basin an artifact reports must be readable from its id. Each family always gets multistart/2 jittered starts, so a single-family artifact reproduces the corresponding attempt of a 'best' run exactly."
     },
     {
       "name": "weighting",
@@ -115,6 +117,18 @@
       "type": "string",
       "hashed": true,
       "description": "DRAFT (2026-08): axial-reworked branch. Comma-separated, SORTED-canonical set of nuisance quantities to marginalize the reported intervals over (method laplace_marginalized), e.g. 'bed_geometry,calibration,feed'. Absence -- and the explicit spelling 'none', which implementations must canonicalise away rather than hash -- is today's meaning: intervals conditional on every upstream number, per the ensemble's conditioning block whose absence says exactly that. Hashed when passed because a marginalized and a conditional interval are different computations. Implementations must sort the set before hashing so 'a,b' and 'b,a' are one artifact."
+    },
+    {
+      "name": "start_time",
+      "type": "number",
+      "hashed": true,
+      "description": "Differential (gradientless) reactor only: the first scored time, in seconds of the record's own clock. The integrator starts a fixed 5 s buffer earlier (or at the record's start) from a clean surface, so the initial condition has washed out by the first scored stamp; nothing before start_time is scored. Absent = the record's start. Refused on the axial bed. Placing it just before the first forcing pulse discards the steady dead time, which carries no information about the constants (measured on B29, 2026-09-29)."
+    },
+    {
+      "name": "end_time",
+      "type": "number",
+      "hashed": true,
+      "description": "Differential (gradientless) reactor only: the last scored time, in seconds of the record's clock; the integration ends there. Absent = the record's end. Refused on the axial bed."
     }
   ],
   "agent": {

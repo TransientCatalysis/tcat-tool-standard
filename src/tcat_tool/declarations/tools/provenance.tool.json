@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.3.0",
+  "contract_version": "0.4.0",
   "name": "tcat-provenance",
   "prefix": "prov",
   "summary": "Print an artifact's provenance chain back to raw, or list what a revision would invalidate.",

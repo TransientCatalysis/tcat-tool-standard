@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.4.0 — contract, 2026-09-30
+
+Approved by the PI 2026-09-30 (COLLABORATION section 5). Minor: every change adds a
+name or a parameter. `solvers`: `sdirk2-damped-20x40` (the gradientless default since
+2026-09-29) and `kvaerno3-diffrax-rtol1e-3`. `tcat-fit`: hashed `start_time` / `end_time`
+(replacing the never-released `pulses`). `reduction-methods`: `limit-ladder` (five moves, own-
+direction proposal, reachability; `tcat-reduce`). Every declaration now targets 0.4.0.
+
+Added 2026-10-01, same release: an input role may declare `seed: true` (schema), and
+`tcat-fit`'s `anchor` does (and is now marked `optional`, as its description always said). A
+seed is an initial guess: recorded in provenance and required to be present, but a lockfile
+audit neither holds it to the pinned code nor walks its ancestry (PI: initial guesses need to
+be recorded, not reproduced). `declare.seed_kinds` / `is_seed` recover the role from the
+input's kind; `tcat-diagram`'s lockfile check uses `diagram.evidence_ids`.
+
+`tcat-profile` moves from declared to prototype (2026-10-01), implemented by the new
+[`tcat-profile`](https://github.com/TransientCatalysis/tcat-profile) spoke: a hashed `run`
+parameter (a walk is per run), and its input role accepts `uncertainty-ensemble`, the kind a
+fit actually emits.
+
+## Unreleased — declarations only, 2026-09-28
+
+Latest (evening): `limit-ladder` has **four moves and no irreversible one**. `irreversible(i)`
+(k_-i -> 0) was removed rather than made opt-in: it sets one K_i -> inf and breaks the cycle
+constraint thermodynamic closure enforces, and an unconstrained per-temperature fit cannot
+see the violation. Three extensions recorded in the same entry: the Briggs-Haldane `qss`
+takes a REVERSIBLE consumer (the merged step's reverse is k_-p k_-j / k_j, detailed balance on
+the numerator, so no irreversibility is assumed); `equilibrate` acts on a closure-constrained
+step (K derived, `constraint.equilibrated: true`, only the forward goes); and the same moves
+act on a JOINT thermodynamic fit in the physical parameter space (an equilibrated step drops
+its (prefactor, barrier) pair with nothing added; a Q carries an (dH_Q, dS_Q) pair; the child
+is refitted jointly, warm from the parent by lineage). `tcat-reduce`'s `blocked_on` shrinks to
+`mbam` and the bed. Text only; no version bump.
+
+Later the same day: `limit-ladder`'s entry describes five moves. `qss` (Briggs-Haldane: an
+intermediate's consumers loaded together with the same sign) and `lump` (an equilibrated step's
+K and its consumer's k with opposite signs) are the cross-step limits; both need the data
+standard's schema 0.6.0 structured `rate_law` (its own pull request; approved by the PI
+2026-09-30). The registry name does not change: the procedure's family is
+the same and the source digest already re-hashes the tool.
+
+No version bump, for the 2026-09-20 reason: the runtime never reads these files, so nothing
+minted before this commit changes identity.
+
+- **`reduction-methods` gains `limit-ladder`** (status `prototype`, implemented by
+  [`tcat-reduce`](https://github.com/TransientCatalysis/tcat-reduce), conformance checked
+  2026-09-28, 18/18). Boundary limits proposed from the fit's flat directions -- k_i and k_-i
+  loaded together: quasi-EQUILIBRATE the step (one free `K{i}` in place of two; species pooling
+  when the step joins two adsorbates); k_-i alone: make it IRREVERSIBLE; k_j alone on an
+  irreversible consumer of a one-producer intermediate: MERGE the two steps -- each refitted
+  warm from the parent's optimum and gated by the F-form likelihood ratio at the effective
+  sample size (Maiwald et al. 2016's classification; Transtrum & Qiu's limit property; Radulescu
+  et al.'s pooling). No geodesic and no second derivatives, which is why it runs today and
+  `mbam` does not. The level, candidate cap and scoring multistart are constants of the name.
+- **`tcat-reduce`: `declared` -> `prototype`**, `tcat-reduce` registered under `implementations`
+  with four stages. `step_tolerance`'s description now says a non-geodesic method REFUSES it
+  rather than hashing a value it ignores (fragile 47); the output description names the
+  evidence each method records; `blocked_on` lists what remains (mbam, the bed, joint fits,
+  closure beside an equilibrated step), each with its follow-up.
+- Two facts recorded here because the declarations cannot carry them. `equilibrated` in the
+  model-spec schema was parsed by `tcat-kinetics` but integrated FORWARD-ONLY until this date;
+  it is now an index-1 DAE inside the gradientless backward-Euler step under the same solver
+  name, with both goldens bit-identical for specs without such steps, and every other integrator
+  refuses by step name. And the first measured reduction (the eight-constant CO-oxidation fit's
+  flattest direction, `k_3` with `k4`) was REJECTED at a residual ratio of 16 against a
+  threshold of 1.006: a direction spanning two steps is read step by step, and the refit says
+  what the reading costs, which is the gate working rather than failing.
+
 ## 0.3.0 -- the IR chain arrives, 2026-09-22
 
 **Contract minor bump**, because the surface a caller can invoke grew (COLLABORATION.md section 5):

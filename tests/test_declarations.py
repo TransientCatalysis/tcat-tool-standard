@@ -365,3 +365,21 @@ def test_pipeline_direction_is_expressed_unambiguously():
     assert "tcat-design" in fit["runs_before"]
     for name in ALL_TOOLS:
         assert "typical_pipeline" not in (tool(name).get("agent") or {})
+
+
+def test_a_seed_role_is_optional_and_its_kind_is_never_also_evidence_for_that_tool():
+    """A seed (an initial guess) is exempt from the lockfile audit, and the role is
+    recovered from the input's KIND because provenance lists inputs flat. So a seed
+    must be optional, and a kind a tool takes as a seed must not also be a kind it
+    takes as evidence -- otherwise the audit could not tell the two apart."""
+    from tcat_tool.declare import seed_kinds, tools
+
+    for name, decl in tools().items():
+        roles = decl["inputs"].get("roles", [])
+        for role in roles:
+            if role.get("seed"):
+                assert role.get("optional"), f"{name}: seed role {role['role']!r} must be optional"
+        plain = {r["accepts"] for r in roles if not r.get("seed")}
+        assert not (seed_kinds(name) & plain), name
+    assert seed_kinds("tcat-fit") == {"uncertainty-ensemble"}
+    assert seed_kinds("tcat-reduce") == frozenset(), "a reduction reads a fit as EVIDENCE"

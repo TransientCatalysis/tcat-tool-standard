@@ -776,3 +776,15 @@ def test_replay_tells_a_changed_identity_from_a_hash_completeness_hole(diamond, 
     # existing tests' stand-ins do not answer --version in the contract's form).
     problems = diagram.execute_replay(prereq, commands, store)
     assert problems and "no longer describes" in problems[0]
+
+
+def test_the_lockfile_audit_stops_at_a_seed_and_walks_everything_else():
+    """An anchor's ancestry is recorded, not audited (PI, 2026-10-01): the evidence
+    set reaches the concentration but neither the seed fit nor what it rests on."""
+    inputs = {"fit-now": ["spec-a", "conc-a", "fit-seed"], "fit-seed": ["conc-old"],
+              "spec-a": [], "conc-a": [], "conc-old": []}
+    tools = {"fit-now": "tcat-fit", "fit-seed": "tcat-fit", "spec-a": "tcat-spec",
+             "conc-a": "tcat-calibrate", "conc-old": "tcat-calibrate"}
+    assert diagram.evidence_ids(inputs, tools) == {"fit-now", "spec-a", "conc-a"}
+    tools["fit-now"] = "tcat-reduce"           # the same input as EVIDENCE is walked
+    assert diagram.evidence_ids(inputs, tools) == set(inputs)
