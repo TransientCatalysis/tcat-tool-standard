@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.4.0",
+  "contract_version": "0.5.0",
   "registry": "solvers",
   "description": "The accepted values of a fitting tool's hashed `solver` parameter: the integrator that evaluates the forward model inside the objective, and -- for one entry -- an estimation method that replaces marching altogether. Every name here is hashed into artifact ids, which is why it is registry data: two spokes minting one name for different procedures would collide on a single id with no error anywhere (PROMOTION.md, capability names). Until 2026-09-08 these names were validated in code against a dictionary in the spoke and appeared in no registry, which fragile 12 forbids.",
   "hashed": true,

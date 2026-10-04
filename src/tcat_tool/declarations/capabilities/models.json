@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.4.0",
+  "contract_version": "0.5.0",
   "registry": "models",
   "description": "The graded tool palette, from purely data-driven to fully physics-based. The premise of the GT thrust is that no single model class answers every question, so the agent holds a palette and picks the cheapest representation that still generalises. A prediction objective pulls toward the data-driven end; a mechanism objective pulls toward the physics-based end. Carrying both is what lets one pipeline serve both and expose the trade-off explicitly rather than hiding it in a modelling choice nobody revisits.",
   "hashed": true,

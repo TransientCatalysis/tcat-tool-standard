@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.4.0",
+  "contract_version": "0.5.0",
   "name": "tcat-spec",
   "prefix": "spec",
   "summary": "Register a model specification -- a mechanism, an architecture, a term library -- as an artifact.",
