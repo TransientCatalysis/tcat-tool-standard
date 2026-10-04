@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — contract, 2026-10-04
+
+Approved by the PI 2026-10-04 (COLLABORATION section 5). Minor: one accepted value added.
+`sensor-models`: `ms-relative-closure`, an internal-standard MS chain (relative response
+factors, closure normalisation), for PSU's 2026 MASsoft runs, which log no analyser pressure.
+Every declaration now targets 0.5.0. `tcat-calibrate-ms` implements it, and now dispatches
+on `sensor_model` instead of hashing it unread.
+
 ## 0.4.0 — contract, 2026-09-30
 
 Approved by the PI 2026-09-30 (COLLABORATION section 5). Minor: every change adds a
