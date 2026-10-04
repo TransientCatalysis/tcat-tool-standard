@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — awaiting PI approval (COLLABORATION section 5), 2026-10-04
+## Unreleased — approved by the PI 2026-10-04 (COLLABORATION section 5)
 
 `sensor-models`: `ms-relative-closure`, an internal-standard MS chain (relative response
 factors, closure normalisation), for PSU's 2026 MASsoft runs, which log no analyser pressure.
