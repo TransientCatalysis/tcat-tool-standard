@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — SDK, not contract
+
+`provenance.build_record` fills `environment.packages` on durable records: every
+installed distribution with a module imported in the minting process, by version
+(`provenance.loaded_packages`). The field has been in every provenance schema since
+0.1.0 and was never populated. Recorded, not hashed, so no artifact id moves: identity
+covers our source, and a jax or scipy release could otherwise change a number under an
+unchanged id with nothing in the record to say so.
+
 ## 0.5.0 — contract, 2026-10-04
 
 Approved by the PI 2026-10-04 (COLLABORATION section 5). Minor: one accepted value added.
