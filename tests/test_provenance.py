@@ -75,6 +75,24 @@ def test_environment_is_optional_and_off_by_default():
     assert rich["environment"]["python"]
 
 
+def test_a_durable_record_names_the_library_versions_that_ran(tmp_path):
+    """A jax or scipy release can move a number under an unchanged artifact id,
+    because identity hashes our source and not theirs; the record is how a
+    disputed number is traced to the library that moved."""
+    from importlib import metadata
+
+    import jsonschema  # noqa: F401 -- imported, so it ran in this process
+
+    record = prov.build_record(tool_version="0.0.0",
+        artifact_id="fit-x-2026-08-20-abc123", tool_name="tcat-fit",
+        inputs=[], parameters={}, durability="durable", include_environment=True,
+    )
+    packages = record["environment"]["packages"]
+    assert packages["jsonschema"] == metadata.version("jsonschema")
+    assert all(isinstance(v, str) and v for v in packages.values())
+    prov.write_record(record, tmp_path)  # validates against the schema first
+
+
 def test_an_invalid_record_is_never_written(tmp_path):
     """Validation happens before writing, so a bad record cannot reach the store."""
     bad = {"artifact_id": "fit-x-2026-08-20-abc123"}  # missing everything else

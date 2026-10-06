@@ -34,6 +34,36 @@ PROVENANCE_FILENAME = "provenance.json"
 DEFAULT_AUTONOMY_LEVEL = "A1"
 
 
+def loaded_packages() -> dict[str, str]:
+    """Each installed distribution with a module imported in THIS process, by version.
+
+    Recorded, never hashed. A tool's identity is a digest of its own source and the
+    tcat-* libraries it declares, so a jax or scipy release can change a number
+    under an unchanged artifact id (fragile 2's failure, from outside the tree):
+    CI and a fresh install take the newest release, because nothing caps the
+    floors. Hashing these versions would instead re-mint every artifact on every
+    upgrade and break the cross-institution id match (two sites a patch release
+    apart would never agree), so the record is where they go: a disputed number
+    can be traced to the library that moved.
+
+    Read from ``sys.modules`` at record time rather than from the declared
+    dependency tree, because the question is what RAN, and an optional extra that
+    was installed but never imported did not compute anything.
+    """
+    from importlib import metadata
+
+    owners = metadata.packages_distributions()
+    imported = {name.partition(".")[0] for name in list(sys.modules)}
+    found: dict[str, str] = {}
+    for module in imported:
+        for dist in owners.get(module, ()):
+            try:
+                found[dist] = metadata.version(dist)
+            except metadata.PackageNotFoundError:
+                continue
+    return dict(sorted(found.items(), key=lambda item: item[0].lower()))
+
+
 def utc_now() -> str:
     """Current instant, ISO 8601, UTC, seconds precision."""
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -117,6 +147,7 @@ def build_record(
         record["environment"] = {
             "python": sys.version.split()[0],
             "platform": platform.platform(),
+            "packages": loaded_packages(),
         }
     return record
 
