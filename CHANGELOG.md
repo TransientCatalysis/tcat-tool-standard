@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — approved by the PI 2026-10-08 (COLLABORATION section 5)
+
+`protocols`: `custom`, for data standard schema 0.8.0's custom protocol (a perturbation no
+named protocol describes: a potential step or sweep, impedance, a cooling profile). Its design
+space is the programmed schedule of each driven input. Minor: it adds an accepted value to a
+hashed registry, so the release that carries it bumps the contract to 0.6.0 -- together with
+whatever else is pending for 0.6.0 (tool-standard#14), in one bump.
+
 ## Unreleased — scaffold only
 
 The tool skeleton's `conform.yml` explains the outside-the-org case: a spoke in a personal
