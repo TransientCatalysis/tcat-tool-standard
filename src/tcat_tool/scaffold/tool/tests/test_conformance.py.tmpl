@@ -10,14 +10,26 @@ Run it in CI as a required check, or "conforms" is a claim rather than a fact.
 
 from __future__ import annotations
 
+import json
 import shutil
+from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.conformance
 
 COMMAND = "tcat-fit-example"
+#: The hub declaration this tool implements -- or None for a tool declared
+#: LOCALLY, in declarations/<command>.tool.json, which is the usual case outside
+#: the collaboration: the hub declares the shared tools, and yours is yours.
 DECLARED_AS = "tcat-fit"
+LOCAL_DECLARATION = Path(__file__).resolve().parents[1] / "declarations" / f"{COMMAND}.tool.json"
+
+
+def _local() -> dict | None:
+    if DECLARED_AS is not None:
+        return None
+    return json.loads(LOCAL_DECLARATION.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -26,7 +38,7 @@ def report():
         pytest.skip(f"{COMMAND} is not installed; run `pip install -e .` first")
     from tcat_tool.conform import conform
 
-    return conform(COMMAND, declared_as=DECLARED_AS)
+    return conform(COMMAND, declared_as=DECLARED_AS, declaration=_local())
 
 
 def test_the_tool_conforms(report):
@@ -65,9 +77,14 @@ def test_dry_run_does_no_work(report):
 def test_the_declaration_we_implement_exists():
     """A spoke building against a declaration that does not exist is building
     against nothing."""
-    from tcat_tool.declare import tool
+    from tcat_tool.declare import tool, validate_declaration
 
-    assert tool(DECLARED_AS)["name"] == DECLARED_AS
+    if DECLARED_AS is None:
+        doc = _local()
+        assert doc["name"] == COMMAND
+        assert not validate_declaration(doc), validate_declaration(doc)
+    else:
+        assert tool(DECLARED_AS)["name"] == DECLARED_AS
 
 
 def test_our_hashed_parameters_match_the_declaration():
@@ -78,7 +95,10 @@ def test_our_hashed_parameters_match_the_declaration():
 
     from tcat_spoke_example.tool import TOOL
 
-    declared = set(hashed_parameters(DECLARED_AS))
+    if DECLARED_AS is None:
+        declared = {p["name"] for p in _local()["parameters"] if p["hashed"]}
+    else:
+        declared = set(hashed_parameters(DECLARED_AS))
     # What this implementation actually folds in, per its own hashed_parameters().
     import argparse
 
@@ -86,7 +106,10 @@ def test_our_hashed_parameters_match_the_declaration():
     args = parser.parse_args(["--in", "conc-x-2026-01-01-abcdef", "--dry-run"])
     implemented = set(TOOL.hashed_parameters(args, {}))
 
-    missing = (declared & {"model", "method", "solver", "rtol"}) - implemented
+    # A hub declaration may hash parameters this implementation does not offer
+    # yet; a local declaration describes THIS tool, so all of it is checked.
+    checked = declared if DECLARED_AS is None else declared & {"model", "method", "solver", "rtol"}
+    missing = checked - implemented
     assert not missing, (
         f"the declaration says these are hashed but this tool does not hash them: "
         f"{sorted(missing)}"

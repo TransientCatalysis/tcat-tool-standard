@@ -94,7 +94,12 @@ half that matters.
 
 ## 5. Check yourself against the contract
 
+Two cases, and `tcat-spoke init` set this spoke up for one of them (it asked):
+
 ```bash
+# a tool of your OWN -- the usual case outside the collaboration, or for a new method:
+tcat-conform <your-command> --declaration declarations/<your-command>.tool.json
+# a second implementation of a tool the hub declares:
 tcat-conform <your-command> --as tcat-fit
 ```
 
@@ -102,9 +107,15 @@ Black-box: it runs your command and inspects the behaviour, never imports it. So
 a Rust or MATLAB tool is checked exactly the same way, and "conforms" is a fact
 rather than a claim.
 
-**Name your command `tcat-fit-<yourspoke>`, not `tcat-fit`.** Two installed
-spokes would fight over the bare name and which one won would depend on install
-order.
+**Your own tool** is declared in `declarations/<your-command>.tool.json`, in the
+hub's format, in YOUR repository: edit it as the tool grows (the tests hold the
+two in step). Its name starts with `tcat-` and must not be a hub tool's name.
+Outside the collaboration that file never goes to the hub
+(`tcat-campaign-standard/OUTSIDE-USE.md`).
+
+**A second implementation of a hub tool** is named `tcat-fit-<yourspoke>`, not
+`tcat-fit`: two installed spokes would fight over the bare name and which one won
+would depend on install order.
 
 ---
 
