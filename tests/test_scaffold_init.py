@@ -86,6 +86,9 @@ def test_a_tool_of_ones_own_is_named_for_itself_and_checked_against_its_local_de
     assert "tcat-conform tcat-echem-fit --declaration declarations/tcat-echem-fit.tool.json" in ci
     assert "--as tcat-fit" not in ci
     assert "[SPOKE NAME]" not in (root / "src" / "tcat_echem_fit" / "__init__.py").read_text()
+    assert 'spoke="tcat-echem-fit"' in (root / "src" / "tcat_echem_fit" / "tool.py").read_text()
+    here = (root / "START-HERE.md").read_text()
+    assert "--as <hub-tool>" in here, "init must not rewrite the other case's example"
 
 
 def test_a_competing_implementation_of_a_hub_tool_carries_no_local_declaration(tmp_path):

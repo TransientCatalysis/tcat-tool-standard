@@ -100,7 +100,7 @@ Two cases, and `tcat-spoke init` set this spoke up for one of them (it asked):
 # a tool of your OWN -- the usual case outside the collaboration, or for a new method:
 tcat-conform <your-command> --declaration declarations/<your-command>.tool.json
 # a second implementation of a tool the hub declares:
-tcat-conform <your-command> --as tcat-fit
+tcat-conform <your-command> --as <hub-tool>        # e.g. the hub's tcat-fit
 ```
 
 Black-box: it runs your command and inspects the behaviour, never imports it. So
@@ -134,6 +134,10 @@ is reviewable.
 ---
 
 ## Then what
+
+Outside the collaboration, the next step is your campaign
+(`tcat-campaign-standard/OUTSIDE-USE.md`, section 5); the items below are for spokes that
+connect to the hub.
 
 - `SPOKE-SETUP.md` is the full checklist, including declaring yourself in the hub
   so `tcat-tools` shows your spoke and nobody duplicates it.
