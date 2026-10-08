@@ -54,6 +54,40 @@
       "default": 100,
       "hashed": true,
       "description": "Grid or search budget. Hashed because it bounds the answer."
+    },
+    {
+      "name": "bounds",
+      "type": "string",
+      "default": "prototype-2026-08-25",
+      "hashed": true,
+      "description": "Which design-bounds table the candidates are enumerated inside, by NAME: `prototype-2026-08-25` (inferred from the envelope of PSU's 2025 runs) or `rioux-2026-10-08` (the rig as PSU described it on 2026-10-08: two premixed streams each movable by half, the 1 s valve floor, a furnace of 25-500 C, response constraints on each candidate's predicted product trace -- the MS floor and the isothermal conversion rule -- and a wall-clock schedule). Hashed by name so that designs under different rig envelopes stay distinguishable; a table is added, never edited. The table itself is written into the design report."
+    },
+    {
+      "name": "seed",
+      "type": "integer",
+      "default": 1,
+      "hashed": true,
+      "description": "LFSR seed proposed for every candidate. Hashed: it is part of the protocol proposed."
+    },
+    {
+      "name": "dt",
+      "type": "number",
+      "default": 0.05,
+      "hashed": true,
+      "description": "Integration timestep for candidate simulation, seconds. Hashed: it sets the predicted trace every criterion scores."
+    },
+    {
+      "name": "rig_temperature_K",
+      "type": "number",
+      "hashed": true,
+      "description": "The rig's CURRENT temperature, optional. With it the ranking is information per wall-clock hour -- the log of the gain over the ramp from this temperature (heating and cooling at the table's rates, sublinear in the jump), the run and the refit -- and the recommendation is one next run; without it the ranking is by gain alone and the schedule is still reported beside every candidate. Hashed because it changes the ranking; absent it is canonicalised away."
+    },
+    {
+      "name": "design_budget_s",
+      "type": "number",
+      "default": 900,
+      "hashed": false,
+      "description": "Wall-clock ceiling on scoring. NOT hashed, deliberately: it makes scoring REFUSE rather than truncate, so a run either produces the whole design or nothing, and two budgets that both complete produce byte-identical output. Hashing it would split one result across as many ids as people had patience."
     }
   ],
   "agent": {
@@ -76,13 +110,13 @@
       "spoke": "tcat-design",
       "repository": "https://github.com/TransientCatalysis/tcat-design",
       "status": "conforming",
-      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Two bounds tables by name (`bounds`): the inferred prototype and, since 2026-10-08, the rig as PSU described it (`rioux-2026-10-08`, Dataerai experimental_data/PSU/RIG.md), under which each candidate's predicted CO2 plateau is held to the MS floor and its plateau conversion to the ~10% isothermal rule BEFORE the Jacobian is spent, the temperature grid is cut from the window a reference waveform satisfies (bisection, bracketed by the gas thermochemistry tables), the design variables are the two stream flows (compositions and total flow derive; the O2 fraction dips while the pulse is open), and with `rig_temperature_K` the ranking is information per wall-clock hour. `n_candidates` thins the grid by an even stride, never its head. An unknown parameter is refused; a request to sample a subset of masses is refused by name, since no calibration can consume one (tcat-calibrate-ms#8). `criterion=max-discrimination` runs on the prototype grid only. The posterior is read from the fit's report (`posterior.py`), so tcat-fit is not in this tool's identity. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2).",
       "language": "python",
       "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
       "uses_sdk": true,
       "conformance": {
         "command": "tcat-design",
-        "checked": "2026-09-09"
+        "checked": "2026-10-08"
       },
       "stages": [
         {
@@ -92,11 +126,13 @@
         },
         {
           "name": "candidate grid",
-          "module": "tcat_kinetics/waveform.py",
-          "summary": "LFSR candidates synthesized within the declared reactor bounds, smoothed by the measured inlet mixing lag.",
+          "module": "tcat_design/rig.py + tcat_kinetics/waveform.py",
+          "summary": "Candidates enumerated inside the named bounds table (two stream flows under the rig table), synthesized by the kinetics library and smoothed by the measured inlet mixing lag; under the rig table each is admitted on its predicted trace and carries a schedule.",
           "hashed_choices": [
+            "bounds",
             "n_candidates",
-            "seed"
+            "seed",
+            "rig_temperature_K"
           ]
         },
         {

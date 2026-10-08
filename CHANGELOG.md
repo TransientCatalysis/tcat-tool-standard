@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — contract, owed as 0.6.0 (PI approval pending)
+
+`tcat-design` (tcat-tool-standard#14): the declaration now lists what the implementing
+spoke has hashed since Stage 2 and what it added on 2026-10-08. Hashed: `bounds` (a named
+design-bounds table; new accepted value `rioux-2026-10-08`, the rig as PSU described it),
+`seed`, `dt`, and the new `rig_temperature_K` (the rig's current temperature; with it the
+ranking is information per wall-clock hour). Unhashed by design and now declared as such:
+`design_budget_s`. Minor per COLLABORATION section 5 (a new hashed parameter and a new
+accepted value). Whoever releases 0.6.0 folds the `protocols: custom` entry (PR #15) in with
+this one and makes the single bump.
+
 ## Unreleased — scaffold only
 
 The tool skeleton's `conform.yml` explains the outside-the-org case: a spoke in a personal
