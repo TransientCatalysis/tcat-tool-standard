@@ -41,6 +41,10 @@ jobs:
         # which is the whole point -- the person creating a spoke is exactly the
         # person who will not have org-admin rights.
         #
+        # A spoke OUTSIDE the org (a personal account: `tcat-spoke init --owner`)
+        # gets no org secrets. It needs a REPOSITORY secret of the same name: a
+        # classic PAT (`repo` scope) from an account that can read the org.
+        #
         # When the hub goes public this whole dance collapses to a plain pip
         # install and the secret can be deleted.
         env:
@@ -65,8 +69,10 @@ jobs:
             if [ -z "${HUB_TOKEN:-}" ]; then
               echo "::error::could not install tcat-tool-standard. It is private, and no"
               echo "::error::TCAT_HUB_TOKEN secret is available to this repository."
-              echo "::error::An org admin needs to add it as an ORGANIZATION secret,"
-              echo "::error::or the hub needs to be public. See COLLABORATION.md."
+              echo "::error::Inside the org, an org admin adds it as an ORGANIZATION secret."
+              echo "::error::Outside the org (${GITHUB_REPOSITORY_OWNER}), add a REPOSITORY"
+              echo "::error::secret TCAT_HUB_TOKEN: a classic PAT from an account that can"
+              echo "::error::read the org. See COLLABORATION.md."
             else
               echo "::error::could not install tcat-tool-standard. TCAT_HUB_TOKEN IS set,"
               echo "::error::so this is NOT an access problem -- read the pip output"

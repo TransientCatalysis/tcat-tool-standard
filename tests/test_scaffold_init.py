@@ -45,3 +45,20 @@ def test_the_skeleton_is_not_an_implementation_of_the_hub():
     root = scaffold_dir()
     assert not list(root.rglob("*.py")), "skeleton Python must be stored as .tmpl"
     assert any("Tool(" in p.read_text(encoding="utf-8") for p in root.rglob("*.tmpl")), "the skeleton does define a Tool -- as a template"
+
+
+def test_a_tool_spoke_in_a_personal_account_is_its_owners(tmp_path):
+    """A new-domain tool written in a student's own account: copyright and url are
+    theirs, the hub links and the CI install still point at the org."""
+    root = tmp_path / "pbe-fit"
+    rc = tcat_spoke(["init", str(root), "--kind", "tool", "--owner", "jdoe", "--answers",
+                     _answers(tmp_path, spoke_id="pbe-fit", kind="analysis", name="Population-balance fits")])
+    assert rc == 0
+    licence = (root / "LICENSE").read_text()
+    assert "TransientCatalysis collaboration" not in licence and "A Maintainer" in licence
+    pyproject = (root / "pyproject.toml").read_text()
+    assert "https://github.com/jdoe/pbe-fit" in pyproject
+    assert "github.com/TransientCatalysis/tcat-tool-standard" in pyproject
+    assert 'repository-code: "https://github.com/jdoe/pbe-fit"' in (root / "CITATION.cff").read_text()
+    conform = (root / ".github" / "workflows" / "conform.yml").read_text()
+    assert "github.com/TransientCatalysis/tcat-tool-standard" in conform and "REPOSITORY" in conform

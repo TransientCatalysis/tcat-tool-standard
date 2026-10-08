@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — scaffold only
+
+The tool skeleton's `conform.yml` explains the outside-the-org case: a spoke in a personal
+account (`tcat-spoke init --kind tool --owner`) needs a REPOSITORY secret `TCAT_HUB_TOKEN`,
+and the missing-token error says so. No source change; no identity moves.
+
 ## Unreleased — SDK, not contract
 
 `provenance.build_record` fills `environment.packages` on durable records: every
