@@ -34,7 +34,7 @@ from typing import Any, Sequence
 
 from tcat_data.ids import is_valid_artifact_id
 
-from .declare import CONTRACT_VERSION, DeclarationError, tool
+from .declare import CONTRACT_VERSION, DeclarationError, tool, tools, validate_declaration
 
 #: Long enough for a real tool to start up and compute an id; short enough that a
 #: command waiting on stdin fails fast rather than hanging a CI job.
@@ -139,15 +139,36 @@ def _dry_run_argv(command: str, declaration: dict[str, Any], store: Path,
     return argv
 
 
-def conform(command: str, declared_as: str | None = None) -> Report:
-    """Run the conformance suite against ``command``."""
-    name = declared_as or Path(command).name
-    try:
-        declaration = tool(name)
-    except DeclarationError as exc:
+def conform(command: str, declared_as: str | None = None,
+            declaration: dict[str, Any] | None = None) -> Report:
+    """Run the conformance suite against ``command``.
+
+    ``declaration``: a LOCAL declaration, for a tool the hub does not declare --
+    a spoke outside the collaboration, in another domain, that uses the contract
+    without connecting to the hub. It is held to the hub's tool schema, and it may
+    not borrow a hub tool's name: two interfaces under one name is the collision a
+    declaration exists to prevent.
+    """
+    if declaration is not None:
+        name = declaration.get("name") or declared_as or Path(command).name
         report = Report(command=command, declared_as=name)
-        report.add("a declaration exists for this tool", False, str(exc))
-        return report
+        problems = validate_declaration(declaration)
+        report.add("the local declaration is valid against the hub's tool schema",
+                   not problems, "; ".join(problems[:5]))
+        if name in tools():
+            report.add("the local declaration does not claim a hub tool's name", False,
+                       f"{name!r} is declared by the hub; a local tool takes its own name "
+                       "(or check it --as the hub declaration it implements)")
+        if not report.ok:
+            return report
+    else:
+        name = declared_as or Path(command).name
+        try:
+            declaration = tool(name)
+        except DeclarationError as exc:
+            report = Report(command=command, declared_as=name)
+            report.add("a declaration exists for this tool", False, str(exc))
+            return report
 
     report = Report(command=command, declared_as=name)
 

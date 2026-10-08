@@ -8,6 +8,12 @@ space is the programmed schedule of each driven input. Minor: it adds an accepte
 hashed registry, so the release that carries it bumps the contract to 0.6.0 -- together with
 whatever else is pending for 0.6.0 (tool-standard#14), in one bump.
 
+`tcat-conform --declaration PATH`: check a tool the hub does not declare against a LOCAL
+declaration in the hub's format, kept in the tool's own repository. For spokes outside the
+collaboration (another domain, a one-way user), which use the contract without sending a
+declaration to the hub. The file is validated against the hub's tool schema (so the name still
+takes the `tcat-` prefix) and may not claim a hub tool's name. Tooling, not contract.
+
 ## Unreleased — scaffold only
 
 The tool skeleton's `conform.yml` explains the outside-the-org case: a spoke in a personal
