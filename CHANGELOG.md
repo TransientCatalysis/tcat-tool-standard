@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — approved by the PI 2026-10-08 (COLLABORATION section 5)
+## Unreleased — contract, owed as 0.6.0 (`custom` approved by the PI 2026-10-08; `tcat-design` pending)
 
 `protocols`: `custom`, for data standard schema 0.8.0's custom protocol (a perturbation no
 named protocol describes: a potential step or sweep, impedance, a cooling profile). Its design
@@ -13,6 +13,15 @@ declaration in the hub's format, kept in the tool's own repository. For spokes o
 collaboration (another domain, a one-way user), which use the contract without sending a
 declaration to the hub. The file is validated against the hub's tool schema (so the name still
 takes the `tcat-` prefix) and may not claim a hub tool's name. Tooling, not contract.
+
+`tcat-design` (tcat-tool-standard#14): the declaration now lists what the implementing
+spoke has hashed since Stage 2 and what it added on 2026-10-08. Hashed: `bounds` (a named
+design-bounds table; new accepted value `rioux-2026-10-08`, the rig as PSU described it),
+`seed`, `dt`, and the new `rig_temperature_k` (the rig's current temperature; with it the
+ranking is information per wall-clock hour). Unhashed by design and now declared as such:
+`design_budget_s`. Minor per COLLABORATION section 5 (a new hashed parameter and a new
+accepted value).
+It shares the single 0.6.0 bump with `protocols: custom` above.
 
 ## Unreleased — scaffold only
 
