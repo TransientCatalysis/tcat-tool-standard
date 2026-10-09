@@ -77,6 +77,17 @@ DESIGN_SPACE: dict[str, dict[str, dict[str, Any]]] = {
         "cycles": {"kind": "integer", "bounds": None},
     },
     "steady_state": {},
+    # A custom protocol (data standard 0.8.0) drives quantities the hub cannot
+    # name in advance -- a potential, a cooling temperature. What a criterion can
+    # vary is the programmed schedule of each input, the same hold/ramp segments
+    # whatever the quantity; an input recorded only as a channel describes what
+    # happened, which, like PRBS's `recorded` form, is not something to vary.
+    "custom": {
+        "inputs[].schedule[].duration_s": {"kind": "continuous", "bounds": None},
+        "inputs[].schedule[].from": {"kind": "continuous", "bounds": None,
+                                     "note": "in the input's own declared units"},
+        "inputs[].schedule[].to": {"kind": "continuous", "bounds": None},
+    },
 }
 
 

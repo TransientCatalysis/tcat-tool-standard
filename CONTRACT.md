@@ -126,7 +126,7 @@ The record lives inside the artifact directory rather than beside it, so payload
 
 ## [FIXED] 7. Declarations
 
-Every tool has a machine-readable declaration in this repository: what it consumes in what order, what it emits, what its parameters mean and which are hashed, guidance for an agent choosing between tools, and which spokes implement it.
+Every SHARED tool has a machine-readable declaration in this repository: what it consumes in what order, what it emits, what its parameters mean and which are hashed, guidance for an agent choosing between tools, and which spokes implement it. A tool outside the collaboration -- another domain, a one-way user -- keeps its declaration, in the same format, in its own repository, and is checked with `tcat-conform <command> --declaration <file>`; it is held to the same schema and to the contract, and its hashed parameter values are its own rather than registry names (`tcat-campaign-standard/OUTSIDE-USE.md`).
 
 The declaration is authored and reviewed **in the hub**, because it is an interface three institutions build against. The implementation lives wherever suits.
 

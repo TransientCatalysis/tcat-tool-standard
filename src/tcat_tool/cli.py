@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from .declare import (
     CONTRACT_VERSION,
@@ -275,13 +276,28 @@ def conform_main(argv: list[str] | None = None) -> int:
         default=None,
         help="which declaration to check against, if the command is not named after it",
     )
+    ap.add_argument(
+        "--declaration",
+        default=None,
+        metavar="PATH",
+        help="a LOCAL tool declaration (*.tool.json, the hub's format) for a tool the hub does "
+             "not declare -- a spoke outside the collaboration. Validated against the hub's tool "
+             "schema; it may not claim a hub tool's name",
+    )
     ap.add_argument("--json", action="store_true", dest="as_json")
     ap.add_argument("--version", action="version", version=f"tcat-conform contract {CONTRACT_VERSION}")
     args = ap.parse_args(argv)
 
     from .conform import conform
 
-    report = conform(args.command, args.declared_as)
+    declaration = None
+    if args.declaration:
+        try:
+            declaration = json.loads(Path(args.declaration).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"tcat-conform: cannot read --declaration {args.declaration}: {exc}", file=sys.stderr)
+            return 2
+    report = conform(args.command, args.declared_as, declaration)
 
     if args.as_json:
         print(json.dumps({
