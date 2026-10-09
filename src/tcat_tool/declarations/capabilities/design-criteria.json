@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.5.0",
+  "contract_version": "0.6.0",
   "registry": "design-criteria",
   "description": "Design criteria, as plug-ins. The design tool consumes an uncertainty ensemble plus a candidate space; the criterion is a named argument recorded in provenance. So swapping D-optimal for expected information gain is a new artifact rather than a code change, and designs from different criteria are comparable against the same posterior -- which is what makes it possible to find out which criterion is worth using rather than defending whichever one got implemented first.",
   "hashed": true,

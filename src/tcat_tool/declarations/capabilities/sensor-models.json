@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.5.0",
+  "contract_version": "0.6.0",
   "registry": "sensor-models",
   "description": "Maps an instrument signal to a physical state variable. A sensor model changes the QUANTITY -- ion current to concentration, absorbance to surface coverage, edge position to fraction reduced. A converter changes the container; a sensor model changes the meaning.\n\nSensor models clear a higher bar than fitting tools, because everything downstream depends on them: reviewed by whoever owns the instrument, never silently applied to existing artifacts, and calibration uncertainty must propagate. See PROMOTION.md.",
   "hashed": true,

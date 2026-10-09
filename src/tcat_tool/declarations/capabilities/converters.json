@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.5.0",
+  "contract_version": "0.6.0",
   "registry": "converters",
   "description": "Instrument-native to canonical. A converter changes the CONTAINER, not the quantity: it must emit the same physical quantity it read, in an open format with units and uncertainty declared per channel.\n\nConversion happens at ingestion, once. Never commit binary instrument blobs, and never carry an instrument-native file past the raw layer -- the data standard's schema enforces the second half, and these converters are the first.",
   "hashed": true,
