@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.4.0 -->
+<!-- VERSION: 0.6.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.4.0
+**Contract version:** 0.6.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---
@@ -291,6 +291,9 @@ That last one is a genuine architectural fork and is worth settling before eithe
 
 | Version | Date | Change |
 |---|---|---|
+| 0.6.0 | 2026-10-09 | **Additive.** `protocols` gains `custom` (data standard schema 0.8.0: a perturbation no named protocol describes; its design space is each driven input's programmed schedule). `tcat-design` declares what it hashes: `bounds` (new accepted value `rioux-2026-10-08`), `seed`, `dt` and the new `rig_temperature_k`; `design_budget_s` is declared unhashed. Nothing minted under 0.5.0 changes identity. Approved by the PI 2026-10-08/09. |
+| 0.5.0 | 2026-10-04 | **Additive.** `sensor-models` gains `ms-relative-closure` (an internal-standard MS chain for runs that log no analyser pressure), implemented by `tcat-calibrate-ms`. Approved by the PI 2026-10-04. |
 | 0.4.0 | 2026-09-30 | **Additive.** `solvers` gains `sdirk2-damped-20x40` (the gradientless default; `backward-euler-damped-20x20` stays by name) and `kvaerno3-diffrax-rtol1e-3`; `tcat-fit` gains the hashed `start_time`/`end_time` (a scored window on the record's clock); `reduction-methods` gains `limit-ladder`, implemented by `tcat-reduce`. An input role may be a `seed` (an initial guess: recorded, not audited against a lockfile); `tcat-fit`'s anchor is one. Nothing minted under 0.3.0 changes identity. Approved by the PI 2026-09-30. |
+| 0.3.0 | 2026-09-22 | **Additive.** The IR chain: `tcat-calibrate` gains an optional input role and eleven hashed parameters (canonicalised away where they do not apply, so an MS calibration hashes as under 0.2.0); `tcat-peaks` is declared. |
 | 0.2.0 | 2026-09-08 | **Identity derives from the source.** `tool_version` is `<version>+<digest8>`: the tool's contract version plus an automatic AST-normalised digest of its package and every library it declares in the new `Tool.libraries`. The spoke leaves the hashed string; provenance gains `source_digest` and `libraries` (schema 0.3.0) and records the tool's own repository sha. `sdk.provenance.build_record` and `sdk.ids.artifact_id` require `tool_version`. A `solvers` registry holds the hashed solver names, which had never been in one; `tcat-solve` and `tcat-profile` are declared. Breaking: every artifact id changed. |
 | 0.1.0 | 2026-08-20 | Initial contract. Restructured the analysis hub from a code repository into a contract repository, symmetric with the data hub: it now holds the contract, one machine-readable declaration per tool, seven capability registries whose entries are the names hashed into artifact ids, a black-box conformance checker, and an optional reference SDK. Implementations moved out to analysis spokes, which may be sandboxes, wrappers, or greenfield tools in any language. The former Python stub modules for sensor models, the model palette, uncertainty methods, and design criteria became capability-registry entries — more useful than stubs, because a declaration says what is missing to anyone who asks, including an agent, whereas a stub only says "not implemented" to whoever runs it. |

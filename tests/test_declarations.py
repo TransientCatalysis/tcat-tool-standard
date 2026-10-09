@@ -383,3 +383,14 @@ def test_a_seed_role_is_optional_and_its_kind_is_never_also_evidence_for_that_to
         assert not (seed_kinds(name) & plain), name
     assert seed_kinds("tcat-fit") == {"uncertainty-ensemble"}
     assert seed_kinds("tcat-reduce") == frozenset(), "a reduction reads a fit as EVIDENCE"
+
+
+def test_contract_md_names_the_contract_version_it_documents():
+    """The 0.5.0 bump updated every declaration and left CONTRACT.md at 0.4.0 (#19), so a
+    newcomer read one version in the contract and another from `tcat-tools`."""
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "CONTRACT.md").read_text(encoding="utf-8")
+    assert f"<!-- VERSION: {CONTRACT_VERSION} -->" in text
+    assert f"**Contract version:** {CONTRACT_VERSION}" in text
+    assert f"| {CONTRACT_VERSION} |" in text, "CONTRACT.md's changelog table has no row for it"

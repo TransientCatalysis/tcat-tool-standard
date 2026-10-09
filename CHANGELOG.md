@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased — contract, owed as 0.6.0 (`custom` approved by the PI 2026-10-08; `tcat-design` pending)
+## 0.6.0 — contract, 2026-10-09
+
+Approved by the PI (`custom` 2026-10-08; `tcat-design`, PR #20, 2026-10-09). Minor: accepted
+values and a hashed parameter added. Every declaration now targets 0.6.0, and `CONTRACT.md`'s
+version lines and history table are current again (they had stayed at 0.4.0; #19).
 
 `protocols`: `custom`, for data standard schema 0.8.0's custom protocol (a perturbation no
 named protocol describes: a potential step or sweep, impedance, a cooling profile). Its design
 space is the programmed schedule of each driven input. Minor: it adds an accepted value to a
-hashed registry, so the release that carries it bumps the contract to 0.6.0 -- together with
-whatever else is pending for 0.6.0 (tool-standard#14), in one bump.
+hashed registry.
 
 `tcat-conform --declaration PATH`: check a tool the hub does not declare against a LOCAL
 declaration in the hub's format, kept in the tool's own repository. For spokes outside the
@@ -21,7 +24,6 @@ design-bounds table; new accepted value `rioux-2026-10-08`, the rig as PSU descr
 ranking is information per wall-clock hour). Unhashed by design and now declared as such:
 `design_budget_s`. Minor per COLLABORATION section 5 (a new hashed parameter and a new
 accepted value).
-It shares the single 0.6.0 bump with `protocols: custom` above.
 
 ## Unreleased — scaffold only
 
