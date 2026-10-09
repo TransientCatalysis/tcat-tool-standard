@@ -95,13 +95,21 @@ jobs:
         # Catches the hub renaming a tool, or changing which parameters are hashed,
         # without this spoke noticing. Drift here is invisible until a cache
         # returns something stale.
+        # A tool declared LOCALLY (declarations/*.tool.json) is held to the hub's
+        # tool schema instead.
         run: |
-          tcat-tools show tcat-fit >/dev/null
           python - <<'PY'
-          from tcat_tool.declare import hashed_parameters
-          declared = set(hashed_parameters("tcat-fit"))
-          print("declared hashed parameters:", sorted(declared))
-          assert declared, "the declaration lists no hashed parameters -- that cannot be right"
+          import json, pathlib, re
+          from tcat_tool.declare import hashed_parameters, validate_declaration
+          workflow = pathlib.Path(".github/workflows/conform.yml").read_text()
+          for path in sorted(pathlib.Path("declarations").glob("*.tool.json")):
+              problems = validate_declaration(json.loads(path.read_text()))
+              assert not problems, f"{path}: {problems}"
+              print(f"{path}: valid against the hub's tool schema")
+          for declared_as in set(re.findall(r"tcat-conform\s+\S+\s+--as\s+([a-z][\w-]*)", workflow)):
+              declared = set(hashed_parameters(declared_as))
+              print(f"{declared_as}: declared hashed parameters:", sorted(declared))
+              assert declared, "the declaration lists no hashed parameters -- that cannot be right"
           PY
 
       - name: Every command this spoke installs is conformance-checked
@@ -128,7 +136,7 @@ jobs:
           # documentation, which it did on the first run.
           checked_commands = {
               c
-              for c, _ in re.findall(r"tcat-conform\s+(\S+)\s+--as\s+(\S+)", workflow)
+              for c, _ in re.findall(r"tcat-conform\s+(\S+)\s+(?:--as|--declaration)\s+(\S+)", workflow)
               if "<" not in c and ">" not in c
           }
 
@@ -139,7 +147,7 @@ jobs:
           if stale:
               print(f"::error::these commands are conformance-checked but not installed: {sorted(stale)}")
           if missing or stale:
-              print("Add or remove `tcat-conform <command> --as <declared-tool>` lines above.")
+              print("Add or remove `tcat-conform <command> --as <declared-tool>` (or `--declaration <file>`) lines above.")
               sys.exit(1)
           print(f"all {len(installed)} installed command(s) are conformance-checked")
           PY

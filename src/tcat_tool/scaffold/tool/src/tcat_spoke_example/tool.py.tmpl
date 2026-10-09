@@ -27,9 +27,9 @@ def _add_arguments(p: argparse.ArgumentParser) -> None:
     """Flags beyond the contract's own. The contract already gives us --in,
     --param, --dry-run, --durable/--ephemeral, --store, and --force."""
     p.add_argument("--model", default="lh-two-site",
-                   help="model to fit; must be a name in the hub's `models` registry")
+                   help="model to fit (a hub tool's names come from the hub's `models` registry; a tool of your own names its own)")
     p.add_argument("--method", default="laplace",
-                   help="uncertainty method; a name in the hub's `uncertainty-methods` registry")
+                   help="uncertainty method (for a hub tool, a name in the hub's `uncertainty-methods` registry)")
     p.add_argument("--solver", default="nelder-mead", help="optimiser")
     p.add_argument("--rtol", type=float, default=1e-8, help="integrator relative tolerance")
     p.add_argument("--seed", type=int, default=None, help="random seed for the ensemble")
@@ -126,9 +126,10 @@ def _read_trace(directory) -> tuple[science.Trace, list[float]]:
 
 
 TOOL = Tool(
-    # Hashed into every artifact this tool mints. Bump `version` when a
-    # change alters what the tool OUTPUTS -- that is what makes older
-    # artifacts stale instead of silently reused.
+    # `spoke` and the source digest are hashed into every artifact this tool
+    # mints: any change to the code re-hashes, so older artifacts go stale
+    # instead of being silently reused, and nobody bumps a version for that.
+    # `version` is the tool's own semver, for humans.
     spoke="REPLACE-spoke-name",
     version=__version__,
     name="tcat-fit",

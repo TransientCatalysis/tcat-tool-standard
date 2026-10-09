@@ -85,6 +85,21 @@
           "status": "conforming"
         }
       ]
+    },
+    {
+      "name": "custom",
+      "description": "A perturbation no named protocol describes, named by its own `parameters.name` (e.g. `echem.potential-step`, `linear-cooling`). Every driven quantity is listed with its units and either the dataset channel recording the executed input or a programmed hold/ramp schedule.",
+      "status": "available",
+      "notes": "Data standard schema 0.8.0. The door for other domains: electrochemistry, crystallization, dosing. The registry name is the same for every custom protocol, so what distinguishes two of them in an artifact id is their parameters, which a design tool hashes anyway. A custom protocol that recurs across studies is a candidate for a name of its own.",
+      "implementations": [
+        {
+          "spoke": "tcat-tool-standard",
+          "install": "pip install tcat-tool-standard",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "Candidate validation and schedule-segment design space in tcat_tool.sdk.protocols."
+        }
+      ]
     }
   ]
 }

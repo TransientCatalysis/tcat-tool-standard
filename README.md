@@ -8,15 +8,17 @@
 > and ends by breaking a calibration on purpose so you can watch the system name
 > every result that just went stale. That is the argument for all of this.
 >
-> **Have code that works and want it callable?** Start from
-> [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template)
-> and open its **`START-HERE.md`**. It leads with the question that actually
+> **Have code that works and want it callable?** Run
+> `tcat-spoke init --kind tool <new-dir>` and open the **`START-HERE.md`** it writes. It leads with the question that actually
 > matters — *should you connect anything yet?* — because an unconnected sandbox
 > is often the right answer, and connecting before the interface is obvious
 > means guessing it.
 >
-> **Have data instead?** That is the other side:
-> [`tcat-data-spoke-template`](https://github.com/TransientCatalysis/tcat-data-spoke-template).
+> **Have data instead?** That is the other side: `tcat-spoke init --kind data <new-dir>`.
+>
+> **Outside the collaboration, or in another domain?** Read
+> [`tcat-campaign-standard/OUTSIDE-USE.md`](https://github.com/TransientCatalysis/tcat-campaign-standard/blob/main/OUTSIDE-USE.md):
+> the whole path, data to tool to campaign, in your own account.
 >
 > **Working out how the project runs?**
 > [`COLLABORATION.md`](https://github.com/TransientCatalysis/.github/blob/main/COLLABORATION.md).
@@ -34,11 +36,11 @@ Deliberately symmetric with the data hub:
 
 Neither hub holds the thing it contracts about. That is the point: a hub that accumulated implementations would become the place everyone edits, and then it stops being stable enough for three institutions to build against — which is the only thing a hub is for.
 
-> **Status: draft, 0.1.0.** No tool has been implemented against this contract yet, which is the moment it is cheapest to argue about. If a declared interface looks wrong, say so now — nothing depends on it.
+> **Status:** in use. The contract version is `tcat-tools --version` (and `CONTRACT.md`'s history); nine tool spokes conform to it. If a declared interface looks wrong, open an issue.
 
 ---
 
-**Start with [](ARCHITECTURE.md)** for the map -- tools, libraries, campaigns, and where identity lives -- and  for what a tool must do.
+**Start with [`ARCHITECTURE.md`](ARCHITECTURE.md)** for the map -- tools, libraries, campaigns, and where identity lives -- and [`CONTRACT.md`](CONTRACT.md) for what a tool must do.
 
 ## Install
 
@@ -103,7 +105,7 @@ The last two are implemented here because they are infrastructure rather than sc
 
 ## Writing a spoke
 
-Start from [`tcat-tool-spoke-template`](https://github.com/TransientCatalysis/tcat-tool-spoke-template). Three routes, all legitimate:
+Start with `tcat-spoke init --kind tool <new-dir>` (the skeleton ships with this standard). Three routes, all legitimate:
 
 | Route | When | Effort |
 |---|---|---|

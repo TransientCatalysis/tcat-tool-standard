@@ -23,7 +23,8 @@ def test_init_materialises_the_tool_skeleton_renamed_after_the_spoke(tmp_path):
     package renamed, the command suffixed, the fingerprint recorded."""
     root = tmp_path / "demo-fitter"
     rc = tcat_spoke(["init", str(root), "--kind", "tool", "--answers",
-                     _answers(tmp_path, spoke_id="demo-fitter", kind="analysis", name="Demo fitter")])
+                     _answers(tmp_path, spoke_id="demo-fitter", kind="analysis", name="Demo fitter",
+                              implements="tcat-fit")])
     assert rc == 0
     assert (root / "src" / "tcat_demo_fitter" / "tool.py").is_file() and not (root / "src" / "tcat_spoke_example").exists()
     py = (root / "pyproject.toml").read_text()
@@ -62,3 +63,37 @@ def test_a_tool_spoke_in_a_personal_account_is_its_owners(tmp_path):
     assert 'repository-code: "https://github.com/jdoe/pbe-fit"' in (root / "CITATION.cff").read_text()
     conform = (root / ".github" / "workflows" / "conform.yml").read_text()
     assert "github.com/TransientCatalysis/tcat-tool-standard" in conform and "REPOSITORY" in conform
+
+
+def test_a_tool_of_ones_own_is_named_for_itself_and_checked_against_its_local_declaration(tmp_path):
+    """The usual case outside the collaboration: no hub tool is implemented, so the
+    command takes its own `tcat-` name (no doubled prefix), and the tests and CI
+    check it with `tcat-conform --declaration` against declarations/<command>.tool.json,
+    which init writes and which validates against the hub's tool schema."""
+    from tcat_tool.declare import validate_declaration
+
+    root = tmp_path / "tcat-echem-fit"
+    rc = tcat_spoke(["init", str(root), "--kind", "tool", "--owner", "jdoe", "--answers",
+                     _answers(tmp_path, spoke_id="tcat-echem-fit", name="Chronoamperometry fits")])
+    assert rc == 0
+    assert (root / "src" / "tcat_echem_fit" / "tool.py").is_file()
+    assert 'tcat-echem-fit = "tcat_echem_fit.tool:main"' in (root / "pyproject.toml").read_text()
+    assert 'name="tcat-echem-fit",' in (root / "src" / "tcat_echem_fit" / "tool.py").read_text()
+    declaration = json.loads((root / "declarations" / "tcat-echem-fit.tool.json").read_text())
+    assert declaration["name"] == "tcat-echem-fit" and not validate_declaration(declaration)
+    assert "DECLARED_AS = None" in (root / "tests" / "test_conformance.py").read_text()
+    ci = (root / ".github" / "workflows" / "conform.yml").read_text()
+    assert "tcat-conform tcat-echem-fit --declaration declarations/tcat-echem-fit.tool.json" in ci
+    assert "--as tcat-fit" not in ci
+    assert "[SPOKE NAME]" not in (root / "src" / "tcat_echem_fit" / "__init__.py").read_text()
+    assert 'spoke="tcat-echem-fit"' in (root / "src" / "tcat_echem_fit" / "tool.py").read_text()
+    here = (root / "START-HERE.md").read_text()
+    assert "--as <hub-tool>" in here, "init must not rewrite the other case's example"
+
+
+def test_a_competing_implementation_of_a_hub_tool_carries_no_local_declaration(tmp_path):
+    root = tmp_path / "fast-fit"
+    assert tcat_spoke(["init", str(root), "--kind", "tool", "--answers",
+                       _answers(tmp_path, spoke_id="fast-fit", implements="tcat-fit")]) == 0
+    assert not (root / "declarations").exists()
+    assert "tcat-conform tcat-fit-fast-fit --as tcat-fit" in (root / ".github" / "workflows" / "conform.yml").read_text()

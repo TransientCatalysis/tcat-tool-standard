@@ -1,0 +1,62 @@
+{
+  "contract_version": "0.5.0",
+  "name": "tcat-fit-example",
+  "prefix": "fit",
+  "summary": "REPLACE -- what this tool does, in one line. This is YOUR declaration: it lives in your repository, is never sent to the hub, and is what `tcat-conform --declaration` checks your command against.",
+  "inputs": {
+    "min": 1,
+    "max": 1,
+    "roles": [
+      {
+        "role": "data",
+        "accepts": "dataset",
+        "description": "The measurement to fit, as an artifact id (ingested with tcat-ingest)."
+      }
+    ]
+  },
+  "output": {
+    "kind": "uncertainty-ensemble",
+    "description": "Parameter samples plus a point estimate."
+  },
+  "parameters": [
+    {
+      "name": "model",
+      "type": "string",
+      "hashed": true,
+      "description": "Which model is fitted. Your own names: a local tool's hashed values are not hub registry entries."
+    },
+    {
+      "name": "method",
+      "type": "string",
+      "hashed": true,
+      "description": "Uncertainty method."
+    },
+    {
+      "name": "solver",
+      "type": "string",
+      "hashed": true,
+      "description": "Optimiser."
+    },
+    {
+      "name": "rtol",
+      "type": "number",
+      "hashed": true,
+      "description": "Integrator relative tolerance."
+    },
+    {
+      "name": "seed",
+      "type": "integer",
+      "hashed": true,
+      "description": "Random seed for the ensemble."
+    },
+    {
+      "name": "resume_from",
+      "type": "string",
+      "hashed": false,
+      "description": "Resume from an ephemeral checkpoint.",
+      "hashed_exception_reason": "A resumed run and a straight-through run are the same computation and must share an id."
+    }
+  ],
+  "status": "prototype",
+  "durability_default": "durable"
+}

@@ -17,6 +17,8 @@ lets a Rust or MATLAB command be checked exactly like a Python one.
 
 from __future__ import annotations
 
+import json
+
 import shutil
 import subprocess
 import sys
@@ -227,3 +229,46 @@ def test_json_output_is_machine_readable(tmp_path, capsys):
     assert payload["conforms"] is True
     assert payload["contract_version"] == CONTRACT_VERSION
     assert all({"rule", "passed", "required"} <= set(c) for c in payload["checks"])
+
+
+# ---- a local declaration: a tool the hub does not declare ---------------------
+
+def _local_declaration(name: str = "tcat-echem-fit") -> dict:
+    """A spoke outside the collaboration declares its own tool in the hub's format
+    and keeps the file in its own repository; nothing is sent to the hub. The
+    hub schema still requires the `tcat-` prefix of every tool name."""
+    import copy
+
+    from tcat_tool.declare import tool
+
+    doc = copy.deepcopy(tool("tcat-fit"))
+    doc["name"] = name
+    return doc
+
+
+def test_a_tool_the_hub_does_not_declare_conforms_against_its_own_declaration(tmp_path):
+    report = conform(_as_command(tmp_path, "conforming_tool.py"), declaration=_local_declaration())
+    assert report.ok, report.render()
+    assert report.declared_as == "tcat-echem-fit"
+
+
+def test_a_local_declaration_may_not_borrow_a_hub_tools_name(tmp_path):
+    report = conform(_as_command(tmp_path, "conforming_tool.py"), declaration=_local_declaration("tcat-fit"))
+    assert not report.ok
+    assert any("hub tool's name" in c.rule and not c.passed for c in report.checks)
+
+
+def test_a_malformed_local_declaration_is_refused_before_anything_runs(tmp_path):
+    doc = _local_declaration()
+    del doc["prefix"]
+    report = conform(_as_command(tmp_path, "conforming_tool.py"), declaration=doc)
+    assert not report.ok
+    assert [c.rule for c in report.checks] == ["the local declaration is valid against the hub's tool schema"]
+
+
+def test_the_cli_reads_a_local_declaration_from_a_file(tmp_path):
+    path = tmp_path / "echem-fit.tool.json"
+    path.write_text(json.dumps(_local_declaration()), encoding="utf-8")
+    from tcat_tool.cli import conform_main
+
+    assert conform_main([_as_command(tmp_path, "conforming_tool.py"), "--declaration", str(path)]) == 0
