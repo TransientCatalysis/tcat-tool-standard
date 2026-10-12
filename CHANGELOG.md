@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 — contract, 2026-10-12
+
+Decided by the PI 2026-10-12 (tcat-campaign-coox#28; route 1 of the design note on
+tcat-campaign-coox#37); the bump awaits approval. Minor: an optional input role and a declared
+payload file. Nothing minted under 0.7.0 changes identity.
+
+**A parent that is not an optimum can be refitted from where the ladder found that out.** Since
+tcat-reduce#11 a rung stops `parent-not-optimal` when a reachable child fits better than the
+parent. The point to refit from is now written into the reduce artifact as `parent-seed.json`
+(joint: `parameters`/`theta`; per temperature: `runs[]` with `temperature_K`, `constants`,
+`log10_k`, `log10_scale`; plus `seed_of`, the spec_id it seeds, and `from_rung`), and
+`tcat-fit` accepts that artifact as a new optional `parent_seed` input. The refit's provenance
+then names the rung that found the point. A hashed `start_point` parameter was the alternative
+and was rejected: the point's origin would not be an input, so the lineage would be lost.
+
+The lockfile audit (`seed_kinds`) cannot tell this role from `model_spec` by kind, since both
+accept `model-spec`, so it walks the reduce artifact as evidence. That is stricter than a seed
+needs and harmless (the rung ran on the pinned toolchain); a position-aware audit would make it a
+true seed and lives in tcat-campaign-standard.
+
 ## 0.7.0 — contract, 2026-10-12
 
 Decided by the PI 2026-10-11 on #16, #17, #18 and #22; the bump awaits approval. Minor:
