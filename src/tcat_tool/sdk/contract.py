@@ -133,6 +133,14 @@ class RunContext:
     store: ArtifactStore
     args: argparse.Namespace
 
+    determinism: str | None = None
+    """A run's own override of the tool's declared determinism (contract
+    0.7.0, tcat-tool-standard#22 stage 2). A tool that measures its result to
+    be machine-sensitive -- `tcat-fit`'s jitter probe finding another rank or
+    another held set from a 1e-10 nudge -- sets `ctx.determinism = "stochastic"`
+    and that run is recorded so, whatever the declaration says. None means the
+    declaration stands."""
+
     def input_path(self, index: int = 0) -> Path:
         """Materialise the nth input, pulling it if the store supports that."""
         try:
@@ -603,7 +611,7 @@ class Tool:
                 libraries=self.identity.libraries_record(),
                 git_sha_value=self.identity.git_sha(),
                 package_digest=self.identity.own_digest,
-                determinism=self.determinism,
+                determinism=ctx.determinism or self.determinism,
                 # The payload's digest, before the record joins it (the record
                 # cannot contain its own digest). Realizations of a stochastic
                 # artifact are told apart by it; a deterministic collision is

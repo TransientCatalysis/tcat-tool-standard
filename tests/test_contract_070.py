@@ -120,3 +120,22 @@ def test_a_tool_declares_its_determinism_and_defaults_to_deterministic():
     assert tool.determinism == "deterministic"
     assert Tool(name="tcat-toy", prefix="toy", help="h", run=None, spoke="s", version="0.1.0",
                 stub_reason="test", determinism="stochastic").determinism == "stochastic"
+
+
+def test_a_run_may_record_itself_stochastic_over_the_tools_declaration(tmp_path, capsys):
+    """Stage 2 of #22: the tool measured machine sensitivity on THIS run."""
+    def run(ctx):
+        (ctx.workdir / "out.csv").write_text("value\n42\n", encoding="utf-8")
+        ctx.determinism = "stochastic"
+
+    def quiet(ctx):
+        (ctx.workdir / "out.csv").write_text("value\n42\n", encoding="utf-8")
+
+    for body, expected in ((run, "stochastic"), (quiet, "deterministic")):
+        tool = Tool(name="tcat-toy", prefix="toy", help="h", run=body, spoke="tcat-analysis-test",
+                    version="0.1.0")
+        store = LocalStore(tmp_path / expected)
+        tool.main(["--store", str(store.root), "--param", f"which={expected}"])
+        aid = capsys.readouterr().out.strip()
+        record = json.loads((store.get(aid) / "provenance.json").read_text())
+        assert record["determinism"] == expected
