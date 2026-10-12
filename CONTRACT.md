@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.7.0 -->
+<!-- VERSION: 0.8.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.7.0
+**Contract version:** 0.8.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---
@@ -291,6 +291,7 @@ That last one is a genuine architectural fork and is worth settling before eithe
 
 | Version | Date | Change |
 |---|---|---|
+| 0.8.0 | 2026-10-12 | **Additive.** `tcat-fit` gains an optional `parent_seed` input: a `tcat-reduce` artifact whose rung stopped `parent-not-optimal` carries `parent-seed.json` (the parent pushed to the edge of its box along the limit, in the shape of a fit report's anchor, with `seed_of` naming the specification it seeds), and the fit starts there, so the parent refit's provenance cites the rung that found the point. `tcat-reduce`'s output declares the document. No hashed parameter changes; nothing minted under 0.7.0 changes identity. Decided by the PI 2026-10-12 (tcat-campaign-coox#28, route 1 of #37); the bump awaits approval. |
 | 0.7.0 | 2026-10-12 | **Additive.** What an id PROMISES is now declared: `output.determinism` (`deterministic`, the default, or `stochastic`) on every tool, recorded in provenance with the payload's `content_sha256`; a store refuses a deterministic id arriving with different bytes and keeps a stochastic one's realizations side by side (`LocalStore.put`). Provenance records `arch` and `tool.package_digest` and no longer records `host` (data standard schema 0.9.0; a VPN hostname had reached a synced record, and the tool's own digest is what the fingerprint index can trace). `git_sha: unknown` mints ephemeral, as `dirty` does. `tcat-fit` gains the hashed `jitter_probe` (k extra descents from the optimum; a change in rank, active bounds or a verdict marks the run stochastic; 0 by default, so nothing minted under 0.6.0 changes identity). `converters` gains `csv`, a pass-through implemented by `tcat-ingest`. The CPU architecture never enters an id, by PI rule: a cache keyed on the machine is a cache for one person. Decided by the PI 2026-10-11 (#16, #17, #18, #22); the bump awaits approval. |
 | 0.6.0 | 2026-10-09 | **Additive.** `protocols` gains `custom` (data standard schema 0.8.0: a perturbation no named protocol describes; its design space is each driven input's programmed schedule). `tcat-design` declares what it hashes: `bounds` (new accepted value `rioux-2026-10-08`), `seed`, `dt` and the new `rig_temperature_k`; `design_budget_s` is declared unhashed. Nothing minted under 0.5.0 changes identity. Approved by the PI 2026-10-08/09. |
 | 0.5.0 | 2026-10-04 | **Additive.** `sensor-models` gains `ms-relative-closure` (an internal-standard MS chain for runs that log no analyser pressure), implemented by `tcat-calibrate-ms`. Approved by the PI 2026-10-04. |

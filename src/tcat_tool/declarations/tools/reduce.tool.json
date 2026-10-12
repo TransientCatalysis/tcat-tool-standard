@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.7.0",
+  "contract_version": "0.8.0",
   "name": "tcat-reduce",
   "prefix": "red",
   "summary": "Reduce a mechanism to the parameters its data can support, emitting the reduced mechanism as a new model-spec with its derivation recorded.",
@@ -23,7 +23,7 @@
   "output": {
     "kind": "model-spec",
     "quantity_change": "none",
-    "description": "A model-spec with fewer parameters than its parent, carrying `derived_from`, `derivation`, and a record of the limit taken -- which combination went to which bound, the evidence it was read from (a geodesic's path length under `mbam`; under `limit-ladder`, each move's sensitivity along its own limit direction, the ranking of every move, a 1-D scan along the winner's direction, and whether the limit is reachable inside the parent's physical bounds), and the cost of the reduced model against the parent on the same residual. A reduction that does not fit the data as well as its parent is still a valid output and must be minted rather than suppressed: how much was lost is the number a reader needs to judge it."
+    "description": "A model-spec with fewer parameters than its parent, carrying `derived_from`, `derivation`, and a record of the limit taken -- which combination went to which bound, the evidence it was read from (a geodesic's path length under `mbam`; under `limit-ladder`, each move's sensitivity along its own limit direction, the ranking of every move, a 1-D scan along the winner's direction, and whether the limit is reachable inside the parent's physical bounds), and the cost of the reduced model against the parent on the same residual. A reduction that does not fit the data as well as its parent is still a valid output and must be minted rather than suppressed: how much was lost is the number a reader needs to judge it. When the ladder stops `parent-not-optimal` (contract 0.8.0), the artifact also carries `parent-seed.json`: the point the parent should be refitted from, in the shape `tcat-fit` reads as an anchor, plus `seed_of` and `from_rung`. Passed to `tcat-fit` as its `parent_seed` input, it makes the parent refit's provenance cite the rung that found the point."
   },
   "parameters": [
     {

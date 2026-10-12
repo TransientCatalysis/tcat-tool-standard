@@ -394,3 +394,18 @@ def test_contract_md_names_the_contract_version_it_documents():
     assert f"<!-- VERSION: {CONTRACT_VERSION} -->" in text
     assert f"**Contract version:** {CONTRACT_VERSION}" in text
     assert f"| {CONTRACT_VERSION} |" in text, "CONTRACT.md's changelog table has no row for it"
+
+
+def test_tcat_fit_accepts_a_reduce_artifact_as_its_parent_seed():
+    """Contract 0.8.0 (tcat-campaign-coox#28): a rung that stops `parent-not-optimal`
+    hands the parent refit its starting point as an input, so the refit's provenance
+    cites the rung. The seed's kind is ambiguous with position 0, so the audit reads
+    it as evidence -- the kind-based seed set is unchanged."""
+    from tcat_tool.declare import seed_kinds, tool
+
+    roles = {r["role"]: r for r in tool("tcat-fit")["inputs"]["roles"]}
+    seed = roles["parent_seed"]
+    assert seed["accepts"] == "model-spec" and seed["seed"] and seed["optional"]
+    assert "parent-seed.json" in seed["description"]
+    assert "parent-seed.json" in tool("tcat-reduce")["output"]["description"]
+    assert seed_kinds("tcat-fit") == {"uncertainty-ensemble"}

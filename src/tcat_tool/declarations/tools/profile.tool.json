@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.7.0",
+  "contract_version": "0.8.0",
   "name": "tcat-profile",
   "prefix": "prof",
   "summary": "Walk a profile likelihood for the constants of a fit and mint the bounds as an uncertainty ensemble, with the reference-moved finding as a first-class output.",
