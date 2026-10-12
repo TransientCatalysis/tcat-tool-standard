@@ -193,7 +193,14 @@ def test_committing_the_same_id_twice_is_a_no_op(store):
     aid = "canon-x-2026-08-20-abc123"
     _stage(store, aid, payload=b"first")
     first = (store.get(aid) / "data.csv").read_bytes()
-    _stage(store, aid, payload=b"second")
+    _stage(store, aid, payload=b"first")
+    assert (store.get(aid) / "data.csv").read_bytes() == first
+    # DIFFERENT bytes under one deterministic id are a defect, not a cache hit
+    # (contract 0.7.0, #22): refused, and the committed payload is untouched.
+    from tcat_tool.sdk.store.local import ArtifactCollision
+
+    with pytest.raises(ArtifactCollision):
+        _stage(store, aid, payload=b"second")
     assert (store.get(aid) / "data.csv").read_bytes() == first
 
 

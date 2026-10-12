@@ -5,6 +5,9 @@ Layout::
     <root>/
       <prefix>/<artifact-id>/            payload files
       <prefix>/<artifact-id>/provenance.json
+      <prefix>/<artifact-id>/realizations/<digest>/   further realizations of a STOCHASTIC
+                                                      artifact (contract 0.7.0), each with its
+                                                      own provenance.json; get() returns the first
       .incoming/<uuid>/                  in-flight writes, never visible as an artifact
 
 Sharded by the id's tool prefix so a listing stays browsable -- ``ls fit/`` shows
@@ -38,6 +41,28 @@ from tcat_data.ids import parse_artifact_id
 from .meta import ArtifactMeta
 
 PROVENANCE_FILENAME = "provenance.json"
+REALIZATIONS = "realizations"
+
+
+class ArtifactCollision(ValueError):
+    """One id, two different payloads, and the id promised there would be one."""
+
+
+def payload_digest(directory: str | Path) -> str:
+    """sha256 over an artifact's payload: every file but the provenance record,
+    by relative path and bytes. What `content_sha256` records, and what tells two
+    realizations of a stochastic artifact apart."""
+    import hashlib
+
+    root = Path(directory)
+    h = hashlib.sha256()
+    for f in sorted(p for p in root.rglob("*") if p.is_file()):
+        rel = f.relative_to(root)
+        if rel.name == PROVENANCE_FILENAME or rel.parts[0] == REALIZATIONS:
+            continue
+        h.update(str(rel).encode()); h.update(b"\0")
+        h.update(f.read_bytes()); h.update(b"\0")
+    return h.hexdigest()
 INCOMING = ".incoming"
 
 #: Environment variable naming the store root, so tools do not each invent a flag.
@@ -126,9 +151,38 @@ class LocalStore:
         if target.exists():
             if not replace:
                 # Content addressing means an identical id is an identical
-                # computation, so this is a cache hit, not a conflict.
-                # Re-writing it would be pointless work and a window in which
-                # the artifact does not exist.
+                # computation, so identical bytes are a cache hit, not a
+                # conflict: re-writing would be pointless work and a window in
+                # which the artifact does not exist. DIFFERENT bytes under one id
+                # (contract 0.7.0, tcat-tool-standard#22) are what the id's
+                # determinism class decides: a deterministic artifact has found a
+                # defect (code or environment moved without the id noticing) and
+                # is refused; a stochastic one gains a realization, kept beside
+                # the first under realizations/<content digest>.
+                incoming, committed = payload_digest(source), payload_digest(target)
+                if incoming == committed:
+                    return
+                try:
+                    kind = json.loads((target / PROVENANCE_FILENAME).read_text(encoding="utf-8")
+                                      ).get("determinism", "deterministic")
+                except (OSError, json.JSONDecodeError):
+                    kind = "deterministic"
+                if kind != "stochastic":
+                    raise ArtifactCollision(
+                        f"{artifact_id} is already committed with different bytes "
+                        f"(payload {committed[:12]} here, {incoming[:12]} incoming) and it is "
+                        "deterministic: one id must mean one result. Either the code or the "
+                        "environment changed without the id noticing, or the tool should "
+                        "declare itself stochastic. Nothing was written."
+                    )
+                slot = target / REALIZATIONS / incoming[:12]
+                if slot.exists():
+                    return
+                slot.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.rename(source, slot)
+                except OSError:
+                    shutil.copytree(source, slot)
                 return
             # A forced recompute must land, or --force recomputes and then
             # silently keeps the stale payload -- 13 minutes of solver time

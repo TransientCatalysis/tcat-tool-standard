@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.6.0",
+  "contract_version": "0.7.0",
   "name": "tcat-solve",
   "prefix": "traj",
   "summary": "Integrate a mechanism forward at FIXED parameters on measured driving channels, and mint the trajectory with its convergence certificate.",

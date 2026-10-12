@@ -433,16 +433,18 @@ def test_the_downgrade_says_why_and_how_to_get_a_durable_one(capsys, tmp_path, m
     assert "EPHEMERAL" in err and "commit" in err
 
 
-def test_an_unknown_sha_does_not_downgrade(capsys, tmp_path, monkeypatch):
-    """A package installed from a wheel has no git repository, and that is
-    exactly when `durable` is correct. Only `dirty` means unrecoverable."""
+def test_an_unknown_sha_downgrades_like_a_dirty_tree(capsys, tmp_path, monkeypatch):
+    """Contract 0.7.0 (#18): a package without git metadata is as unrecoverable as
+    a dirty checkout, and PROMOTION.md promised only committed code mints
+    durable. Until 0.6.0 `unknown` minted durable on the wheel argument."""
     from tcat_tool.sdk.store import LocalStore
 
     monkeypatch.setattr("tcat_tool.version.git_sha", lambda *a, **k: "unknown")
     store = LocalStore(tmp_path)
     _toy().main(["--store", str(tmp_path)])
-    aid = capsys.readouterr().out.strip()
-    assert store.stat(aid).durability == "durable"
+    out, err = capsys.readouterr()
+    assert store.stat(out.strip()).durability == "ephemeral"
+    assert "no git metadata" in err
 
 
 def test_an_explicit_ephemeral_request_is_untouched(capsys, tmp_path, monkeypatch):

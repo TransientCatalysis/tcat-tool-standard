@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.7.0 — contract, 2026-10-12
+
+Decided by the PI 2026-10-11 on #16, #17, #18 and #22; the bump awaits approval. Minor:
+a declared property, recorded fields, a hashed parameter with a no-op default, and a registry
+value. Nothing minted under 0.6.0 changes identity. Needs tcat-data-standard schema 0.9.0
+(its PR #14), which carries the provenance fields.
+
+**What an id promises is declared** (#22, stage 1). `output.determinism` on every tool:
+`deterministic` (the default: one id, one set of bytes) or `stochastic` (one id, one
+computation, realizations told apart by the payload's `content_sha256`). The SDK records both;
+`LocalStore.put` refuses a deterministic id arriving with different bytes
+(`ArtifactCollision`) and files a stochastic one's new bytes under
+`<id>/realizations/<digest>/`. Why: the joint parent of notebook 5 was minted as one id on two
+CPU architectures with different parameters, and a collection would have put two results under
+one identity. The architecture never enters the id (a cache keyed on the machine is a cache for
+one person); stage 2, flagging a run stochastic from its robustness checks, follows once
+`tcat-fit` reports them.
+
+**Provenance stops naming the machine** (#17): `arch` (`platform.machine()`) replaces `host`,
+which a VPN hostname had reached. **And can be traced** (#16): `tool.package_digest` is the
+tool's own digest, the one `.tcat-fingerprint.json` indexes; `source_digest` is a combination
+the index never sees.
+
+**`git_sha: unknown` mints ephemeral** (#18), as `dirty` does. PROMOTION.md promised that only
+committed code mints durable; a tree installed without git metadata is as unrecoverable as a
+dirty one. A release wheel passes its sha through `git_sha_value`.
+
+**`tcat-fit`'s `jitter_probe`** (hashed, default 0): k extra descents from the optimum with a
+~1e-10 relative jitter; any change in rank, active bounds or a verdict marks the run
+machine-sensitive. **`converters` gains `csv`**, a pass-through implemented by `tcat-ingest`
+(tcat-ingest#9).
+
 ## 0.6.0 — contract, 2026-10-09
 
 Approved by the PI (`custom` 2026-10-08; `tcat-design`, PR #20, 2026-10-09). Minor: accepted
