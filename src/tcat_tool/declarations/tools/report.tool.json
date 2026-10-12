@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.6.0",
+  "contract_version": "0.7.0",
   "name": "tcat-report",
   "prefix": "report",
   "summary": "Generate a TRACE-AI checklist for a publication from accumulated provenance records.",

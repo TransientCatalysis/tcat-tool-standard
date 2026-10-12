@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import platform
-import socket
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -82,6 +81,9 @@ def build_record(
     source_digest: str | None = None,
     libraries: Sequence[Mapping[str, str]] | None = None,
     git_sha_value: str | None = None,
+    package_digest: str | None = None,
+    determinism: str = "deterministic",
+    content_sha256: str | None = None,
     site: str | None = None,
     runtime_s: float | None = None,
     notes: str | None = None,
@@ -116,8 +118,17 @@ def build_record(
         "autonomy_level": autonomy_level,
         "durability": durability,
         "created_at": utc_now(),
-        "host": socket.gethostname() or "unknown",
+        # No `host` since schema 0.9.0: a machine name leaked into a durable,
+        # synced record (a VPN hostname, tcat-tool-standard#17). The architecture
+        # is what matters when two sites disagree (#22), and it is recorded, never
+        # hashed: the same computation on two architectures mints one id.
+        "arch": platform.machine() or "unknown",
+        # What the id promises: one set of bytes (deterministic), or one
+        # computation with realizations told apart by content_sha256.
+        "determinism": determinism,
     }
+    if content_sha256:
+        record["content_sha256"] = content_sha256
     if spoke:
         # IDENTITY, since 0.3.0 -- not informational, whatever an older comment
         # here said. A tool is `spoke@version` and BOTH halves are hashed
@@ -133,6 +144,10 @@ def build_record(
         # `<version>+<source_digest[:8]>`. Recorded in full so the digest a reader
         # finds here can be traced to a commit through .tcat-fingerprint.json.
         record["tool"]["source_digest"] = source_digest
+    if package_digest:
+        # The tool's OWN digest, which its .tcat-fingerprint.json indexes; the
+        # combined one above cannot be traced to a commit (#16).
+        record["tool"]["package_digest"] = package_digest
     if libraries:
         record["tool"]["libraries"] = [dict(entry) for entry in libraries]
     if site:

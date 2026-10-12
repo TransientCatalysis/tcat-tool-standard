@@ -170,6 +170,15 @@
         "validates_against": {
           "type": "string",
           "description": "Data-standard document kind the emitted artifact must validate against. A tool declaring this MUST refuse to emit when validation fails -- an invalid artifact in the store under a valid id is worse than no artifact, because content addressing insists it is exactly what it claims to be."
+        },
+        "determinism": {
+          "type": "string",
+          "enum": [
+            "deterministic",
+            "stochastic"
+          ],
+          "default": "deterministic",
+          "description": "What one artifact id of this tool promises about its bytes (contract 0.7.0). `deterministic`: the same id implies the same content; a store receiving one id with different bytes has found a defect and refuses it. `stochastic`: the same id means the same COMPUTATION and each output is a realization, told apart by provenance `content_sha256`; a collection keeps them side by side and a cache hit returns one. An MCMC sampler or an unseeded multistart is stochastic by declaration; a fit may also flag ONE RUN stochastic when its robustness checks say the result is machine-sensitive. Never part of the id: hashing the machine would leave a cache usable by one person."
         }
       },
       "additionalProperties": false

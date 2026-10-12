@@ -58,8 +58,10 @@ developing; blocking that breaks the loop this exists to protect. You keep the
 artifact and the caching. What you lose is the ability to register or promote it,
 which you should not have wanted yet.
 
-A package installed from a wheel reports `unknown` rather than `dirty` and is
-**not** downgraded — that is exactly when `durable` is right.
+A package without git metadata reports `unknown` rather than `dirty` and, since
+contract 0.7.0, is downgraded too: a tree installed non-editable without its
+repository, or a dirty tree built into a wheel, is as unrecoverable as a dirty
+checkout. A release wheel built from a tag passes its sha through `git_sha_value`.
 
 ### Level 2 is per SESSION, not per tree
 

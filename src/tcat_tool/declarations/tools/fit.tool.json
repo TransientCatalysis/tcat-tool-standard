@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.6.0",
+  "contract_version": "0.7.0",
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
@@ -35,6 +35,7 @@
   },
   "output": {
     "kind": "uncertainty-ensemble",
+    "determinism": "deterministic",
     "quantity_change": "none",
     "validates_against": "uncertainty-ensemble",
     "description": "Parameter samples plus a point estimate, with `method` and `method_family` set so an asymptotic approximation cannot be read as a sampled posterior. A `model` document citing this ensemble is emitted alongside where the fit is a distributable product. A `model` document -- the fitted model as a distributable product, validating against the model schema -- is emitted alongside the ensemble in the same artifact. A conscious contract choice: the artifact's KIND stays uncertainty-ensemble, and the product wrapper rides with it the way run reports already do, because splitting them into two artifacts would let a registry list a model whose parameters artifact had been swept."
@@ -129,6 +130,13 @@
       "type": "number",
       "hashed": true,
       "description": "Differential (gradientless) reactor only: the last scored time, in seconds of the record's clock; the integration ends there. Absent = the record's end. Refused on the axial bed."
+    },
+    {
+      "name": "jitter_probe",
+      "type": "integer",
+      "default": 0,
+      "hashed": true,
+      "description": "Robustness probe (contract 0.7.0; tcat-campaign-coox#28): after the fit, k extra descents from the optimum with a ~1e-10 relative jitter on the parameters. Any change in the Jacobian's rank, the active bounds or a derived verdict marks the fit machine-sensitive, and the run is recorded `stochastic`. Thread variation is not a substitute: XLA CPU is bit-reproducible on one architecture, so a probe has to perturb inputs. Hashed because it changes the report; 0 (the default) runs no probe and mints the same id as before."
     }
   ],
   "agent": {

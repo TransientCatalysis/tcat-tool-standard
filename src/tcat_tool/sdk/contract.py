@@ -47,6 +47,7 @@ from . import provenance as prov
 from .ids import artifact_id as compute_id
 from .ids import short_name_from
 from .store import ArtifactStore, LocalStore
+from .store.local import payload_digest
 from ..version import __version__
 
 
@@ -227,6 +228,16 @@ class Tool:
     enforces that mechanically rather than trusting anyone to remember."""
 
     epilog: str = ""
+
+    determinism: str = "deterministic"
+    """What one artifact id of this tool promises about its bytes (contract 0.7.0).
+
+    `deterministic`: the same id implies the same content, so a store that
+    receives one id with different bytes has found a defect and refuses it.
+    `stochastic`: the same id means the same COMPUTATION; each output is one
+    realization, told apart by `content_sha256`, and a collection keeps them
+    side by side. An MCMC sampler or an unseeded multistart declares itself
+    stochastic. Recorded in provenance; never part of the id."""
 
     # -- parser -----------------------------------------------------------
 
@@ -439,8 +450,12 @@ class Tool:
         this must hold for students and for agents, and neither will read a
         convention.
 
-        `unknown` does NOT downgrade. A package installed from a wheel has no git
-        repository, and that is precisely when `durable` is correct.
+        `unknown` ALSO downgrades since contract 0.7.0 (PI, 2026-10-11,
+        tcat-tool-standard#18). It used to mint durable, on the argument that a
+        wheel has no repository; but a tree installed non-editable without git
+        metadata, or a dirty tree built into a wheel, is just as unrecoverable,
+        and PROMOTION.md promised that only committed code mints durable. A
+        release wheel built from a tag can pass its sha through `git_sha_value`.
         """
         requested = args.durability or self.default_durability
         if requested != "durable":
@@ -452,6 +467,17 @@ class Tool:
         # hub being clean (CLAUDE.md fragile 48c). `unknown` (a wheel, no git)
         # does not downgrade: that is exactly when durable is right.
         dirty = self.identity.dirty_repositories()
+        if not dirty and self.identity.git_sha() == "unknown":
+            print(
+                f"{self.name}: no git metadata for the tool's package (git_sha "
+                "'unknown'), so this artifact is EPHEMERAL rather than durable.\n"
+                "  The code behind it could not be recovered, so it must not enter a "
+                "registry or sync between institutions. Install the tool from a git "
+                "checkout or a `git+https://...@<sha>` URL to mint a durable one. "
+                "`--ephemeral` to silence this.",
+                file=sys.stderr,
+            )
+            return "ephemeral"
         if not dirty:
             return requested
 
@@ -576,6 +602,13 @@ class Tool:
                 source_digest=self.identity.digest,
                 libraries=self.identity.libraries_record(),
                 git_sha_value=self.identity.git_sha(),
+                package_digest=self.identity.own_digest,
+                determinism=self.determinism,
+                # The payload's digest, before the record joins it (the record
+                # cannot contain its own digest). Realizations of a stochastic
+                # artifact are told apart by it; a deterministic collision is
+                # detected by it (store/local.py).
+                content_sha256=payload_digest(workdir),
                 site=store.site,
                 runtime_s=time.monotonic() - started,
                 notes=self.notes or None,
