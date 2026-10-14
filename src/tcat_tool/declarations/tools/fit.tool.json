@@ -130,13 +130,13 @@
       "name": "start_time",
       "type": "number",
       "hashed": true,
-      "description": "Differential (gradientless) reactor only: the first scored time, in seconds of the record's own clock. The integrator starts a fixed 5 s buffer earlier (or at the record's start) from a clean surface, so the initial condition has washed out by the first scored stamp; nothing before start_time is scored. Absent = the record's start. Refused on the axial bed. Placing it just before the first forcing pulse discards the steady dead time, which carries no information about the constants (measured on B29, 2026-09-29)."
+      "description": "The first scored time, in seconds of the record's own clock. The integrator starts a fixed 5 s buffer earlier (or at the record's start) from a clean surface -- on the axial bed a clean bed, with the inlet reconstructed over the whole record before it is cut -- so the initial condition has washed out by the first scored stamp; nothing before start_time is scored. Absent = the record's start. Refused under collocation-simultaneous, which windows by window_s. Placing it just before the first forcing pulse discards the steady dead time, which carries no information about the constants (measured on B29, 2026-09-29)."
     },
     {
       "name": "end_time",
       "type": "number",
       "hashed": true,
-      "description": "Differential (gradientless) reactor only: the last scored time, in seconds of the record's clock; the integration ends there. Absent = the record's end. Refused on the axial bed."
+      "description": "The last scored time, in seconds of the record's clock; the integration ends there. Absent = the record's end. Refused under collocation-simultaneous."
     },
     {
       "name": "jitter_probe",
