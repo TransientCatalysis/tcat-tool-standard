@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — declaration prose, 2026-10-14
+
+`tcat-fit`'s `start_time` / `end_time` are no longer "differential reactor only". tcat-fit#22
+honours them on the axial bed, with the same meaning:
+- only stamps in the window are scored;
+- the bed is integrated from a clean bed 5 s earlier, with the inlet reconstructed over the
+  whole record before it is cut.
+
+`collocation-simultaneous` still refuses them. No parameter, value or kind changes, and
+nothing minted changes identity: an axial fit that passed either parameter was refused
+before, so no artifact carries one. Whether accepting a previously refused value on a new
+path warrants a patch bump of the contract is left to the PI (tcat-reduce#13).
+
 ## 0.8.0 — contract, 2026-10-12
 
 Decided by the PI 2026-10-12 (tcat-campaign-coox#28; route 1 of the design note on
