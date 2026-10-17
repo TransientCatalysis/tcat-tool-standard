@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.8.0",
+  "contract_version": "0.9.0",
   "name": "tcat-diagram",
   "prefix": "diag",
   "summary": "Draw a study -- or one artifact's lineage, or the declared pipeline -- from the records themselves, and audit the drawing against them.",

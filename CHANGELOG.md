@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0 — contract, 2026-10-17
+
+Decided by the PI 2026-10-17 (walltime lever 2). Minor: one new accepted value in the
+`solvers` registry. The default solver does not change, so nothing minted under 0.8.0
+changes identity.
+
+**`sdirk2-gated-20x40`.** The same SDIRK2 scheme, Newton caps and backward-Euler retake rule
+as `sdirk2-damped-20x40`, but each stage's two Newton phases stop once they have converged:
+the projected phase at max|f| <= 1e-10 and the polish at max|f| <= 1e-14. The capped solver
+runs all 20 + 40 iterations every stage, and the integration time is linear in that count.
+Measured on notebook 03's joint TST problem: residual 10.5x and Jacobian 5.2x cheaper, and
+the whole joint fit 780 -> 140 s, in the same basin. It stops earlier, so it is a different
+computation under its own hashed name, and the two tolerances are constants of that name.
+Implemented in tcat-kinetics (`integrate._phase`, every mechanism path); the axial bed's
+surface solve is not gated yet.
+
 ## Unreleased — declaration prose, 2026-10-14
 
 `tcat-fit`'s `start_time` / `end_time` are no longer "differential reactor only". tcat-fit#22

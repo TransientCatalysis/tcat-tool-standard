@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.8.0",
+  "contract_version": "0.9.0",
   "name": "tcat-peaks",
   "prefix": "band",
   "summary": "Locate the spectral features a time series of spectra can support, and emit them as a band model-spec.",

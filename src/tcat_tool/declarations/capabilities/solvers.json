@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.8.0",
+  "contract_version": "0.9.0",
   "registry": "solvers",
   "description": "The accepted values of a fitting tool's hashed `solver` parameter: the integrator that evaluates the forward model inside the objective, and -- for one entry -- an estimation method that replaces marching altogether. Every name here is hashed into artifact ids, which is why it is registry data: two spokes minting one name for different procedures would collide on a single id with no error anywhere (PROMOTION.md, capability names). Until 2026-09-08 these names were validated in code against a dictionary in the spoke and appeared in no registry, which fragile 12 forbids.",
   "hashed": true,
@@ -70,6 +70,14 @@
       "family": "integrator",
       "stiff": true,
       "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on B29's measured forcing: 0.08 residual sigma at 50 ms, where backward Euler is off by 0.91 (LESSONS 59), at two to three times the cost. The 40 polish iterations are measured: the second stage starts from an extrapolated point, and 20 left a joint quasi-steady child at 1.25e-4."
+    },
+    {
+      "name": "sdirk2-gated-20x40",
+      "description": "sdirk2-damped-20x40 with each stage's Newton phases stopped at convergence: the same scheme, caps (20 projected + 40 polish) and backward-Euler retake rule, but the projected phase exits once max|f| <= 1e-10 and the polish once max|f| <= 1e-14, instead of always running to the cap. Tangents unchanged (implicit function theorem at the returned root). Every mechanism kind (plain, lumped, quasi-steady, equilibrated). Added 2026-10-17 by the PI's decision; NOT the default.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Certificate: worst stage Newton residual, gated at 1e-6 as for sdirk2-damped-20x40. The two exit tolerances are constants of the name. Measured on notebook 03's joint TST problem (laptop M5): residual 10.5x and Jacobian 5.2x cheaper at the optimum, the whole joint fit 780 -> 140 s on 4 workers, same basin (rss 2.7e-7 relative). Stopping earlier moves the last digits of each root, so it is a different computation from sdirk2-damped-20x40. A fixed smaller budget is not equivalent: at 10x10 SDIRK2's stage gate retook different steps by backward Euler and the trajectory moved by 2.8e-4 (tcat-transient_kinetics WALLTIME-FLOOR section 12)."
     },
     {
       "name": "kvaerno3-diffrax-rtol1e-3",
