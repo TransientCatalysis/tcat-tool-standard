@@ -472,8 +472,8 @@ class Tool:
         # The tool's OWN repository and each library's -- not the analysis hub's.
         # Until 2026-09-08 this read the hub, which cannot see a spoke at all, so
         # a spoke running edited source minted `durable` on the strength of the
-        # hub being clean (CLAUDE.md fragile 48c). `unknown` (a wheel, no git)
-        # does not downgrade: that is exactly when durable is right.
+        # hub being clean (CLAUDE.md fragile 48c). `unknown` (no git metadata and
+        # no PEP 610 commit) downgrades too, since contract 0.7.0 (#18).
         dirty = self.identity.dirty_repositories()
         if not dirty and self.identity.git_sha() == "unknown":
             print(
@@ -481,7 +481,8 @@ class Tool:
                 "'unknown'), so this artifact is EPHEMERAL rather than durable.\n"
                 "  The code behind it could not be recovered, so it must not enter a "
                 "registry or sync between institutions. Install the tool from a git "
-                "checkout or a `git+https://...@<sha>` URL to mint a durable one. "
+                "checkout (`pip install -e`) or a `git+https://...@<sha>` URL, which "
+                "records its commit, to mint a durable one. "
                 "`--ephemeral` to silence this.",
                 file=sys.stderr,
             )

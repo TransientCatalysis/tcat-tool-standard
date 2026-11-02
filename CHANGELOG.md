@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — SDK, 2026-11-02
+
+**A `git+https://...@<sha>` install mints durable again** (#27). Since contract 0.7.0 a tool
+with git sha `unknown` mints ephemeral, and the warning told users to install from a
+`git+https` URL, which never has a `.git` directory, so following the advice still gave
+ephemeral artifacts. `ToolIdentity.git_sha` now reads PEP 610's `direct_url.json` for a
+NON-editable VCS install and records `vcs_info.commit_id` (short form). This applies only when
+that distribution's copy of the package is the one that ran. Editable installs are still read
+through git, because only git can say whether a tree is dirty. No contract change and no
+artifact id moves: the sha is recorded and never hashed. The stale inline comment in
+`_durability` is corrected.
+
 ## 0.9.0 — contract, 2026-10-17
 
 Decided by the PI 2026-10-17 (walltime lever 2). Minor: one new accepted value in the
