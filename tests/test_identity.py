@@ -156,3 +156,62 @@ def test_a_record_without_a_tool_records_the_sdk_package_sha_not_the_tree(tmp_pa
                                inputs=[], parameters={}, durability="durable", tool_version="0.1.0")
     expected = git_sha(paths=(str(Path(tcat_tool.__file__).resolve().parent),))
     assert record["tool"]["git_sha"] == expected
+
+
+def _fake_install(root, url_info: dict, name="pep610probe"):
+    """A package plus a dist-info carrying PEP 610's direct_url.json, as pip writes it."""
+    import json as _json
+
+    (root / name).mkdir()
+    (root / name / "__init__.py").write_text("X = 1\n")
+    di = root / f"{name}-0.1.0.dist-info"
+    di.mkdir()
+    (di / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: 0.1.0\n")
+    (di / "top_level.txt").write_text(name + "\n")
+    (di / "direct_url.json").write_text(_json.dumps(url_info))
+    return root / name
+
+
+_COMMIT = "37be20595329c4ac4818c76c731d516295c1c7f1"
+
+
+def _installed(tmp_path, monkeypatch, info):
+    import importlib as _il
+
+    from tcat_tool.sdk import identity as I
+
+    loc = _fake_install(tmp_path, info)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    _il.invalidate_caches()
+    return I.installed_commit("pep610probe", loc)
+
+
+def test_a_git_url_install_recovers_its_commit_from_pep_610(tmp_path, monkeypatch):
+    """#27: `pip install git+https://...@<sha>` has no .git, but pip recorded the commit."""
+    info = {"url": "https://github.com/TransientCatalysis/tcat-spec.git",
+            "vcs_info": {"vcs": "git", "commit_id": _COMMIT}}
+    assert _installed(tmp_path, monkeypatch, info) == _COMMIT[:7]
+
+
+def test_an_editable_install_is_never_read_from_pep_610(tmp_path, monkeypatch):
+    """An editable tree can be dirty, and only git can tell: `_repo_of` handles it."""
+    info = {"url": "file:///somewhere", "dir_info": {"editable": True},
+            "vcs_info": {"vcs": "git", "commit_id": _COMMIT}}
+    assert _installed(tmp_path, monkeypatch, info) is None
+
+
+def test_a_local_directory_install_records_no_commit(tmp_path, monkeypatch):
+    assert _installed(tmp_path, monkeypatch, {"url": "file:///somewhere", "dir_info": {}}) is None
+
+
+def test_a_dist_info_for_a_shadowed_copy_says_nothing_about_the_code_that_ran(tmp_path, monkeypatch):
+    import importlib as _il
+
+    from tcat_tool.sdk import identity as I
+
+    _fake_install(tmp_path, {"url": "u", "vcs_info": {"vcs": "git", "commit_id": _COMMIT}})
+    monkeypatch.syspath_prepend(str(tmp_path))
+    _il.invalidate_caches()
+    elsewhere = tmp_path / "elsewhere" / "pep610probe"
+    elsewhere.mkdir(parents=True)
+    assert I.installed_commit("pep610probe", elsewhere) is None

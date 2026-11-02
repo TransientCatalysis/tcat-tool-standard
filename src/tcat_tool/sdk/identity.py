@@ -66,6 +66,45 @@ def _repo_of(path: Path) -> Path | None:
     return None
 
 
+def installed_commit(package: str, location: Path) -> str | None:
+    """The commit a NON-editable VCS install recorded for `package`, or None.
+
+    pip and uv write PEP 610's `direct_url.json` for `pip install git+URL@<sha>`,
+    with the resolved commit in `vcs_info.commit_id`. The installed source is then
+    exactly that commit, so the code behind a result is recoverable without a
+    `.git` directory (#27). Read only when the distribution's copy of the package
+    is the one at `location`: a dist-info shadowed by a path entry says nothing
+    about the code that ran. An editable install is never read here -- its tree
+    is found by `_repo_of`, and only git can say whether that tree is dirty."""
+    import json
+    from importlib import metadata
+
+    for dist_name in metadata.packages_distributions().get(package, ()):
+        try:
+            dist = metadata.distribution(dist_name)
+            raw = dist.read_text("direct_url.json")
+        except metadata.PackageNotFoundError:
+            continue
+        if not raw:
+            continue
+        try:
+            info = json.loads(raw)
+        except ValueError:
+            continue
+        commit = (info.get("vcs_info") or {}).get("commit_id") or ""
+        if (info.get("vcs_info") or {}).get("vcs") != "git" or (info.get("dir_info") or {}).get("editable"):
+            continue
+        if not re.fullmatch(r"[0-9a-f]{40}", commit):
+            continue
+        try:
+            if Path(dist.locate_file(package)).resolve() != Path(location).resolve():
+                continue
+        except OSError:
+            continue
+        return commit[:7]
+    return None
+
+
 @dataclass(frozen=True)
 class ToolIdentity:
     """The code that ran, as a digest, and where it came from."""
@@ -149,12 +188,13 @@ class ToolIdentity:
 
     def git_sha(self) -> str:
         """The TOOL's repository's short sha, or `dirty` if the tool's own PACKAGE
-        has uncommitted changes, or `unknown` (a wheel)."""
+        has uncommitted changes, or the commit a `git+https://...@<sha>` install
+        recorded (PEP 610), or `unknown` (a wheel with no recorded commit)."""
         from ..version import git_sha
 
         repo = self.repositories()[self.package]
         if repo is None:
-            return "unknown"
+            return installed_commit(self.package, self._own_location) or "unknown"
         return git_sha(str(repo), paths=(str(self._own_location),))
 
     def dirty_repositories(self) -> list[str]:
