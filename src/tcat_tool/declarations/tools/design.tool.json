@@ -57,10 +57,9 @@
     },
     {
       "name": "bounds",
-      "type": "string",
-      "default": "prototype-2026-08-25",
+      "type": "object",
       "hashed": true,
-      "description": "Which design-bounds table the candidates are enumerated inside, by NAME: `prototype-2026-08-25` (inferred from the envelope of earlier measured runs) or `rioux-2026-10-08` (the rig as its operators described it: two premixed streams, a valve-time floor, the furnace range, response constraints on each candidate's predicted product trace -- the MS floor and the isothermal conversion rule -- and a wall-clock schedule). Hashed by name so that designs under different rig envelopes stay distinguishable; a table is added, never edited. The table itself is written into the design report."
+      "description": "The RIG TABLE the candidates are enumerated inside: what the instrument can do, as a JSON object the campaign supplies. Required to run, with no default -- no rig is a defensible default for somebody else's -- while `--dry-run` plans without one. Passed as a path to a JSON file (`--bounds rig.json`), as the object itself (`--param bounds=<json>`, which is what provenance records, so a replayed or dispatched call needs no file), or as the name of a table the implementation ships: `generic-example`, whose every number is invented, for trying the tool. Hashed by CONTENT: the implementation validates the table field by field, normalises it (numbers as floats, keys sorted) and hashes the whole object, so one table at two paths is one id, any changed entry is another, and the path -- meaningful on one machine only -- never enters the hash. The whole table is hashed, prose included, because the whole table is written into the design report and a deterministic id promises its bytes. A field the implementation would not read is refused by name rather than hashed and ignored. Two shapes: a BOX table (a pulsed mole fraction at a fixed total flow, a temperature box) and a STREAMS table (two premixed streams, optionally with response constraints on each candidate's predicted product trace -- a detector floor and an isothermal-conversion ceiling -- and a wall-clock schedule). Through contract 0.9.0 this was a NAME selecting a table built into the implementation (`prototype-2026-08-25`, `rioux-2026-10-08`); those tables describe one laboratory's instrument and now travel with the campaigns that use it, and either name is refused with how to pass a file."
     },
     {
       "name": "seed",
@@ -111,13 +110,13 @@
       "spoke": "tcat-design",
       "repository": "https://github.com/TransientCatalysis/tcat-design",
       "status": "conforming",
-      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Two bounds tables by name (`bounds`): the inferred prototype and, since 2026-10-08, the rig as its operators described it (`rioux-2026-10-08`), under which each candidate's predicted CO2 plateau is held to the MS floor and its plateau conversion to the isothermal-conversion rule BEFORE the Jacobian is spent, the temperature grid is cut from the window a reference waveform satisfies (bisection, bracketed by the gas thermochemistry tables), the design variables are the two stream flows (compositions and total flow derive; the O2 fraction dips while the pulse is open), and with `rig_temperature_k` the ranking is information per wall-clock hour. `n_candidates` thins the grid by an even stride, never its head. An unknown parameter is refused; a request to sample a subset of masses is refused by name, since no calibration can consume one (tcat-calibrate-ms#8). `criterion=max-discrimination` runs on the prototype grid only. The posterior is read from the fit's report (`posterior.py`), so tcat-fit is not in this tool's identity. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2).",
+      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. The rig table (`bounds`) is an input the campaign supplies, read from a JSON file or passed as an object and hashed by content; one invented table, `generic-example`, is built in, and a run without a table is refused. Under a table with streams the design variables are the two stream flows (compositions and total flow derive; the continuous stream's gases dip while the pulse is open); with response constraints each candidate's predicted CO2 plateau is held to the table's detector floor and its plateau conversion to the table's ceiling BEFORE the Jacobian is spent, and the temperature grid is cut from the window a reference waveform satisfies (bisection, bracketed by the gas thermochemistry tables); with a schedule and `rig_temperature_k` the ranking is information per wall-clock hour. `n_candidates` thins the grid by an even stride, never its head. An unknown parameter is refused; a request to sample a subset of masses is refused by name, since no calibration can consume one (tcat-calibrate-ms#8). `criterion=max-discrimination` runs on a box table only, contrasting the table's oxygen co-feed with zero oxygen. The posterior is read from the fit's report (`posterior.py`), so tcat-fit is not in this tool's identity. Extracted from the campaign it was developed in into its own repository on 2026-09-09 (Stage 2).",
       "language": "python",
       "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
       "uses_sdk": true,
       "conformance": {
         "command": "tcat-design",
-        "checked": "2026-10-08"
+        "checked": "2026-11-11"
       },
       "stages": [
         {
@@ -128,7 +127,7 @@
         {
           "name": "candidate grid",
           "module": "tcat_design/rig.py + tcat_kinetics/waveform.py",
-          "summary": "Candidates enumerated inside the named bounds table (two stream flows under the rig table), synthesized by the kinetics library and smoothed by the measured inlet mixing lag; under the rig table each is admitted on its predicted trace and carries a schedule.",
+          "summary": "Candidates enumerated inside the rig table the campaign supplies (over the two stream flows under a streams table), synthesized by the kinetics library and smoothed by its inlet mixing lag; where the table carries response constraints each is admitted on its predicted trace, and where it carries a schedule each has a wall-clock cost.",
           "hashed_choices": [
             "bounds",
             "n_candidates",

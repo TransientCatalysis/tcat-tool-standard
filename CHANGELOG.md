@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased — PROPOSED contract change, 2026-11-11 (the bump awaits approval)
+
+**`tcat-design`: the rig table is an input the campaign supplies, hashed by content.** Decided
+by the PI 2026-11-11, ahead of the public release. `bounds` was a NAME selecting one of two
+tables built into the implementing spoke (`prototype-2026-08-25`, the default, and
+`rioux-2026-10-08`). Both tables describe one laboratory's instrument, so they leave the
+public tool and travel with the campaigns that use that instrument.
+
+- `bounds` is now declared `object`, with no default. It is passed as a path to a JSON file
+  (`--bounds rig.json`), as the object itself (`--param bounds=<json>`: what provenance
+  records, so `tcat-diagram --replay` and a dispatched call need no file), or as the name of
+  the one table the implementation ships, `generic-example`, whose every number is invented.
+- What is hashed is the table's CONTENT, validated and normalised (numbers as floats, keys
+  sorted), never the path: one table at two paths is one id, and any changed entry is another.
+  The whole table is hashed, prose included, because the whole table is written into the
+  design report. A field the implementation would not read is refused by name.
+- Both former names are refused, with how to pass a file. A run with no table is refused
+  (`--dry-run` still plans), where it used to take the prototype table silently.
+- The table now carries what the implementation used to hard-code: the pressure stamped on
+  every candidate and, for a box table, the total flow and the steady co-feed.
+
+No other tool, registry or artifact kind changes. Every `tcat-design` artifact id changes
+(the implementation's digest moved with this change in any case).
+
+**Bump required.** By `COLLABORATION.md` section 5 this is a break: two accepted values of a
+hashed parameter are removed, its default is removed, and the parameter's value changes
+meaning from a name to a content-hashed object. That is the **major** row of the table. The
+one earlier breaking change (0.2.0, identity from source) was numbered as a minor of the 0.x
+series and marked "Breaking", so the choice is 1.0.0 by the letter or 0.10.0 marked Breaking
+by precedent. It is the PI's choice; `declarations/VERSION`, each declaration's
+`contract_version` and the CONTRACT.md history table are untouched until it is made. The
+implementing spoke's own contract version (`tcat-design` 0.2.0) needs the same decision.
+
 ## Unreleased — SDK, 2026-11-02
 
 **A `git+https://...@<sha>` install mints durable again** (#27). Since contract 0.7.0 a tool
