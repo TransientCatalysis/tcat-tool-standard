@@ -2,7 +2,7 @@
 
     tcat-diagram --in fit-campaign-2026-08-26-a8da17 --store /tmp/coox -o run.drawio
     tcat-diagram --check run.drawio --store /tmp/coox
-    tcat-diagram --replay run.drawio --map tcat-fit=tcat-fit-coox
+    tcat-diagram --replay run.drawio --map tcat-calibrate=tcat-calibrate-ms
     tcat-diagram --schema -o pipeline.drawio
 
 THE DIAGRAM IS DERIVED, NEVER DRAWN. Every block and edge comes from the
@@ -1105,7 +1105,7 @@ def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]
                 f"{expected}" + (
                     " -- under the SAME code identity, so the id moved without the "
                     "code moving: something the tool reads is not hashed, or the "
-                    "tool is nondeterministic (fragile 2)"
+                    "tool is nondeterministic"
                     if nodes and "+" in _hashed_tool_version(nodes.get(expected, Node("")).tool)
                     else " -- the diagram no longer describes this pipeline"))
             break
@@ -1128,7 +1128,7 @@ def main(argv: list[str] | None = None) -> int:
             "Examples:\n"
             "  tcat-diagram --in fit-x-2026-09-01-abc123 -o run.drawio\n"
             "  tcat-diagram --check run.drawio\n"
-            "  tcat-diagram --replay run.drawio --map tcat-fit=tcat-fit-coox\n"
+            "  tcat-diagram --replay run.drawio --map tcat-calibrate=tcat-calibrate-ms\n"
             "  tcat-diagram --schema -o pipeline.drawio\n"
         ),
     )
@@ -1150,7 +1150,7 @@ def main(argv: list[str] | None = None) -> int:
                         "minted id equals the id drawn")
     p.add_argument("--map", action="append", default=[], metavar="DECLARED=CMD",
                    help="bind a declared tool name to an installed command, "
-                        "e.g. tcat-fit=tcat-fit-coox (repeatable)")
+                        "e.g. tcat-calibrate=tcat-calibrate-ms (repeatable)")
     p.add_argument("-o", "--out", metavar="FILE",
                    help="output path (default: stdout)")
     p.add_argument("--format", default="drawio", choices=["drawio", "svg"],
@@ -1174,7 +1174,7 @@ def main(argv: list[str] | None = None) -> int:
         declared_name, _, cmd = item.partition("=")
         # A command name, never a path. The documented use is pointing a
         # declared tool at a differently-named implementation
-        # (`--map tcat-fit=tcat-fit-coox`), and the replay runs whatever this
+        # (`--map tcat-calibrate=tcat-calibrate-ms`), and the replay runs whatever this
         # says -- so `--map tcat-calibrate=/bin/rm` was equally accepted. A
         # bare name still has to be found on PATH, which is the same trust
         # boundary every other command here sits behind.

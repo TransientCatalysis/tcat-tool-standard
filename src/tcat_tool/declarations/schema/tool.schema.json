@@ -414,7 +414,7 @@
                 },
                 "module": {
                   "type": "string",
-                  "description": "Where the code lives, e.g. 'tcat_coox/fit.py'."
+                  "description": "Where the code lives, e.g. 'tcat_fit/fit.py'."
                 },
                 "hashed_choices": {
                   "type": "array",

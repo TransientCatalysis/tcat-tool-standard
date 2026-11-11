@@ -71,7 +71,7 @@
       "default": null,
       "hashed": false,
       "hashed_exception_reason": "No artifact is committed.",
-      "description": "DECLARED=COMMAND binding for replay (repeatable), e.g. tcat-fit=tcat-fit-coox -- provenance records declared tool names, installed commands are spoke-suffixed."
+      "description": "DECLARED=COMMAND binding for replay (repeatable), e.g. tcat-calibrate=tcat-calibrate-ms -- provenance records declared tool names, and an installed command may be named differently."
     }
   ],
   "agent": {
