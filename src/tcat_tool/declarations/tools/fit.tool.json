@@ -171,7 +171,7 @@
         "command": "tcat-fit",
         "checked": "2026-09-09"
       },
-      "notes": "Fits the five-step LH CO oxidation mechanism (steps 4 and 5 irreversible, eight constants) to measured CO2 transients, backed by discopt-mkm for the mechanism and a backward-Euler JAX integrator verified against discopt's implicit Radau. Fitted against a real CO-oxidation PRBS campaign at several temperatures; only a minority of the constants are identifiable, and the emitted ensemble says so. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Fits the microkinetic mechanism of the model specification (input 0) to measured concentration transients, backed by discopt-mkm for the mechanism and implicit JAX integrators (SDIRK2 by default, backward Euler by name) verified against discopt's implicit Radau. Developed against a CO-oxidation PRBS campaign at several temperatures, where only a minority of the constants are identifiable, and the emitted ensemble says so. Extracted from a private campaign repository into its own on 2026-09-09.",
       "stages": [
         {
           "name": "resample",
