@@ -84,9 +84,9 @@ Two things to carry forward from it regardless of who wraps what:
 
 ### The Gusmão differentiable-DAE solver (`cqbax`/`cspax` — NAME UNSETTLED) — Gabriel Gusmão
 
-**Naming rule (AJM, 2026-08-25):** the package name is unsettled — the private
-repo is `cqbax`, the identifiability draft publicly cites `cspax`, and Gusmão has
-not said which is canonical. Until he does: refer to it in prose as **"the Gusmão
+**Naming rule (2026-08-25):** the package name is unsettled — the repository is
+`cqbax`, `cspax` is the name cited elsewhere, and its author has not said which is
+canonical. Until then: refer to it in prose as **"the Gusmão
 differentiable-DAE solver"**, never bind a dependency, import, spoke command
 name, or capability `implementations.spoke` value to either spelling, and treat
 every existing occurrence of either string as a placeholder for one future
@@ -100,8 +100,8 @@ Differentiable solver for stiff DAE-constrained ODEs `ẋ = M f(x)` with a fast 
 |---|---|
 | Language | Python / JAX (`jax`, `diffrax`, `equinox`) |
 | License | MIT, declared in `pyproject.toml` |
-| Visibility | **Private.** AJM has access. |
-| Note | Repository is `cqbax`; there is also a `cspax` with the same description. **New evidence toward cspax being canonical:** the group's kinetics-identifiability draft (Gusmao & Medford, targeting ACS Catalysis) cites CSPAX at github.com/gusmaogabriels/cspax as its forward solver, with the implicit-function-theorem adjoint (`dx*/dp = -(dg/dx)^-1 dg/dp`, cost independent of parameter count) validated against central finite differences to <=0.1%. Still ask Gusmão to confirm and to state visibility/DOI plans. |
+| Visibility | **Private.** |
+| Note | Repository is `cqbax`; there is also a `cspax` with the same description. Which is canonical, and its visibility and DOI plans, are open questions for its author. |
 
 **Where it fits:** the stiff-integration core of `tcat-fit`, and `models/microkinetic.py`. This is the closest match of the three to the specific numerical problem in front of us — its stated primary application is heterogeneous catalysis microkinetic modeling, where surface intermediates equilibrate ~10^18 times faster than the gas phase.
 
@@ -143,7 +143,7 @@ The spoke framing answers most of what used to be a list of hesitations: a spoke
 
 One of the three blockers cleared: **`discopt-mkm` is public and MIT**, so it can be depended on by a spoke today. Two remain before the others become spokes anyone else can install:
 
-1. **`cqbax` is private.** A spoke nobody can `pip install` cannot be a dependency of a reproducible pipeline, and it cannot be cited in a publication until it is public or archived with a DOI. Ask Gusmão about visibility and a Zenodo deposit. Note also: there is a private `cspax` with the same description — confirm which is canonical.
+1. **`cqbax` is private.** A spoke nobody can `pip install` cannot be a dependency of a reproducible pipeline, and it cannot be cited in a publication until it is public or archived with a DOI. Ask its author about visibility and a Zenodo deposit. Note also: there is a `cspax` with the same description — confirm which is canonical.
 2. **`discopt-doe` declares no license.** No license means no permission to use, strictly read. `discopt` and `pounce` are EPL-2.0, so this is likely an oversight and a one-line fix upstream — but it needs asking before anything depends on the plugin. The DMSP names third-party license incompatibility as a legitimate reason to deviate from open release, so it is much better found now than at submission.
 
 On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through published APIs, in a spoke that is not part of the hub. That does not change the license of anything else, and both packages ship on PyPI expressly to be used that way. Worth a line in the release checklist rather than a discovery at submission, and worth a real answer from the institution's side rather than mine.
