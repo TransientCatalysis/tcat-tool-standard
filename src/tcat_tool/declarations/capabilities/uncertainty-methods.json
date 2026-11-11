@@ -19,8 +19,8 @@
       "notes": "Honest caveats, worth recording before the code exists because they are easy to forget once it does. It is a local quadratic approximation, and kinetic posteriors are routinely banana-shaped from rate-constant correlations, so it will understate that badly. It needs the Hessian at the optimum, which for a stiff ODE means adjoint sensitivities or finite differences whose step size is its own problem. And it says nothing about identifiability: three parameters with a flat direction between them give a near-singular Hessian and an ensemble that looks confident in exactly the direction it should not.\n\nKNOWN LIMIT, and it bites on the first real fit: an asymptotic approximation about the optimum describes local curvature, not the posterior, and it says nothing about a parameter whose likelihood is flat along a ridge. On the real CO-oxidation fit the largest parameter correlation is essentially one -- two constants determined essentially only as a product -- so marginal intervals look tight while the pair is undetermined. Answering an identifiability claim honestly needs profile_likelihood or a sampled method, not this.\n\nTHE GROUP'S OWN VERDICT on this regime (Gusmao & Medford, kinetics-identifiability draft): where the FIM is ill-conditioned (cond >= 1e7), Cramer-Rao standard deviations from a truncated pseudo-inverse are 'a rank-truncation artifact and not quoted as a confidence statement'; the FIM is used only for RANKING experiments by relative information content. The real CO-oxidation fit is in exactly that regime. Quote Laplace intervals as curvature diagnostics, never as confidence statements, on any fit whose correlation structure is ridge-dominated.",
       "implementations": [
         {
-          "spoke": "tcat-campaign-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
+          "spoke": "tcat-fit",
+          "repository": "https://github.com/TransientCatalysis/tcat-fit",
           "license": "MIT",
           "status": "conforming",
           "notes": "Delta-method covariance s^2 * pinv(J^T J) in log10 space, from an analytic jax.jacfwd Jacobian at the optimum. The ensemble is drawn from the FULL covariance -- an early version drew each parameter independently, which has correct marginals and silently discards the correlation structure that experiment design consumes."
@@ -48,14 +48,14 @@
       "description": "Hamiltonian Monte Carlo. A genuinely sampled posterior.",
       "status": "declared",
       "family": "sampled",
-      "blocked_on": "LESS blocked than this entry claimed. It said a differentiable forward model was needed and named cqbax's adjoint gradients as the enabling piece. tcat-campaign-coox now has a differentiable forward model: the backward-Euler integrator runs under jax.lax.scan and is already differentiated with jax.jacfwd in the fitter. Reverse-mode through the scan is what a sampler wants and JAX supports it. cqbax remains the better answer at scale, because adjoint cost is independent of parameter count, but it is no longer the gate. The real remaining question is whether a posterior over a likelihood this ridged is worth sampling before the ridge is understood."
+      "blocked_on": "LESS blocked than this entry claimed. It said a differentiable forward model was needed and named cqbax's adjoint gradients as the enabling piece. The kinetics library (tcat-kinetics) now has a differentiable forward model: the backward-Euler integrator runs under jax.lax.scan and is already differentiated with jax.jacfwd in the fitter (tcat-fit). Reverse-mode through the scan is what a sampler wants and JAX supports it. cqbax remains the better answer at scale, because adjoint cost is independent of parameter count, but it is no longer the gate. The real remaining question is whether a posterior over a likelihood this ridged is worth sampling before the ridge is understood."
     },
     {
       "name": "nuts",
       "description": "No-U-Turn sampler. HMC with automatic step-size and trajectory-length adaptation.",
       "status": "declared",
       "family": "sampled",
-      "blocked_on": "same as hmc: a differentiable forward model exists in tcat-campaign-coox, so this is no longer gated on cqbax. Preferred over plain hmc once either is attempted, because it removes the step-size and trajectory-length tuning that otherwise dominates the effort."
+      "blocked_on": "same as hmc: a differentiable forward model exists in tcat-kinetics, so this is no longer gated on cqbax. Preferred over plain hmc once either is attempted, because it removes the step-size and trajectory-length tuning that otherwise dominates the effort."
     },
     {
       "name": "ensemble_mcmc",

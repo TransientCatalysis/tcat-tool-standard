@@ -24,8 +24,8 @@
       "status": "available",
       "implementations": [
         {
-          "spoke": "tcat-campaign-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
+          "spoke": "tcat-ingest",
+          "repository": "https://github.com/TransientCatalysis/tcat-ingest",
           "status": "conforming",
           "notes": "Implemented for ONE export layout: a CO-oxidation quadrupole summary workbook, whose canonical CSVs carry a separate time column per species. Note the registry name is already too narrow -- the source is an .xlsx workbook, not a CSV, and the conversion to CSV is what this converter does rather than what it reads."
         }
