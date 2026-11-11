@@ -18,7 +18,7 @@ Anything. A spoke is discoverable through its hub declaration, not its name, and
 
 ```
 tcat-fit-cqbax          a wrapper around a specific back-end
-psu-prbs-analysis       a lab's analysis code
+prbs-analysis           a lab's analysis code
 jsmith-sindy            a student's work
 odh-mechanism-tools     a sub-project
 ```

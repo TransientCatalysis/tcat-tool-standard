@@ -152,7 +152,7 @@ Runs the whole pipeline on synthetic data using the **real** contract, store, pr
 | Variable | |
 |---|---|
 | `TCAT_STORE` | artifact store root (default `~/.tcat/store`). One variable points a whole pipeline at scratch. |
-| `TCAT_SITE` | site name recorded in provenance, e.g. `gt-pace`, `psu-rioux`, `bnl` |
+| `TCAT_SITE` | site name recorded in provenance, e.g. `my-cluster`, `my-lab` |
 
 ## Licensing
 
@@ -160,4 +160,4 @@ MIT for the Python source ([`LICENSE`](LICENSE)); CC-BY-4.0 for documentation, t
 
 ## Acknowledgment
 
-DOE Genesis Mission, DE-FOA-0003612, *Transient Kinetics and Spectroscopy for Agentic Digital Twins to Upgrade Domestic Alkane Feedstocks into Value-Added Chemicals* (Phase I).
+Supported by the U.S. Department of Energy, Genesis Mission, award DE-SC0026638.

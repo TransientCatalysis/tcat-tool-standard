@@ -71,7 +71,7 @@ Worked against the cases that prompted this (PI, 2026-09-09):
 |---|---|---|
 | IR calibration | **2** — `tcat-calibrate-ir` | Same interface: instrument signal + sensor model → concentrations. Different bench, different owner. |
 | Another lab's MS chain | **2** if that lab reviews it; **1** (`sensor_model=`) if we do | Ownership decides, not the chemistry. |
-| A discrimination design | **1** — `criterion=max-discrimination` | Already in the registry, and notebook 4 mints it beside a Ds design from the same CLI. |
+| A discrimination design | **1** — `criterion=max-discrimination` | Already in the registry, and a campaign notebook mints it beside a Ds design from the same CLI. |
 | …that needs a second posterior | **1**, still | `tcat-design` declares an optional `competitor` input: the interface anticipated it, and 1–3 inputs is within range. |
 | A criterion consuming a mechanism rather than a posterior | **4** | Different input KIND. That is an interface change, and pretending otherwise makes the declaration lie. |
 | Six criteria at 600 lines each | **3** | The tool is not the problem; the maths having nowhere to live is. |
@@ -185,7 +185,7 @@ the *source* rather than of a human's memory dissolves all three.
 A campaign is where science happens and where nothing is implemented. Its record (the
 `campaign` document kind) pins the exact tool identities the study ran with — a lockfile — so
 "which code produced this study" is answerable without walking every artifact. The five
-CO-oxidation notebooks, the PSU reproduction chain, the model-specs and the pipelines are a
+CO-oxidation notebooks, the reference-reproduction chain, the model-specs and the pipelines are a
 campaign; what remains of `tcat-campaign-coox` after its tools are extracted is the first one.
 
 **Diagrams are the lockfile's audit.** `tcat-diagram --campaign <record>` draws the study's
@@ -199,7 +199,7 @@ without opening a record.
 
 ## Staging
 
-1. **Done 2026-09-08 in place** (`tcat-tool-standard` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-campaign-coox` from 2cb3f6a): packages laid out under their future names inside one
+1. **Done 2026-09-08 in place** (`tcat-tool-standard` 0.4.0 / contract 0.2.0, schema 0.3.0): packages laid out under their future names inside one
    distribution; `tools.py` cut by call graph into one `cli.py` per tool; `campaign.py` cut into
    its model, fit and design halves; the kinetics↔fitter couplings broken; per-tool identity
    with automatic digests; spec bodies hashed minus a prose allowlist; `solvers.json`;
@@ -226,7 +226,7 @@ Three hubs, one per kind of thing that has a standard, named the same way:
 |---|---|---|---|
 | `tcat-data-standard` | `tcat-data-standard` | `tcat_data` → `tcat_data` | what a valid **record** is (every document kind, `campaign` included) |
 | `tcat-tool-standard` | `tcat-tool-standard` | `tcat_tool` → `tcat_tool` | what a valid **tool** is: contract, declarations, SDK, `tcat-conform` |
-| — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (today `tcat-campaign-coox/examples/_notebook_kit.py` + `tcat_coox.notebook.Session`), a `tcat-campaign check` |
+| — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (seeded from the first campaign's own kit), a `tcat-campaign check` |
 
 "Analysis" was ambiguous — it named a hub that implements no analysis — and the data/tool/campaign
 triple reads without explanation. `tcat-index` stays as the DMSP's research database (the

@@ -78,8 +78,8 @@ same version number, because nothing compares two consecutive builds.
 So take a worktree, one per session, and name the store after it:
 
 ```bash
-git worktree add ../wt/psu-chain <commit>      # pinned; your source cannot move
-export TCAT_STORE=~/tcat-stores/coox-psu-chain # and neither can your store
+git worktree add ../wt/my-chain <commit>       # pinned; your source cannot move
+export TCAT_STORE=~/tcat-stores/my-chain       # and neither can your store
 ```
 
 That is the only measure here that PREVENTS the fork. Everything else detects
@@ -193,7 +193,7 @@ Add the entry with `status: declared` and a `blocked_on` line while you build; f
 
 Everything downstream depends on calibration code, so it gets a tighter gate than a fitting tool.
 
-1. **Reviewed by whoever owns the instrument.** Not by whoever is available. The MS sensor model is the Rioux lab's to approve; the XAS model is Frenkel's. The spoke manifest's `contacts` block exists so the reviewer is identifiable.
+1. **Reviewed by whoever owns the instrument.** Not by whoever is available. The MS sensor model is the mass spectrometer's owners' to approve; the XAS model is the beamline group's. The spoke manifest's `contacts` block exists so the reviewer is identifiable.
 2. **Never silently applied to existing artifacts.** A calibration change produces new artifacts with new ids; it does not mutate old ones. The data standard enforces a content-addressed `calibration_id` so a hand-written label cannot be edited in place.
 3. **Calibration uncertainty must propagate.** Dropping it makes every derived trace look more certain than it is, and the loss is invisible downstream.
 4. **Background subtraction and reference selection stay separate**, each with its own cited artifact. Fold either into the sensor model and a later revision cannot be traced to the traces it affected.

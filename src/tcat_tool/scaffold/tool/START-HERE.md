@@ -144,9 +144,9 @@ connect to the hub.
 - Declare yourself even while you are in the sandbox — that is the whole
   obligation at this stage, and it is what stops two people writing the same
   thing.
-- The worked example is
-  [`tcat-campaign-coox`](https://github.com/TransientCatalysis/tcat-campaign-coox):
-  six conforming commands on a real campaign.
+- The tool spokes in the organisation (`tcat-fit`, `tcat-calibrate-ms`,
+  `tcat-spec` and the rest) are worked examples: conforming commands used on
+  a real campaign.
 
 ## If you get stuck
 
