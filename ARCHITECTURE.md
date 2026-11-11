@@ -15,12 +15,12 @@ do science — and identity belongs to the tool.**
 | kind | holds | identity | example |
 |---|---|---|---|
 | **hub** (2) | the data schemas; the tool contract and declarations | its own semver | `tcat-data-standard`, `tcat-tool-standard` |
-| **data spoke** | data, manifests, instrument converters | per record (checksums) | `tcat-data-psu-coox` |
+| **data spoke** | data, manifests, instrument converters | per record (checksums) | `tcat-data-synth-coox` |
 | **tool spoke** | *one* CLI, one importable package, one owner | `<name>@<semver>+<digest>` | `tcat-fit`, `tcat-calibrate-ms` |
 | **library** | code several tools import; mints nothing | `<name>@<semver>+<digest>`, folded into each tool's digest | `tcat-kinetics` |
-| **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `tcat-campaign-coox` |
+| **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `tcat-campaign-synth-coox` |
 
-A **spoke is a CLI.** The earlier design put six tools in one spoke (`tcat-campaign-coox`) with one
+A **spoke is a CLI.** The earlier design put six tools in one spoke (the original CO-oxidation campaign) with one
 version, and a fix to the fitter re-hashed every calibration artifact in every store because the
 spoke's number moved. A fitting CLI is used across projects and has to be one thing with one
 version; a calibration chain is one instrument's and belongs to that instrument's lab. Neither
@@ -186,7 +186,8 @@ A campaign is where science happens and where nothing is implemented. Its record
 `campaign` document kind) pins the exact tool identities the study ran with — a lockfile — so
 "which code produced this study" is answerable without walking every artifact. The five
 CO-oxidation notebooks, the reference-reproduction chain, the model-specs and the pipelines are a
-campaign; what remains of `tcat-campaign-coox` after its tools are extracted is the first one.
+campaign; what remained of the original CO-oxidation repository after its tools were extracted
+was the first one. `tcat-campaign-synth-coox` is the public example of one.
 
 **Diagrams are the lockfile's audit.** `tcat-diagram --campaign <record>` draws the study's
 whole lineage from provenance and draws the pins beside it; `--check` fails, by artifact and by
@@ -210,7 +211,7 @@ without opening a record.
    CODEOWNERS, CITATION and the bare command name. A second, smaller re-hash came with it,
    because each tool now stamps its own repository as its spoke and that literal is in
    the AST. Fifteen repositories where there were eight.
-3. **Done 2026-09-09.** The residue is `tcat-campaign-coox`; its `campaign.json` is its
+3. **Done 2026-09-09.** The residue is the original CO-oxidation campaign; its `campaign.json` is its
    manifest and lockfile (seven identities pinned, `tcat-campaign check` in CI);
    `tcat-campaign-standard` (`CAMPAIGN.md`, the notebook kit, the claim register, the check)
    was seeded from the campaign's kit; the campaign skeleton ships in the campaign standard (`tcat-campaign init`). Later the same
@@ -323,7 +324,7 @@ flowchart LR
     CS["tcat-campaign-standard<br/>what a valid study is"]
   end
   subgraph D [data spokes]
-    d1["tcat-data-psu-coox"]
+    d1["tcat-data-synth-coox"]
   end
   subgraph L [libraries]
     k["tcat-kinetics"]
@@ -332,7 +333,7 @@ flowchart LR
     t1["tcat-fit"]; t2["tcat-design"]; t3["tcat-calibrate-ms"]; t4["tcat-spec · tcat-ingest · tcat-report"]
   end
   subgraph C [campaigns — data × tools → science]
-    c1["tcat-campaign-coox<br/>specs · pipelines · notebooks · lockfile"]
+    c1["tcat-campaign-synth-coox<br/>specs · pipelines · notebooks · lockfile"]
   end
   DS -. governs .-> D
   TS -. governs .-> T
