@@ -16,11 +16,9 @@
       "implementations": [
         {
           "spoke": "circx",
-          "repository": "https://github.com/gusmaogabriels/circx",
-          "install": "pip install circx  # currently private",
           "license": "MIT",
           "status": "sandbox",
-          "notes": "Differentiable stiff DAE integration in JAX, with adjoint gradients whose cost is independent of parameter count. Candidate spoke, not yet wired to the CLI shape."
+          "notes": "An affiliated back-end by Gabriel Gusm\u00e3o, not yet public, so there is nothing to install or link yet. Differentiable stiff DAE integration in JAX, with adjoint gradients whose cost is independent of parameter count. Candidate spoke, not yet wired to the CLI shape."
         }
       ],
       "references": [
@@ -81,10 +79,9 @@
       "implementations": [
         {
           "spoke": "circx",
-          "repository": "https://github.com/gusmaogabriels/circx",
           "license": "MIT",
           "status": "sandbox",
-          "notes": "Its stated primary application is exactly this -- microkinetic models where surface intermediates equilibrate ~10^18x faster than the gas phase."
+          "notes": "An affiliated back-end by Gabriel Gusm\u00e3o, not yet public. Its stated primary application is exactly this -- microkinetic models where surface intermediates equilibrate ~10^18x faster than the gas phase."
         }
       ],
       "references": [
@@ -119,11 +116,9 @@
           "notes": "The mechanism inside a 1-D axially-dispersed packed-bed PDE, integrated by a stiff MATLAB solver and fitted by multistart nonlinear least squares, with k_-4 closed thermodynamically. Not a spoke and not installable -- listed because it is the reference the reproduction comparison is stated against. Note it rescales some constants inside the objective."
         },
         {
-          "spoke": "tcat-campaign-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
-          "license": "MIT",
+          "spoke": "not publicly implemented",
           "status": "conforming",
-          "notes": "Mechanism declared as a discopt-mkm spec; transient solved by a backward-Euler JAX integrator cross-checked against discopt's implicit Radau to 2e-10 over chained segments."
+          "notes": "Not publicly implemented under this name. The mechanism was declared as a discopt-mkm spec and its transient solved by a backward-Euler JAX integrator cross-checked against discopt's implicit Radau, in a campaign repository that is not public. The public route is the one this entry's deprecation names: the family `microkinetic` (implemented by tcat-fit) with the mechanism passed as a model-spec artifact."
         }
       ],
       "notes": "This was an INSTANCE, not a family. A specific mechanism belongs in a model-spec artifact, whose id is a content hash, not in a curated registry whose entries cost a pull request each. Pass the family here and the mechanism as tcat-fit's input 0. Deprecated in the same pass that introduced it: adding it was the mistake that surfaced the design problem.",
