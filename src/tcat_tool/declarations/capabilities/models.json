@@ -12,7 +12,7 @@
       "family": "data_driven",
       "interpretable": false,
       "stiff": true,
-      "blocked_on": "the same question as rnn: what the neural-network baseline actually is. The CO-oxidation PRBS data is in hand, but the archive's NN work is on a different reaction (CO2 adsorption over ceria) and reports no metrics.",
+      "blocked_on": "the same question as rnn: what the neural-network baseline actually is. The CO-oxidation PRBS data is in hand, but the neural-network work available so far is on a different reaction and reports no metrics.",
       "implementations": [
         {
           "spoke": "cqbax",
@@ -34,7 +34,7 @@
       "family": "data_driven",
       "interpretable": false,
       "stiff": false,
-      "blocked_on": "identifying what the neural-network baseline actually is. The archive's neural-network work is not a CO-oxidation surrogate: it is a PyTorch LSTM rolled out node-by-node over the bed (named PINN in the source, though no physics residual appears in its loss) fitted to CO2 ADSORPTION over ceria, on a chronological 40/60 train/test split, with no seed, no validation set, and no saved metrics -- only checkpoints. Two further learned-rate-law variants sit alongside it: a MATLAB dlnetwork embedded in the PDE right-hand side, gradient-estimated by finite differences and initialised to all zeros (which makes its units symmetric and its ReLU branch dead, so it probably does not train), and a fixed-form six-term regression called SINDy that has no sparsity step. None of these is a published CO-oxidation baseline. PSU must say what the baseline is measured against before this entry has a target."
+      "blocked_on": "identifying what the neural-network baseline actually is. The neural-network work available so far is not a CO-oxidation surrogate and none of it is a published CO-oxidation baseline, so the experimental groups must say what the baseline is measured against before this entry has a target."
     },
     {
       "name": "reactive-sindy",
@@ -58,7 +58,7 @@
         "10.1063/1.5066099",
         "10.1073/pnas.1517384113"
       ],
-      "notes": "The archive contains a precedent worth knowing about before implementing this: a function named sindy.m that is a fixed six-term library in (gas mole fraction x vacant sites, occupied sites) with no thresholding and no sparsity loop -- a nonlinear regression of predetermined form rather than sparse identification. If a comparison against PSU's prior work is wanted, that is what it would be against."
+      "notes": "A precedent worth knowing about before implementing this: an earlier regression named for SINDy that is a fixed six-term library in (gas mole fraction x vacant sites, occupied sites) with no thresholding and no sparsity loop -- a nonlinear regression of predetermined form rather than sparse identification. If a comparison against prior work is wanted, that is what it would be against."
     },
     {
       "name": "lh-two-site",
@@ -113,10 +113,10 @@
       "stiff": true,
       "implementations": [
         {
-          "spoke": "PSU MATLAB (unversioned, in PRBS_code_data)",
+          "spoke": "Penn State MATLAB reactor model (unversioned, not distributed)",
           "license": "none declared",
           "status": "sandbox",
-          "notes": "odefun5step.m plus objlqsf.m: the mechanism inside a 1-D axially-dispersed packed-bed PDE at 101 nodes, ode23tb, lsqnonlin with a five-point MultiStart. Fits ten parameters with k_-4 closed thermodynamically. Not a spoke and not installable -- listed because it is the reference the reproduction comparison is stated against. Note it carries an undeclared 1e5 rescaling on three constants inside the objective."
+          "notes": "The mechanism inside a 1-D axially-dispersed packed-bed PDE, integrated by a stiff MATLAB solver and fitted by multistart nonlinear least squares, with k_-4 closed thermodynamically. Not a spoke and not installable -- listed because it is the reference the reproduction comparison is stated against. Note it rescales some constants inside the objective."
         },
         {
           "spoke": "tcat-campaign-coox",
