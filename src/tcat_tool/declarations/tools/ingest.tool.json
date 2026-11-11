@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-ingest",
   "prefix": "canon",
   "summary": "Convert an instrument-native file into a canonical-layer artifact, validating against the data standard.",
@@ -71,7 +71,7 @@
         "command": "tcat-ingest",
         "checked": "2026-09-09"
       },
-      "notes": "Three converters, each a verified copy: validates the manifest against the standard, verifies the file's sha256, makes the converter's own check, and commits the file with its dataset document. `ms-csv` (the default) is a mass-spectrometer export with a time column per species and checks nothing beyond the checksum; `csv` checks that the header carries every channel the dataset declares; `ir-spectra` checks a spectral container (one Zarr format-3 group in one ZIP file, the layout tcat-spectra writes) without the Zarr reader -- the ZIP's CRCs, the group and array metadata, that the spectra, their axis and the frame index agree in shape, that every declared channel is an array, and that the declared shape and quantity are the container's; it does not decode the chunk payloads. Handles one file per dataset. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2).",
+      "notes": "Three converters, each a verified copy: validates the manifest against the standard, verifies the file's sha256, makes the converter's own check, and commits the file with its dataset document. `ms-csv` (the default) is a mass-spectrometer export with a time column per species and checks nothing beyond the checksum; `csv` checks that the header carries every channel the dataset declares; `ir-spectra` checks a spectral container (one Zarr format-3 group in one ZIP file, the layout tcat-spectra writes) without the Zarr reader -- the ZIP's CRCs, the group and array metadata, that the spectra, their axis and the frame index agree in shape, that every declared channel is an array, and that the declared shape and quantity are the container's; it does not decode the chunk payloads. Every converter copies a file that is already canonical, so a manifest whose `layer` is not `canonical` is refused by field: the document is written into the artifact as it is, and the artifact is declared canonical. Handles one file per dataset. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2).",
       "stages": [
         {
           "name": "checksum gate",

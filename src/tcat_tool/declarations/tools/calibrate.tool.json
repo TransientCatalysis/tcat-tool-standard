@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-calibrate",
   "prefix": "conc",
   "summary": "Apply a sensor model to a canonical signal, emitting a derived trace in physical units.",
@@ -12,7 +12,7 @@
         "role": "signal",
         "accepts": "dataset",
         "layer": "canonical",
-        "description": "The raw-quantity trace. Position 0."
+        "description": "The raw-quantity trace. Position 0. CANONICAL layer: raw counts, ion currents or single-beam intensities in a tidy container with units and uncertainty declared per channel -- what tcat-ingest emits. The data standard's layers name the state of the container, not of the quantity, so `raw counts` live in the canonical layer. An implementation must REFUSE a raw-layer record (an instrument file that has not passed the canonical gate) and a derived one (a sensor model has already been applied), naming the field. One declared exception: a sensor model that is the SECOND stage of a chain reads the first stage's derived output -- `ir-band-area` reads the absorbance dataset `ir-absorbance` emits -- and is guarded by `corrections_applied` instead."
       },
       {
         "role": "calibration",
@@ -32,7 +32,7 @@
     "layer": "derived",
     "quantity_change": "quantity",
     "validates_against": "dataset",
-    "description": "A derived trace whose channels declare the NEW quantity, with calibration_ref citing the sensor model. Calibration uncertainty, where the sensor model states one, travels as the cited calibration's per-coefficient sigmas -- a rank-q systematic, not a per-point sigma column; see the description for why the folded-in shape was wrong."
+    "description": "A derived trace whose channels declare the NEW quantity, with calibration_ref citing the sensor model. Calibration uncertainty, where the sensor model states one, travels as the cited calibration's per-coefficient sigmas -- a rank-q systematic, not a per-point sigma column; see the description for why the folded-in shape was wrong. The record's `provenance` is the artifact's own id: the record the SDK commits beside the document is the provenance, stamped from the code that ran, so the document repeats neither a tool version nor a timestamp and two runs of one computation write the same bytes. It inherits from its input what is true of the output (sample, protocol, instrument, access terms, status) and not what describes the input record (its review, its stewards, its free-text notes, its provenance); `files` lists the table or container beside it, checksummed."
   },
   "parameters": [
     {
@@ -223,12 +223,12 @@
         "command": "tcat-calibrate-ms",
         "checked": "2026-09-09"
       },
-      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across every run: bit-identical in all but a handful of values, those within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across every run: bit-identical in all but a handful of values, those within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Consumes the canonical layer only: a raw-layer or derived signal is refused by name. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2).",
       "stages": [
         {
-          "name": "verify-or-apply",
+          "name": "verify-or-refuse",
           "module": "tcat_calibrate_ms/calibrate.py",
-          "summary": "Pre-calibrated inputs are CHECKED against corrections_applied and passed through; raw counts proceed to the chain. Refuses to double-correct."
+          "summary": "The signal must be the canonical layer; a dataset that records either calibration, a fragmentation split or a linear calibration under corrections_applied is REFUSED rather than passed through or corrected twice. Raw counts proceed to the chain."
         },
         {
           "name": "cracking deconvolution",
@@ -311,7 +311,7 @@
         {
           "name": "band fit",
           "module": "tcat_spectra/bandfit.py",
-          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error. The profile family (fixed eta, free eta, split asymmetric) is a hashed choice.",
+          "summary": "Bounded least squares per frame with the model-spec's bounds, each of which must have lower < upper: an empty or inverted box is refused by name (the specification, the parameter, the band, the bounds) before any frame is fitted; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error. The profile family (fixed eta, free eta, split asymmetric) is a hashed choice.",
           "hashed_choices": [
             "solver",
             "warm_start",

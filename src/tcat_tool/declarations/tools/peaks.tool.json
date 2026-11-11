@@ -1,9 +1,9 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-peaks",
   "prefix": "band",
   "summary": "Locate the spectral features a time series of spectra can support, and emit them as a band model-spec.",
-  "description": "A band list is the hypothesis a per-frame spectral fit is conditioned on -- which bands exist, roughly where, how wide they may be -- and the walkthrough this tool ports demonstrates numerically that ONE spectrum cannot determine it: any smooth curve is reproduced arbitrarily well by enough overlapping profiles, in many different ways. A TIME SERIES can, because real species evolve smoothly and detector noise does not. So this tool consumes a 2-D absorbance dataset and emits a model-spec: the anchors, their bounds derived from the nearest-neighbour spacing, and the line shape, under a content-addressed id, with the dataset and every hyperparameter in its provenance. tcat-calibrate then takes that spec as its optional `model` input.\n\nIt is a tool rather than a parameter on tcat-calibrate because its output is a different artifact KIND (lever 4 in ARCHITECTURE.md): a model-spec other work is built on, comparable by `--in` against a literature list registered by hand through tcat-spec. The name is `tcat-peaks`, not `tcat-discover`: `discover` is reserved in spirit for MECHANISM discovery (the model-spec schema's own example derivation is 'proposed by discover_mechanism run 14'), and a peak list is not a mechanism.",
+  "description": "A band list is the hypothesis a per-frame spectral fit is conditioned on -- which bands exist, roughly where, how wide they may be -- and the walkthrough this tool ports demonstrates numerically that ONE spectrum cannot determine it: any smooth curve is reproduced arbitrarily well by enough overlapping profiles, in many different ways. A TIME SERIES can, because real species evolve smoothly and detector noise does not. So this tool consumes a 2-D absorbance dataset and emits a model-spec: the anchors, their bounds derived from the nearest-neighbour spacing (a lone anchor's from a declared lone-band spacing), and the line shape, under a content-addressed id, with the dataset and every hyperparameter in its provenance. tcat-calibrate then takes that spec as its optional `model` input.\n\nIt is a tool rather than a parameter on tcat-calibrate because its output is a different artifact KIND (lever 4 in ARCHITECTURE.md): a model-spec other work is built on, comparable by `--in` against a literature list registered by hand through tcat-spec. The name is `tcat-peaks`, not `tcat-discover`: `discover` is reserved in spirit for MECHANISM discovery (the model-spec schema's own example derivation is 'proposed by discover_mechanism run 14'), and a peak list is not a mechanism.\n\nA LONE anchor has no neighbour, so its nearest-neighbour spacing is zero and boxes sized from it would be empty. An implementation must size a lone band's boxes from a declared spacing instead, record that spacing in the emitted spec, and use the same number wherever it fits a single band (a BIC comparison over the band count fits one). It must never emit a box with lower >= upper: a specification with no room in a box is a hypothesis no fit can use, and it is refused by name rather than minted.",
   "inputs": {
     "min": 1,
     "max": 1,
@@ -20,7 +20,7 @@
     "kind": "model-spec",
     "quantity_change": "none",
     "validates_against": "model-spec",
-    "description": "A model-spec of family `generated`: `free_parameters` in the packing order [centres, heights, fwhms] with the bounds the fit will enforce, `provenance` naming this run, `derivation` stating the method and hyperparameters in one line, and `extensions.bands` carrying per band the anchor, its saliency, its nearest-neighbour spacing and the line shape (pseudo_voigt, eta). A hand-authored literature list registered via tcat-spec has the same shape, which is what makes the two swappable."
+    "description": "A model-spec of family `generated`: `free_parameters` in the packing order [centres, heights, fwhms] with the bounds the fit will enforce (every box has lower < upper), `provenance` giving this artifact's own id -- the record the SDK commits beside the document is the provenance, so the document carries no machine name and no wall-clock time and two runs of one computation write the same bytes -- `derivation` stating the method and hyperparameters in one line, and `extensions.bands` carrying per band the anchor, its saliency, the spacing its boxes were sized from (`spacing_cm1`; `nearest_neighbour_cm1` is null for a lone band) and the line shape (pseudo_voigt, eta); `extensions.bounds_rule` states the rule, the lone-band spacing included. A hand-authored literature list registered via tcat-spec has the same shape, which is what makes the two swappable."
   },
   "parameters": [
     {
@@ -71,7 +71,18 @@
       "type": "number",
       "default": 0.1,
       "hashed": true,
-      "description": "Minimum peak prominence as a fraction of the saliency's median; rejects ripples on the shoulders of large features."
+      "description": "Minimum peak prominence as a fraction of a reference level of the saliency -- its median by default, its maximum under prominence_reference=max; rejects ripples on the shoulders of large features."
+    },
+    {
+      "name": "prominence_reference",
+      "type": "enum",
+      "enum": [
+        "median",
+        "max"
+      ],
+      "default": "median",
+      "hashed": true,
+      "description": "What prominence_fraction is a fraction OF. `median` (default; the source walkthrough's rule) uses the median saliency, which reads as intended where bands fill the axis. On a SPARSE spectrum -- one or two bands on an otherwise empty window -- the median is the noise level, a tenth of it is below every ripple, and every ripple that clears min_separation_cm1 is returned as an anchor. `max` uses the largest saliency: a peak is kept when it stands at least prominence_fraction of the strongest feature's height above its surroundings, whatever the rest of the axis holds, so it returns no ripple beside a band and cannot find a band far weaker than the strongest one (per-regime discovery and count=bic are for that). The default is unchanged so that no existing anchor list moves. Hashed: the two return different lists."
     },
     {
       "name": "baseline",
@@ -118,14 +129,14 @@
       "type": "number",
       "default": 0.25,
       "hashed": true,
-      "description": "Each anchor's centre may move +/- centre_drift times its nearest-neighbour spacing. Must be < 0.5 so adjacent boxes cannot overlap, which is what makes the downstream ordering constraints redundant."
+      "description": "Each anchor's centre may move +/- centre_drift times its spacing: the distance to its nearest neighbour, or the implementation's declared lone-band spacing when it has none. Must be > 0, so the box has room, and < 0.5, so adjacent boxes cannot overlap, which is what makes the downstream ordering constraints redundant."
     },
     {
       "name": "fwhm_ceiling",
       "type": "number",
       "default": 2.0,
       "hashed": true,
-      "description": "Each band's FWHM ceiling as a multiple of its nearest-neighbour spacing: crowded regions get narrow bands, isolated ones may be broad."
+      "description": "Each band's FWHM ceiling as a multiple of its spacing (nearest neighbour, or the declared lone-band spacing): crowded regions get narrow bands, isolated ones may be broad. Must leave the ceiling above fwhm_floor."
     },
     {
       "name": "fwhm_floor",
@@ -198,7 +209,7 @@
         "command": "tcat-peaks-ir",
         "checked": "2026-09-22"
       },
-      "notes": "Gunnar L. Sly's (Penn State) PCA-saliency discovery, via the library tcat-spectra: centred SVD of the (frames x wavenumber) matrix, lag autocorrelation of each score, saliency S(nu) = sum evr |r|^power |loading|, scipy find_peaks with a separation and a prominence floor. Reproduces the walkthrough's components, their variance ratios and lag correlations, and its anchors to the printed precision, with no scikit-learn dependency.",
+      "notes": "Gunnar L. Sly's (Penn State) PCA-saliency discovery, via the library tcat-spectra: centred SVD of the (frames x wavenumber) matrix, lag autocorrelation of each score, saliency S(nu) = sum evr |r|^power |loading|, scipy find_peaks with a separation and a prominence floor. Reproduces the walkthrough's components, their variance ratios and lag correlations, and its anchors to the printed precision, with no scikit-learn dependency. A lone band's boxes are sized from the library's lone-band spacing, 50 cm-1 (tcat_spectra.decompose.LONE_BAND_SPACING_CM1): with the default fractions a centre box of +/- 12.5 cm-1 and a width of 1 to 100 cm-1. It is a constant of the source rather than a parameter, so it is hashed through the tool's digest; the fitters use the same constant, so the specification written for one band is the model the BIC comparison fitted. A caller who wants another box for a lone band scales it with centre_drift and fwhm_ceiling, or registers the hypothesis by hand through tcat-spec.",
       "stages": [
         {
           "name": "baseline",
@@ -221,13 +232,14 @@
             "r_threshold",
             "r_power",
             "min_separation_cm1",
-            "prominence_fraction"
+            "prominence_fraction",
+            "prominence_reference"
           ]
         },
         {
           "name": "spec",
           "module": "tcat_peaks_ir/cli.py",
-          "summary": "The anchors become a model-spec: free_parameters with bounds from the nearest-neighbour spacing, the line shape, provenance and a one-line derivation.",
+          "summary": "The anchors become a model-spec: free_parameters with bounds from each band's spacing (nearest neighbour; the declared lone-band spacing for a lone anchor), the line shape, the artifact's own id as provenance and a one-line derivation. A box with lower >= upper is refused by name and nothing is minted.",
           "hashed_choices": [
             "eta",
             "centre_drift",
