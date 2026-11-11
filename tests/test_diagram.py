@@ -751,7 +751,7 @@ def _fake_tool(tmp_path, version_line, minted, passthrough=()):
 def test_replay_tells_a_changed_identity_from_a_hash_completeness_hole(diamond, tmp_path, capsys):
     """Same command, two installed identities. Under DIFFERENT code a moved hash
     is identity working and is rebased, not failed. Under the SAME code a
-    moved hash means something the tool reads is not hashed -- fragile 2 --
+    moved hash means something the tool reads is not hashed
     and that is a failure the replay must name as such."""
     from tcat_tool.version import __version__
     store, _fit, _cal, concs = diamond

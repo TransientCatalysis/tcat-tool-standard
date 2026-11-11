@@ -144,7 +144,7 @@ def test_a_fetched_file_is_named_the_same_as_a_local_one():
     from tcat_tool.sdk.locate import filename_for
 
     local = ManifestEntry(sha256=SHA, size_bytes=1, format="csv",
-                          path="canonical/coox-b29/run1_200C_counts.csv")
+                          path="canonical/campaign/run1_200C_counts.csv")
     hosted = ManifestEntry(sha256=SHA, size_bytes=1, format="csv",
                            uri="dataerai://tcat/asset/a/content/b?file=run1_200C_counts.csv")
     assert filename_for(local) == filename_for(hosted) == "run1_200C_counts.csv"

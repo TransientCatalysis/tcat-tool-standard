@@ -472,7 +472,7 @@ class Tool:
         # The tool's OWN repository and each library's -- not the analysis hub's.
         # Until 2026-09-08 this read the hub, which cannot see a spoke at all, so
         # a spoke running edited source minted `durable` on the strength of the
-        # hub being clean (CLAUDE.md fragile 48c). `unknown` (no git metadata and
+        # hub being clean. `unknown` (no git metadata and
         # no PEP 610 commit) downgrades too, since contract 0.7.0 (#18).
         dirty = self.identity.dirty_repositories()
         if not dirty and self.identity.git_sha() == "unknown":

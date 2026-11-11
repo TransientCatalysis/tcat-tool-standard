@@ -152,7 +152,7 @@ def test_naive_timestamps_are_refused():
 
 
 def test_non_utc_offsets_are_handled():
-    """A PSU export in local time and a BNL export in UTC must compare correctly."""
+    """One lab's export in local time and another's in UTC must compare correctly."""
     entries = [_entry("2026-09-01T05:00:00-04:00")]  # 09:00Z
     assert hold_constant(entries, "2026-09-01T09:00:00Z")
 

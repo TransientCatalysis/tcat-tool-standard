@@ -1035,7 +1035,7 @@ def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]
     hash moving is identity doing its job, reported and rebased, never a
     failure) or the code is the SAME and the hash still moved (something the
     tool reads is not hashed, or it is nondeterministic -- the worst failure
-    the contract knows, CLAUDE.md fragile 2, and the one this replay exists to
+    the contract knows, and the one this replay exists to
     catch).
     """
     problems = [f"prerequisite {aid} is not in the store at {store.root}"

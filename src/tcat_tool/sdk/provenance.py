@@ -38,7 +38,7 @@ def loaded_packages() -> dict[str, str]:
 
     Recorded, never hashed. A tool's identity is a digest of its own source and the
     tcat-* libraries it declares, so a jax or scipy release can change a number
-    under an unchanged artifact id (fragile 2's failure, from outside the tree):
+    under an unchanged artifact id (the unhashed-input failure, from outside the tree):
     CI and a fresh install take the newest release, because nothing caps the
     floors. Hashing these versions would instead re-mint every artifact on every
     upgrade and break the cross-institution id match (two sites a patch release
@@ -107,8 +107,8 @@ def build_record(
             # A record written without a tool (a hand-seeded deposit) records the
             # sha of the SDK that wrote it, scoped to the SDK's own package: the
             # whole-tree default made a notebook builder's uncommitted file mark a
-            # seeded calibration `dirty` (tutorial 1, 2026-09-09) -- fragile 48c's
-            # wrong granularity, in the default itself.
+            # seeded calibration `dirty` (tutorial 1, 2026-09-09) -- the wrong
+            # granularity, in the default itself.
             "git_sha": git_sha_value if git_sha_value is not None else git_sha(
                 paths=(str(Path(__file__).resolve().parents[1]),)),
         },
