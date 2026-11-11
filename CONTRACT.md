@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.9.0 -->
+<!-- VERSION: 0.10.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.9.0
+**Contract version:** 0.10.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---
@@ -78,6 +78,8 @@ The exceptions are narrow, and a declaration must state which applies:
 
 1. The parameter genuinely cannot affect the output — a verbosity flag.
 2. Two calls differing only in it are the **same computation**. `--resume-from` is the case: a fit resumed from hour six and one run straight through must land on the same id, or resuming silently forks the result space.
+
+**A parameter read from a file is hashed by its content, never its path**: the path means something on one machine only, so one file at two paths must mint one id and an edited file must mint another.
 
 The tool's git sha is **recorded in provenance but not hashed**. Hashing it would mean every commit — including a docstring fix — invalidated every cached artifact, which makes the cache useless and pushes people to work around it. The version is the promise; the sha is the audit trail. `dirty` is a permitted value and is what disqualifies an artifact from promotion.
 
@@ -291,6 +293,7 @@ That last one is a genuine architectural fork and is worth settling before eithe
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.0 | 2026-11-11 | **A rig table is an input, hashed by content.** `tcat-design`'s hashed `bounds` is declared `object` with no default: a JSON rig table the campaign supplies, passed as a file path, as the object itself, or as the name of the one table the implementation ships (`generic-example`, every number invented), and hashed by its validated, normalised CONTENT, never its path. The two accepted values that named built-in tables (`prototype-2026-08-25`, the former default, and `rioux-2026-10-08`) are removed and refused with how to pass a file; a run with no table is refused. Section 2 states the rule in general: a parameter read from a file is hashed by its content. `uncertainty-methods`: `profile_likelihood` is implemented by `tcat-profile`. Decided by the PI 2026-11-11. Breaking: every `tcat-design` artifact id changed; no other tool's did. |
 | 0.9.0 | 2026-10-17 | **Additive.** `solvers` gains `sdirk2-gated-20x40`: `sdirk2-damped-20x40` with each Newton phase stopped at convergence (exits at 1e-10 projected and 1e-14 polish, constants of the name; caps and retake rule unchanged). A new accepted value of `tcat-fit`'s hashed `solver`; the default is unchanged, so nothing minted under 0.8.0 changes identity. Decided by the PI 2026-10-17. |
 | 0.8.0 | 2026-10-12 | **Additive.** `tcat-fit` gains an optional `parent_seed` input: a `tcat-reduce` artifact whose rung stopped `parent-not-optimal` carries `parent-seed.json` (the parent pushed to the edge of its box along the limit, in the shape of a fit report's anchor, with `seed_of` naming the specification it seeds), and the fit starts there, so the parent refit's provenance cites the rung that found the point. `tcat-reduce`'s output declares the document. No hashed parameter changes; nothing minted under 0.7.0 changes identity. Decided by the PI 2026-10-12 (tcat-campaign-coox#28, route 1 of #37); the bump awaits approval. |
 | 0.7.0 | 2026-10-12 | **Additive.** What an id PROMISES is now declared: `output.determinism` (`deterministic`, the default, or `stochastic`) on every tool, recorded in provenance with the payload's `content_sha256`; a store refuses a deterministic id arriving with different bytes and keeps a stochastic one's realizations side by side (`LocalStore.put`). Provenance records `arch` and `tool.package_digest` and no longer records `host` (data standard schema 0.9.0; a VPN hostname had reached a synced record, and the tool's own digest is what the fingerprint index can trace). `git_sha: unknown` mints ephemeral, as `dirty` does. `tcat-fit` gains the hashed `jitter_probe` (k extra descents from the optimum; a change in rank, active bounds or a verdict marks the run stochastic; 0 by default, so nothing minted under 0.6.0 changes identity). `converters` gains `csv`, a pass-through implemented by `tcat-ingest`. The CPU architecture never enters an id, by PI rule: a cache keyed on the machine is a cache for one person. Decided by the PI 2026-10-11 (#16, #17, #18, #22); the bump awaits approval. |
