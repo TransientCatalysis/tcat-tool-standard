@@ -36,6 +36,14 @@
       "name": "ir-spectra",
       "description": "IR spectra to canonical Zarr. Covers gas-phase IR used as a composition analyser and transient IR used to watch surface species. A (time, wavenumber) array with both axes stored explicitly.",
       "status": "available",
+      "implementations": [
+        {
+          "spoke": "tcat-ingest",
+          "repository": "https://github.com/TransientCatalysis/tcat-ingest",
+          "status": "conforming",
+          "notes": "A pass-through for a container that is ALREADY canonical (the layout tcat-spectra writes): checksum, ZIP CRCs, group and array metadata, and their agreement with the channels, shape and quantity the dataset declares. It does not read an instrument export -- that conversion stays in the data spoke -- and it does not decode the chunk payloads."
+        }
+      ],
       "notes": "Available since 2026-09-22 for the Bruker OPUS data point table (.dpt) export: the IR data spoke's converter reads it through tcat_spectra.dpt and writes the canonical (frames x wavenumber) Zarr container with explicit axes, the reference column carried alongside, deterministically. The precedent is ms-csv: 'available' names the converter the data spoke actually runs, while the data standard's IRSpectraConverter class stays a stub (the standard is pure Python). The background question is answered for this export -- column 1 is the single-beam reference, ratioing happens downstream in tcat-calibrate-ir -- and open for OPUS binary, SPA and JCAMP-DX, which nobody has sent."
     },
     {

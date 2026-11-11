@@ -3,7 +3,7 @@
   "name": "tcat-ingest",
   "prefix": "canon",
   "summary": "Convert an instrument-native file into a canonical-layer artifact, validating against the data standard.",
-  "description": "The raw boundary, and the only tool that legitimately takes a path rather than an artifact id -- everything before it is outside the store's world.\n\nEmits RAW QUANTITIES. An MS ingest produces ion currents, not concentrations. A converter that returned concentrations would have folded a calibration into ingestion, and the day someone finds an m/z 44 artifact eighteen months later there would be no calibration id to swap and no way to know which fits went stale. Ion currents in, ion currents out; tcat-calibrate is what changes the quantity.\n\nRefuses to emit when the result does not validate. That refusal matters more than it looks: an invalid canonical artifact sitting under a valid id is worse than no artifact, because every downstream consumer reads it and content addressing insists it is exactly what it claims to be.",
+  "description": "The raw boundary, and the only tool that legitimately takes a path rather than an artifact id -- everything before it is outside the store's world.\n\nEmits RAW QUANTITIES. An MS ingest produces ion currents, not concentrations. A converter that returned concentrations would have folded a calibration into ingestion, and the day someone finds an m/z 44 artifact eighteen months later there would be no calibration id to swap and no way to know which fits went stale. Ion currents in, ion currents out; tcat-calibrate is what changes the quantity.\n\nRefuses to emit when the result does not validate. That refusal matters more than it looks: an invalid canonical artifact sitting under a valid id is worse than no artifact, because every downstream consumer reads it and content addressing insists it is exactly what it claims to be.\n\nThe id covers the manifest's CONTENT. The tool writes the manifest into the artifact as `dataset.json`, so every field of it is output: a change to the protocol, the channels, the provenance or any other field mints a new id, and with it a new id for everything downstream. Two things are left out, each for a stated reason. The free-text `notes` (and a file entry's `notes`) describe the record to a reader and no tool computes from them, so a typo fixed there does not re-mint a campaign; the price is that the artifact carries the notes of the first ingest, and the data spoke's own record is the authority for prose. And a file entry's LOCATION (`path`, `url`, `lfs_oid`, `uri`) says where the bytes are, not what they are -- the checksum says that -- so a file moved from a repository to a host is the same dataset under the same id; the name the file takes inside the artifact follows from the location and is hashed in its place.",
   "inputs": {
     "min": 0,
     "max": 0,
@@ -28,24 +28,31 @@
       "type": "enum",
       "capability": "converters",
       "hashed": true,
-      "description": "Which converter to use. Absent means sniff the file. Hashed because two converters reading the same bytes can disagree, and the artifact should say which one ran."
+      "description": "Which converter to use, passed as --converter; one of the registry values this implementation accepts (`ms-csv`, `csv`, `ir-spectra`). Hashed because two converters reading the same bytes can disagree, and because each makes a different check before copying, so the artifact should say which one ran. `--param converter=...` is refused: it would be hashed in place of the flag while the run read the flag.",
+      "default": "ms-csv"
     },
     {
       "name": "dataset_id",
       "type": "string",
       "hashed": true,
-      "description": "Derived from the manifest rather than passed. Listed because it enters the hash: the manifest's dataset_id and its files' checksums determine the output, while the manifest's own path, mtime, and JSON formatting must not -- or the same file ingested from two working directories yields two ids and the cross-site cache never hits."
+      "description": "Derived from the manifest rather than passed. Contained in `manifest` as well, and kept beside it because it is what a reader of a provenance record looks for first. The manifest's own path, mtime, and JSON formatting must not enter the hash -- or the same file ingested from two working directories yields two ids and the cross-site cache never hits."
     },
     {
       "name": "source_sha256",
       "type": "array",
       "hashed": true,
-      "description": "Checksums of the input files, from the manifest. Also derived, also hashed, same reason."
+      "description": "Checksums of the input files, from the manifest. Also derived, also contained in `manifest`, kept for the same reason."
+    },
+    {
+      "name": "manifest",
+      "type": "object",
+      "hashed": true,
+      "description": "Derived from the manifest rather than passed: the dataset document itself, minus what is deliberately not hashed. A DENY-list, so a field the data standard adds later is hashed by default. Left out at the top level: `notes` only (free-text narrative). Left out of each `files` entry: its location (`path`, `url`, `lfs_oid`, `uri`) and its `notes`; a `filename` key is added in their place, the name the file takes inside the artifact. Everything else -- protocol, channels, provenance, status, sample and batch ids, access status, license, extensions -- enters the id, because the document is written into the artifact and a consumer reads it there. Canonicalised by the shared rule in tcat_data.ids, so key order and whitespace do not matter."
     }
   ],
   "agent": {
     "when_to_use": "First step for any new measurement. Run it once per raw file; the result is immutable and cached.",
-    "when_not_to_use": "Not for data already in the store -- check with --dry-run first, since an unchanged manifest returns the existing id and costs nothing. Not for applying a calibration: that is tcat-calibrate.",
+    "when_not_to_use": "Not for data already in the store -- check with --dry-run first, since an unchanged manifest returns the existing id and costs nothing. An EDITED manifest is a new record: it mints a new id and everything computed from the old one is stale by construction, which is the point; only an edit to the free-text `notes` or to where a file sits leaves the id alone. Not for applying a calibration: that is tcat-calibrate.",
     "cost": "seconds",
     "runs_before": [
       "tcat-calibrate"
@@ -64,7 +71,7 @@
         "command": "tcat-ingest",
         "checked": "2026-09-09"
       },
-      "notes": "Ingests a CO-oxidation MS workbook export: validates the manifest against the standard, verifies the file's sha256 before copying, and commits the canonical CSV with its dataset document. Handles one file per dataset and path-located files only. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Three converters, each a verified copy: validates the manifest against the standard, verifies the file's sha256, makes the converter's own check, and commits the file with its dataset document. `ms-csv` (the default) is a mass-spectrometer export with a time column per species and checks nothing beyond the checksum; `csv` checks that the header carries every channel the dataset declares; `ir-spectra` checks a spectral container (one Zarr format-3 group in one ZIP file, the layout tcat-spectra writes) without the Zarr reader -- the ZIP's CRCs, the group and array metadata, that the spectra, their axis and the frame index agree in shape, that every declared channel is an array, and that the declared shape and quantity are the container's; it does not decode the chunk payloads. Handles one file per dataset. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2).",
       "stages": [
         {
           "name": "checksum gate",
@@ -72,11 +79,19 @@
           "summary": "Every file's sha256 verified against the manifest before anything is read; a truncated export fails here, loudly."
         },
         {
-          "name": "convert",
+          "name": "converter check",
           "module": "tcat_ingest/cli.py",
-          "summary": "Instrument export to the canonical layer (raw ion counts + chamber pressure), one artifact per run.",
+          "summary": "What the named converter can verify about the file against the dataset document: header columns for `csv`, container structure, shape and quantity for `ir-spectra`. A refusal names the field and nothing is committed.",
           "hashed_choices": [
             "converter"
+          ]
+        },
+        {
+          "name": "commit",
+          "module": "tcat_ingest/cli.py",
+          "summary": "The verified file and its dataset document, one artifact per run, under an id that covers the document's content.",
+          "hashed_choices": [
+            "manifest"
           ]
         }
       ]
