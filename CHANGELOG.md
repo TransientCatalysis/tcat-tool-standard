@@ -22,8 +22,8 @@ changes identity.
 as `sdirk2-damped-20x40`, but each stage's two Newton phases stop once they have converged:
 the projected phase at max|f| <= 1e-10 and the polish at max|f| <= 1e-14. The capped solver
 runs all 20 + 40 iterations every stage, and the integration time is linear in that count.
-Measured on notebook 03's joint TST problem: residual 10.5x and Jacobian 5.2x cheaper, and
-the whole joint fit 780 -> 140 s, in the same basin. It stops earlier, so it is a different
+Measured on a joint transition-state-theory fit of real PRBS data: residual and Jacobian
+evaluations several times cheaper and the whole joint fit several times faster, in the same basin. It stops earlier, so it is a different
 computation under its own hashed name, and the two tolerances are constants of that name.
 Implemented in tcat-kinetics (`integrate._phase`, every mechanism path); the axial bed's
 surface solve is not gated yet.
@@ -73,7 +73,7 @@ value. Nothing minted under 0.6.0 changes identity. Needs tcat-data-standard sch
 computation, realizations told apart by the payload's `content_sha256`). The SDK records both;
 `LocalStore.put` refuses a deterministic id arriving with different bytes
 (`ArtifactCollision`) and files a stochastic one's new bytes under
-`<id>/realizations/<digest>/`. Why: the joint parent of notebook 5 was minted as one id on two
+`<id>/realizations/<digest>/`. Why: one joint fit was minted as one id on two
 CPU architectures with different parameters, and a collection would have put two results under
 one identity. The architecture never enters the id (a cache keyed on the machine is a cache for
 one person); stage 2, flagging a run stochastic from its robustness checks, follows once
@@ -112,7 +112,7 @@ takes the `tcat-` prefix) and may not claim a hub tool's name. Tooling, not cont
 
 `tcat-design` (tcat-tool-standard#14): the declaration now lists what the implementing
 spoke has hashed since Stage 2 and what it added on 2026-10-08. Hashed: `bounds` (a named
-design-bounds table; new accepted value `rioux-2026-10-08`, the rig as PSU described it),
+design-bounds table; new accepted value `rioux-2026-10-08`, the rig as its operators described it),
 `seed`, `dt`, and the new `rig_temperature_k` (the rig's current temperature; with it the
 ranking is information per wall-clock hour). Unhashed by design and now declared as such:
 `design_budget_s`. Minor per COLLABORATION section 5 (a new hashed parameter and a new
@@ -137,7 +137,7 @@ unchanged id with nothing in the record to say so.
 
 Approved by the PI 2026-10-04 (COLLABORATION section 5). Minor: one accepted value added.
 `sensor-models`: `ms-relative-closure`, an internal-standard MS chain (relative response
-factors, closure normalisation), for PSU's 2026 MASsoft runs, which log no analyser pressure.
+factors, closure normalisation), for instrument exports that log no analyser pressure.
 Every declaration now targets 0.5.0. `tcat-calibrate-ms` implements it, and now dispatches
 on `sensor_model` instead of hashing it unread.
 
@@ -197,16 +197,16 @@ minted before this commit changes identity.
   `mbam` does not. The level, candidate cap and scoring multistart are constants of the name.
 - **`tcat-reduce`: `declared` -> `prototype`**, `tcat-reduce` registered under `implementations`
   with four stages. `step_tolerance`'s description now says a non-geodesic method REFUSES it
-  rather than hashing a value it ignores (fragile 47); the output description names the
+  rather than hashing a value it ignores; the output description names the
   evidence each method records; `blocked_on` lists what remains (mbam, the bed, joint fits,
   closure beside an equilibrated step), each with its follow-up.
 - Two facts recorded here because the declarations cannot carry them. `equilibrated` in the
   model-spec schema was parsed by `tcat-kinetics` but integrated FORWARD-ONLY until this date;
   it is now an index-1 DAE inside the gradientless backward-Euler step under the same solver
   name, with both goldens bit-identical for specs without such steps, and every other integrator
-  refuses by step name. And the first measured reduction (the eight-constant CO-oxidation fit's
-  flattest direction, `k_3` with `k4`) was REJECTED at a residual ratio of 16 against a
-  threshold of 1.006: a direction spanning two steps is read step by step, and the refit says
+  refuses by step name. And the first measured reduction (a CO-oxidation fit's
+  flattest direction, spanning two steps) was REJECTED at a residual ratio far above the
+  threshold: a direction spanning two steps is read step by step, and the refit says
   what the reading costs, which is the gate working rather than failing.
 
 ## 0.3.0 -- the IR chain arrives, 2026-09-22
@@ -219,14 +219,14 @@ does not apply, so an MS calibration hashes exactly what it hashed under 0.2.0.
 - **`tcat-calibrate` takes an optional `model` input (`model-spec`)**, routed by document kind,
   `max` inputs 4 -> 5. The band list a spectroscopic implementation fits to each frame is a
   HYPOTHESIS about the sample -- which bands exist, roughly where -- and the framework's rule is that
-  hypotheses are model-spec artifacts, never parameters or registry names (fragile 12): a discovered
+  hypotheses are model-spec artifacts, never parameters or registry names: a discovered
   list and a literature list are then `--in <spec>` apart and can never collide on one id. The MS
   implementation takes none and refuses one.
 - **Eleven IR parameters declared on `tcat-calibrate`**, each saying which `sensor_model` reads it
   and stating that an implementation canonicalises it away elsewhere: `baseline` (+ `_lambda`, `_p`,
   `_iterations`, `_bases`), `solver` (`slsqp-reference` | `trf-jax`), `warm_start`, `stride`,
-  `frames`, `window_cm1`, `sensitivity`. All hashed. The solver name is hashed for fragile 16's
-  reason and was measured to matter: the two solvers disagree on overlapped-band areas by tens of
+  `frames`, `window_cm1`, `sensitivity`. All hashed. The solver name is hashed because two solvers
+  are two computations, and that was measured to matter: the two solvers disagree on overlapped-band areas by tens of
   per cent where SLSQP stops early on a flat valley.
 - **`tcat-peaks` is declared and implemented** (prefix `band`): a 2-D absorbance dataset in, a band
   model-spec out. A new declaration because the output KIND differs (lever 4). Named `peaks`, not
@@ -238,7 +238,7 @@ does not apply, so an MS calibration hashes exactly what it hashed under 0.2.0.
   `declared` with its `blocked_on` narrowed to extinction coefficients and band assignments -- the
   export-format half of the old blocker is answered.
 - **`converters`**: `ir-spectra` `declared` -> `available`, on the `ms-csv` precedent (the name
-  refers to the converter the data spoke runs, `tcat-data-psu-ir/scripts/convert_dpt.py`).
+  refers to the converter the IR data spoke runs).
 - `tcat-calibrate-ir` registered under `implementations` with its five stages; conformance checked
   2026-09-22. Both new spokes declare the library `tcat-spectra`.
 
@@ -261,28 +261,28 @@ the runtime never reads these files, so nothing minted before this commit change
   container's per-wavenumber sigma and its AR(1) correlation length, so the fit is a
   maximum-likelihood fit and each band area carries a conditional standard error rather than a
   post-hoc residual scale. `gas_temperature` exists because the gas above the bed has ONE
-  temperature for the run: estimated per frame, a buried CO envelope ran to its 800 K ceiling and
-  served as a pedestal under the surface bands while the isolated CO2 envelope read 395 K in the
-  same frames; `resolved` estimates T once from the most isolated species over sampled frames and
+  temperature for the run: estimated per frame, a buried CO envelope ran to its temperature ceiling and
+  served as a pedestal under the surface bands while the isolated CO2 envelope read a physical
+  value in the same frames; `resolved` estimates T once from the most isolated species over sampled frames and
   holds it everywhere.
 - **`tcat-calibrate` also gains `smoothness`** (number, default 0, canonicalised away at 0): a
   second-difference penalty coupling the frames' parameter trajectories, needing
-  `weighting=noise`. Measured on 200 consecutive frames across the 2054 step: 1e3 / 1e4 cut the
-  area-trace roughness 3x / 5x for +0.012 % / +0.019 % data chi-square.
+  `weighting=noise`. Measured on consecutive frames of a real export: a moderate weight cut the
+  area-trace roughness severalfold for a negligible rise in the data chi-square.
 - **`tcat-calibrate` gains `lineshape`** (`spec` | `pseudo-voigt` | `free-eta` | `split`, default
   `spec`): the band profile family, hashed. Added because the linear-CO band on Pd particles is
-  asymmetric and a symmetric pseudo-Voigt at fixed eta left chi-square per point at 10-15 on the
-  high-coverage frames of the 2054 export; a split profile is the mildest general remedy and a
+  asymmetric and a symmetric pseudo-Voigt at fixed eta left chi-square per point far above one on the
+  high-coverage frames of a measured export; a split profile is the mildest general remedy and a
   free per-band eta the other. `gas_temperature=resolved` now holds the instrument line width
   with the temperature, both from the resolved species.
 - **`tcat-peaks` gains `segments`** (`auto` | integer, default `auto`) and its `gas` rule becomes
-  a BIC decision rather than a position test. Measured on the 2054 export: the position rule
-  absorbed a 16 cm-1-wide surface carbonyl at 2115 cm-1 into the 53 cm-1-wide gas-CO P branch
-  because it sat 3 cm-1 from the branch maximum, and the fit then used the template as a pedestal
-  (chi-square per point 4.8 -> 1.3 on a post-switch frame once the band was allowed). Regime
+  a BIC decision rather than a position test. Measured on a real export: the position rule
+  absorbed a narrow surface carbonyl into the much wider gas-CO P branch
+  because it sat a few cm-1 from the branch maximum, and the fit then used the template as a pedestal
+  (chi-square per point fell severalfold on a post-switch frame once the band was allowed). Regime
   discovery exists so a species present in one regime only is not outvoted by the whole run; a
   regime anchor earns its band by BIC on that regime's frames, because a relative prominence floor
-  otherwise admits a quiet regime's noise peaks (13 of them, measured).
+  otherwise admits a quiet regime's noise peaks (measured).
 - **`tcat-peaks` gains `gas` (`auto` | `none` | comma list, default `auto`) and `count`
   (`prominence` | `bic`, default `prominence`)**, and a `gas species and band count` stage. An
   anchor at a P or R branch maximum is a wing of one species, not a band of its own, so it leaves
@@ -338,8 +338,8 @@ them rather than hashed into them (measured, both before and after).
 
 `build_record` without a `git_sha_value` records the sha of the SDK's own package directory,
 not of the whole hub tree. A notebook builder's uncommitted file had marked a hand-seeded
-calibration `dirty` while every tool in the same run recorded clean — the wrong granularity
-of fragile 48c, in the SDK's default.
+calibration `dirty` while every tool in the same run recorded clean — the wrong granularity,
+in the SDK's default.
 
 ## 0.5.1 — 2026-09-09
 
@@ -375,7 +375,7 @@ forms by a test.
 - **`--replay --execute` asks each command `--version` first** and tells the two meanings of a
   moved hash apart: under a *different* installed identity the re-mint is identity working
   (noted, consumers rebased, no failure); under the *same* identity a moved hash means
-  something the tool reads is not hashed, or the tool is nondeterministic — fragile 2 — and
+  something the tool reads is not hashed, or the tool is nondeterministic, and
   the replay now says exactly that instead of "the diagram no longer describes this pipeline".
 
 ## 0.4.1 — 2026-09-08
@@ -475,7 +475,7 @@ was gated by nothing.
 ### Also in 0.3.0 — the uncertainty-conditioning declarations
 
 Written on branch `axial-reworked`, fast-forwarded onto `main` 2026-09-01;
-the branch is gone. SPEC-DELTAS 36–38.
+the branch is gone.
 
 - `tcat-fit` declares hashed `weighting` (`unweighted`/`range`/`declared_noise_model`;
   NO canonicalised default — today's behavior differs by path, so absence means
