@@ -29,7 +29,7 @@
       {
         "role": "parent_seed",
         "accepts": "model-spec",
-        "description": "OPTIONAL (contract 0.8.0): a `tcat-reduce` artifact whose rung stopped `parent-not-optimal` -- a reachable child fitted better than the parent, so the parent is not an optimum. It carries `parent-seed.json`, the parent pushed along the limit to the edge of its box, written in the shape of a fit report's anchor (joint: `parameters`/`theta`; per temperature: `runs[]` with `temperature_K`, `constants`, `log10_k`, `log10_scale`), plus `seed_of` (the spec_id it seeds). The fit starts there and the refit's provenance cites the rung that found the point (tcat-campaign-coox#28; PI, 2026-10-12). Routed by document kind like `anchor`: an input after the first that carries `reduce-report.json`. Refused by name when it carries no seed document, or when `seed_of` is not this fit's specification. A SEED in intent; because a reduce artifact's kind (`model-spec`) is also what position 0 accepts, `seed_kinds` cannot read the role off the kind, so a lockfile audit walks it as evidence -- stricter than a seed needs, and harmless: the rung ran on the pinned toolchain.",
+        "description": "OPTIONAL (contract 0.8.0): a `tcat-reduce` artifact whose rung stopped `parent-not-optimal` -- a reachable child fitted better than the parent, so the parent is not an optimum. It carries `parent-seed.json`, the parent pushed along the limit to the edge of its box, written in the shape of a fit report's anchor (joint: `parameters`/`theta`; per temperature: `runs[]` with `temperature_K`, `constants`, `log10_k`, `log10_scale`), plus `seed_of` (the spec_id it seeds). The fit starts there and the refit's provenance cites the rung that found the point (decided 2026-10-12). Routed by document kind like `anchor`: an input after the first that carries `reduce-report.json`. Refused by name when it carries no seed document, or when `seed_of` is not this fit's specification. A SEED in intent; because a reduce artifact's kind (`model-spec`) is also what position 0 accepts, `seed_kinds` cannot read the role off the kind, so a lockfile audit walks it as evidence -- stricter than a seed needs, and harmless: the rung ran on the pinned toolchain.",
         "seed": true,
         "optional": true
       },
@@ -143,7 +143,7 @@
       "type": "integer",
       "default": 0,
       "hashed": true,
-      "description": "Robustness probe (contract 0.7.0; tcat-campaign-coox#28): after the fit, k extra descents from the optimum with a ~1e-10 relative jitter on the parameters. Any change in the Jacobian's rank, the active bounds or a derived verdict marks the fit machine-sensitive, and the run is recorded `stochastic`. Thread variation is not a substitute: XLA CPU is bit-reproducible on one architecture, so a probe has to perturb inputs. Hashed because it changes the report; 0 (the default) runs no probe and mints the same id as before."
+      "description": "Robustness probe (contract 0.7.0): after the fit, k extra descents from the optimum with a ~1e-10 relative jitter on the parameters. Any change in the Jacobian's rank, the active bounds or a derived verdict marks the fit machine-sensitive, and the run is recorded `stochastic`. Thread variation is not a substitute: XLA CPU is bit-reproducible on one architecture, so a probe has to perturb inputs. Hashed because it changes the report; 0 (the default) runs no probe and mints the same id as before."
     }
   ],
   "agent": {

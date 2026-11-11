@@ -228,7 +228,7 @@ class Tool:
     #: whatever else the process loaded. A spoke asserts declared >= measured in
     #: its own tests (``tcat_tool.sdk.identity.import_closure`` measures it).
     libraries: tuple[str, ...] = ()
-    """The implementing package's own version, e.g. `tcat_coox.__version__`.
+    """The implementing package's own version, e.g. `tcat_fit.__version__`.
 
     NOT the hub's. Hashed via `tool_version`, so bumping it is what makes older
     artifacts stale instead of silently reused. If a change alters what this tool

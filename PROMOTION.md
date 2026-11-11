@@ -41,7 +41,7 @@ Four levels, and you should be at 0 or 1 far longer than feels natural:
 `ephemeral` artifacts. The tool says so and carries on:
 
 ```
-tcat-fit-coox: working tree is dirty, so this artifact is EPHEMERAL rather than durable.
+tcat-fit: working tree is dirty, so this artifact is EPHEMERAL rather than durable.
   Its provenance would record git_sha 'dirty' -- the code behind it could not be
   recovered -- so it must not enter a registry or sync between institutions.
   It is still written and still cached; commit and re-run to mint a durable one.
