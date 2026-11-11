@@ -9,7 +9,7 @@
       "name": "prbs",
       "description": "Pseudo-random binary sequence modulation of one inlet species. The project's primary transient method.",
       "status": "available",
-      "notes": "The data standard's prbs protocol now takes a waveform in one of three forms -- lfsr (register_length, taps, seed, bit_period_s, n_bits), recorded (the executed switch_times_s), or reconstructed (recovered from an inert tracer, with the reason no better record exists). The third form exists because the first real dataset needed it: PSU's sequence is a randomised-dwell binary train, not an LFSR, and its valve schedule was never logged. A design tool emitting a candidate protocol should emit lfsr or recorded; only ingestion of legacy data should ever produce reconstructed.",
+      "notes": "The data standard's prbs protocol now takes a waveform in one of three forms -- lfsr (register_length, taps, seed, bit_period_s, n_bits), recorded (the executed switch_times_s), or reconstructed (recovered from an inert tracer, with the reason no better record exists). The third form exists because the first real dataset needed it: its sequence is a randomised-dwell binary train, not an LFSR, and its valve schedule was never logged. A design tool emitting a candidate protocol should emit lfsr or recorded; only ingestion of legacy data should ever produce reconstructed.",
       "implementations": [
         {
           "spoke": "tcat-tool-standard",

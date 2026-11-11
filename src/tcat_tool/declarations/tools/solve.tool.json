@@ -3,7 +3,7 @@
   "name": "tcat-solve",
   "prefix": "traj",
   "summary": "Integrate a mechanism forward at FIXED parameters on measured driving channels, and mint the trajectory with its convergence certificate.",
-  "description": "The forward model as an artifact. Every fitter evaluates this thousands of times inside its objective and never records one; a design criterion simulates it per candidate and discards it; notebook 2 of the CO-oxidation set demonstrates it in-process because no tool exists. The point of minting one is the CERTIFICATE beside it: this project has twice been wrong about a rate constant for reasons that were entirely about integration -- a fixed Newton budget that did not converge, and a first-order scheme with a non-solution region -- and a trajectory that carries its own worst residual or rejected-step count is a trajectory a reader can refuse. It also gives estimability and profile work a cached forward solve to build on rather than re-integrating. Input 0 is the model specification (a `model-spec` artifact, so switching mechanism is `--in <other id>`), then one or more concentration artifacts whose measured channels drive the model. Parameters are the constants (or a fit artifact to take them from), the reactor treatment selected by the spec's `reactor` block, and the hashed integrator.",
+  "description": "The forward model as an artifact. Every fitter evaluates this thousands of times inside its objective and never records one; a design criterion simulates it per candidate and discards it; a campaign notebook demonstrates it in-process because no tool exists. The point of minting one is the CERTIFICATE beside it: this project has twice been wrong about a rate constant for reasons that were entirely about integration -- a fixed Newton budget that did not converge, and a first-order scheme with a non-solution region -- and a trajectory that carries its own worst residual or rejected-step count is a trajectory a reader can refuse. It also gives estimability and profile work a cached forward solve to build on rather than re-integrating. Input 0 is the model specification (a `model-spec` artifact, so switching mechanism is `--in <other id>`), then one or more concentration artifacts whose measured channels drive the model. Parameters are the constants (or a fit artifact to take them from), the reactor treatment selected by the spec's `reactor` block, and the hashed integrator.",
   "inputs": {
     "min": 2,
     "roles": [
@@ -56,7 +56,7 @@
       "name": "log10_k",
       "type": "string",
       "hashed": true,
-      "description": "The parameter vector, comma-separated log10 constants including the scale slot, when no fit artifact supplies it. The vector's LENGTH is checked: JAX clamps an out-of-range index rather than raising, and a vector short by the scale slot silently computes a different model (CLAUDE.md fragile 45)."
+      "description": "The parameter vector, comma-separated log10 constants including the scale slot, when no fit artifact supplies it. The vector's LENGTH is checked: JAX clamps an out-of-range index rather than raising, and a vector short by the scale slot silently computes a different model."
     }
   ],
   "agent": {
@@ -74,7 +74,7 @@
     ]
   },
   "status": "declared",
-  "blocked_on": "A `trajectory` document kind in tcat-data-standard (output validates against nothing today, hence `kind: other`), and extraction of the kinetics library so the tool has one dependency rather than a spoke. The in-process implementation exists in the CO-oxidation campaign's notebook 2 (`examples/build_02_solve.py`) and in `tcat_kinetics` (`integrate.compile_integrator`, `axial.compile_axial_integrator`, `adaptive`); wrapping it is a Stage 2 task once the kind exists.",
+  "blocked_on": "A `trajectory` document kind in tcat-data-standard (output validates against nothing today, hence `kind: other`), and extraction of the kinetics library so the tool has one dependency rather than a spoke. The in-process implementation exists in a campaign notebook and in `tcat_kinetics` (`integrate.compile_integrator`, `axial.compile_axial_integrator`, `adaptive`); wrapping it is a Stage 2 task once the kind exists.",
   "implementations": [],
   "durability_default": "durable",
   "resumable": false,

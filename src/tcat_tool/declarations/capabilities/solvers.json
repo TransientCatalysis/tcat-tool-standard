@@ -1,7 +1,7 @@
 {
   "contract_version": "0.9.0",
   "registry": "solvers",
-  "description": "The accepted values of a fitting tool's hashed `solver` parameter: the integrator that evaluates the forward model inside the objective, and -- for one entry -- an estimation method that replaces marching altogether. Every name here is hashed into artifact ids, which is why it is registry data: two spokes minting one name for different procedures would collide on a single id with no error anywhere (PROMOTION.md, capability names). Until 2026-09-08 these names were validated in code against a dictionary in the spoke and appeared in no registry, which fragile 12 forbids.",
+  "description": "The accepted values of a fitting tool's hashed `solver` parameter: the integrator that evaluates the forward model inside the objective, and -- for one entry -- an estimation method that replaces marching altogether. Every name here is hashed into artifact ids, which is why it is registry data: two spokes minting one name for different procedures would collide on a single id with no error anywhere (PROMOTION.md, capability names). Until 2026-09-08 these names were validated in code against a dictionary in the spoke and appeared in no registry.",
   "hashed": true,
   "notes": "The `family` says what the name IS. `integrator` entries take constants and return a trajectory; the tool minting the fit owns the objective. `estimation-method` is different in kind -- it returns constants -- and selecting it through a parameter called `solver` is a recorded smell: the honest surface is a separate hashed `method`, and this registry keeps the two families apart so the rename is a mechanical change later. Each entry names the CERTIFICATE its trajectories carry, because the project's admissibility rule (never read an objective without its certificate) is stated per certificate kind: a Newton residual is gated at 1e-6, a rejected-step count is gated on finiteness only.",
   "entries": [
@@ -11,7 +11,7 @@
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: worst per-step Newton residual; admissible below 1e-6. The budget is part of the NAME because a budget that did not converge at these constants (6+6) minted trajectories that fit the data better than any solution of the equations, and the optimiser found them (CLAUDE.md fragile 47)."
+      "notes": "Certificate: worst per-step Newton residual; admissible below 1e-6. The budget is part of the NAME because a budget that did not converge at these constants (6+6) minted trajectories that fit the data better than any solution of the equations, and the optimiser found them."
     },
     {
       "name": "backward-euler-damped-6x6",
@@ -28,15 +28,15 @@
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: worst per-step Newton residual, admissible below 1e-6; golden certificates 1e-16. First-order in time and carries a non-solution region an optimiser will find at coarse dt (fragile 35), so prefer kvaerno5-diffrax for anything quoted and use this for the fit's inner loop where thousands of trajectories are needed."
+      "notes": "Certificate: worst per-step Newton residual, admissible below 1e-6; golden certificates 1e-16. First-order in time and carries a non-solution region an optimiser will find at coarse dt, so prefer kvaerno5-diffrax for anything quoted and use this for the fit's inner loop where thousands of trajectories are needed."
     },
     {
       "name": "kvaerno5-diffrax",
-      "description": "The same semi-discrete bed equations under diffrax's Kvaerno5 with error control and forward-mode derivatives. Two tolerances agree to 0.01% where the fixed-step scheme is 0.5-2% off; ~3.6x faster at 21 nodes.",
+      "description": "The same semi-discrete bed equations under diffrax's Kvaerno5 with error control and forward-mode derivatives. Two tolerances agree far more closely with each other than the fixed-step scheme does with either, and it was measured several times faster at the working grid.",
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: REJECTED STEPS, +inf when the solve did not finish; gate on isfinite, not on a threshold. `rtol` is hashed and is the tolerance; `dt` only sets the output grid. Fails soft -- a failed inner solve returns non-finite output rather than raising through jax.pure_callback (fragile 38)."
+      "notes": "Certificate: REJECTED STEPS, +inf when the solve did not finish; gate on isfinite, not on a threshold. `rtol` is hashed and is the tolerance; `dt` only sets the output grid. Fails soft -- a failed inner solve returns non-finite output rather than raising through jax.pure_callback."
     },
     {
       "name": "linear-cn-damped",
@@ -48,7 +48,7 @@
     },
     {
       "name": "qss-gas-damped",
-      "description": "Gas eliminated by quasi-steady state. A MEASURED NULL on PRBS data: the 57-100 ms holdup is resolvable phase, 17-75% of range, dt-independent.",
+      "description": "Gas eliminated by quasi-steady state. A MEASURED NULL on PRBS data: the gas holdup is resolvable phase, a large fraction of the signal range, dt-independent.",
       "status": "deprecated",
       "family": "integrator",
       "stiff": true,
@@ -57,11 +57,11 @@
     },
     {
       "name": "collocation-simultaneous",
-      "description": "Radau collocation over graded elements transcribing the same semi-discrete bed -- axial's own transport and gradient matrices as constraint coefficients -- into ONE NLP over states and constants. Conservative closure only; refuses PSU bug-compatibility, closure mechanisms and censored objectives, each with the reason.",
+      "description": "Radau collocation over graded elements transcribing the same semi-discrete bed -- axial's own transport and gradient matrices as constraint coefficients -- into ONE NLP over states and constants. Conservative closure only; refuses the reference-compatibility (`psu`) closures, closure mechanisms and censored objectives, each with the reason.",
       "status": "available",
       "family": "estimation-method",
       "stiff": true,
-      "notes": "Returns CONSTANTS, not a trajectory, so it is an estimation method wearing an integrator's parameter name. Certificate: worst constraint violation at the solution. A HYBRID and load-bearing (fragile 21): it transcribes only the buffered measured window with its initial state pinned from a marching trajectory, because the startup carries ~0.1 ms surface relaxation layers no affordable element grid resolves. Its L-BFGS Hessian option is a constant of the name, not a knob (fragile 22). Lives in the fitter, not the kinetics library."
+      "notes": "Returns CONSTANTS, not a trajectory, so it is an estimation method wearing an integrator's parameter name. Certificate: worst constraint violation at the solution. A HYBRID and load-bearing: it transcribes only the buffered measured window with its initial state pinned from a marching trajectory, because the startup carries ~0.1 ms surface relaxation layers no affordable element grid resolves. Its L-BFGS Hessian option is a constant of the name, not a knob. Lives in the fitter, not the kinetics library."
     },
     {
       "name": "sdirk2-damped-20x40",
@@ -69,7 +69,7 @@
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on B29's measured forcing: 0.08 residual sigma at 50 ms, where backward Euler is off by 0.91 (LESSONS 59), at two to three times the cost. The 40 polish iterations are measured: the second stage starts from an extrapolated point, and 20 left a joint quasi-steady child at 1.25e-4."
+      "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on measured PRBS forcing its error is a small fraction of a residual sigma at the data timestep, where backward Euler is off by nearly one, at two to three times the cost. The 40 polish iterations are measured: the second stage starts from an extrapolated point, and 20 left a joint quasi-steady child unconverged."
     },
     {
       "name": "sdirk2-gated-20x40",
@@ -77,7 +77,7 @@
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: worst stage Newton residual, gated at 1e-6 as for sdirk2-damped-20x40. The two exit tolerances are constants of the name. Measured on notebook 03's joint TST problem (laptop M5): residual 10.5x and Jacobian 5.2x cheaper at the optimum, the whole joint fit 780 -> 140 s on 4 workers, same basin (rss 2.7e-7 relative). Stopping earlier moves the last digits of each root, so it is a different computation from sdirk2-damped-20x40. A fixed smaller budget is not equivalent: at 10x10 SDIRK2's stage gate retook different steps by backward Euler and the trajectory moved by 2.8e-4 (tcat-transient_kinetics WALLTIME-FLOOR section 12)."
+      "notes": "Certificate: worst stage Newton residual, gated at 1e-6 as for sdirk2-damped-20x40. The two exit tolerances are constants of the name. Measured on a joint transition-state-theory fit of real PRBS data: residual and Jacobian evaluations several times cheaper at the optimum and the whole joint fit several times faster, in the same basin. Stopping earlier moves the last digits of each root, so it is a different computation from sdirk2-damped-20x40. A fixed smaller budget is not equivalent: at 10x10 SDIRK2's stage gate retook different steps by backward Euler and the trajectory moved measurably."
     },
     {
       "name": "kvaerno3-diffrax-rtol1e-3",
@@ -85,7 +85,7 @@
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: 0 for a successful, finite solve, +inf otherwise, so the 1e-6 gate reads it; rejected steps are cost, not failure. 0.07 sigma against the reference, backward Euler's residual cost, a 2.6x faster Jacobian (LESSONS 59)."
+      "notes": "Certificate: 0 for a successful, finite solve, +inf otherwise, so the 1e-6 gate reads it; rejected steps are cost, not failure. A small fraction of a residual sigma against the reference, at backward Euler's residual cost with a faster Jacobian."
     }
   ]
 }

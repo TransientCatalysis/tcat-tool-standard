@@ -44,7 +44,7 @@
       "type": "number",
       "default": 0.001,
       "hashed": true,
-      "description": "Geodesic integration tolerance, read by `mbam` alone. Hashed: it changes where the boundary is found, and therefore which parameter combination is removed. A method that does not integrate a geodesic REFUSES it rather than hashing a value it ignores (CLAUDE.md fragile 47)."
+      "description": "Geodesic integration tolerance, read by `mbam` alone. Hashed: it changes where the boundary is found, and therefore which parameter combination is removed. A method that does not integrate a geodesic REFUSES it rather than hashing a value it ignores."
     }
   ],
   "agent": {

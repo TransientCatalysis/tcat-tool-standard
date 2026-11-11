@@ -77,7 +77,7 @@
       "family": "microkinetic",
       "interpretable": true,
       "stiff": true,
-      "blocked_on": "the Phase I catalyst down-select (supported vanadium oxides for propane ODH) and a candidate elementary-step network from PSU",
+      "blocked_on": "the catalyst down-select (supported vanadium oxides for propane ODH) and a candidate elementary-step network from the experimental groups",
       "implementations": [
         {
           "spoke": "cqbax",
@@ -90,7 +90,7 @@
       "references": [
         "10.5281/zenodo.170284"
       ],
-      "notes": "Cantera-compatible on purpose: the mechanism stays a portable artifact rather than a Python object graph, so PSU can inspect and edit one without running GT's code and a published mechanism outlives this codebase. Two things an implementation must get right: identifiability reporting is not optional -- a microkinetic model will happily return twelve rate constants when the data constrains four, which is the failure an identifiability claim is worded to exclude -- and thermodynamic consistency belongs in the parameterisation rather than being checked afterwards."
+      "notes": "Cantera-compatible on purpose: the mechanism stays a portable artifact rather than a Python object graph, so an experimental group can inspect and edit one without running the fitting code and a published mechanism outlives this codebase. Two things an implementation must get right: identifiability reporting is not optional -- a microkinetic model will happily return twelve rate constants when the data constrains four, which is the failure an identifiability claim is worded to exclude -- and thermodynamic consistency belongs in the parameterisation rather than being checked afterwards."
     },
     {
       "name": "rmg-scaffold",
@@ -106,7 +106,7 @@
     },
     {
       "name": "co-ox-5step",
-      "description": "The five-step Langmuir-Hinshelwood CO oxidation mechanism used by both PSU's MATLAB and Kitchin's discopt fit: CO adsorption, O2 adsorption, O2 dissociation, surface reaction, CO2 desorption, each reversible. Eight or ten free constants per temperature depending on the thermodynamic closure.",
+      "description": "The five-step Langmuir-Hinshelwood CO oxidation mechanism used by both Penn State's MATLAB reactor model and J. Kitchin's discopt reference fit: CO adsorption, O2 adsorption, O2 dissociation, surface reaction, CO2 desorption, each reversible. Eight or ten free constants per temperature depending on the thermodynamic closure.",
       "status": "deprecated",
       "family": "microkinetic",
       "interpretable": true,

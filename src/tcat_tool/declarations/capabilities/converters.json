@@ -3,7 +3,7 @@
   "registry": "converters",
   "description": "Instrument-native to canonical. A converter changes the CONTAINER, not the quantity: it must emit the same physical quantity it read, in an open format with units and uncertainty declared per channel.\n\nConversion happens at ingestion, once. Never commit binary instrument blobs, and never carry an instrument-native file past the raw layer -- the data standard's schema enforces the second half, and these converters are the first.",
   "hashed": true,
-  "notes": "The converter SCHEMA contract lives in the data hub (tcat_data.converters), because what a valid canonical file looks like is a data question. These names are hashed into ingest artifact ids, so they live here. Two entries are implemented (`ms-csv` for one PSU workbook layout, `csv` as a pass-through); every other modality is declared and unimplemented: a converter written against a guessed file layout looks finished, which is worse than none at all. What is needed per modality, before any of them can be written: two or three real exports including one from a run that went wrong, a written column dictionary, and a clear answer on whether the instrument already background-subtracts.",
+  "notes": "The converter SCHEMA contract lives in the data hub (tcat_data.converters), because what a valid canonical file looks like is a data question. These names are hashed into ingest artifact ids, so they live here. Two entries are implemented (`ms-csv` for one quadrupole workbook layout, `csv` as a pass-through); every other modality is declared and unimplemented: a converter written against a guessed file layout looks finished, which is worse than none at all. What is needed per modality, before any of them can be written: two or three real exports including one from a run that went wrong, a written column dictionary, and a clear answer on whether the instrument already background-subtracts.",
   "entries": [
     {
       "name": "csv",
@@ -27,22 +27,22 @@
           "spoke": "tcat-campaign-coox",
           "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
           "status": "conforming",
-          "notes": "Implemented for ONE export layout: the PSU CO-oxidation summary workbook, whose canonical CSVs carry a separate time column per species. Note the registry name is already too narrow -- the source is an .xlsx workbook, not a CSV, and the conversion to CSV is what this converter does rather than what it reads."
+          "notes": "Implemented for ONE export layout: a CO-oxidation quadrupole summary workbook, whose canonical CSVs carry a separate time column per species. Note the registry name is already too narrow -- the source is an .xlsx workbook, not a CSV, and the conversion to CSV is what this converter does rather than what it reads."
         }
       ],
-      "notes": "Still needed before this covers the modality rather than one campaign: two or three more real exports including a failed run, a written column dictionary from PSU, an answer on which of the workbook's three processing stages is blessed, and MS/reactor clock alignment."
+      "notes": "Still needed before this covers the modality rather than one campaign: two or three more real exports including a failed run, a written column dictionary from the instrument's owners, an answer on which of the workbook's three processing stages is blessed, and MS/reactor clock alignment."
     },
     {
       "name": "ir-spectra",
       "description": "IR spectra to canonical Zarr. Covers gas-phase IR used as a composition analyser and transient IR used to watch surface species. A (time, wavenumber) array with both axes stored explicitly.",
       "status": "available",
-      "notes": "Available since 2026-09-22 for the Bruker OPUS data point table (.dpt) export PSU uses: tcat-data-psu-ir/scripts/convert_dpt.py reads it through tcat_spectra.dpt and writes the canonical (frames x wavenumber) Zarr container with explicit axes, the reference column carried alongside, deterministically. The precedent is ms-csv: 'available' names the converter the data spoke actually runs, while the data standard's IRSpectraConverter class stays a stub (the standard is pure Python). The background question is answered for this export -- column 1 is the single-beam reference, ratioing happens downstream in tcat-calibrate-ir -- and open for OPUS binary, SPA and JCAMP-DX, which nobody has sent."
+      "notes": "Available since 2026-09-22 for the Bruker OPUS data point table (.dpt) export: the IR data spoke's converter reads it through tcat_spectra.dpt and writes the canonical (frames x wavenumber) Zarr container with explicit axes, the reference column carried alongside, deterministically. The precedent is ms-csv: 'available' names the converter the data spoke actually runs, while the data standard's IRSpectraConverter class stays a stub (the standard is pure Python). The background question is answered for this export -- column 1 is the single-beam reference, ratioing happens downstream in tcat-calibrate-ir -- and open for OPUS binary, SPA and JCAMP-DX, which nobody has sent."
     },
     {
       "name": "xas",
       "description": "XAS and modulation-excitation XAS to canonical Zarr. A (time, energy) array with edge identity as metadata rather than inferred from the energy range, carrying the facility record identifier through so the original stays findable.",
       "status": "declared",
-      "blocked_on": "beamline assignment, a sample export from the Frenkel group, whether fast-scan raw form is individual scans or an already-binned array, and NSLS-II's answer on retain-versus-link"
+      "blocked_on": "beamline assignment, a sample export from the beamline group, whether fast-scan raw form is individual scans or an already-binned array, and the facility's answer on retain-versus-link"
     }
   ]
 }

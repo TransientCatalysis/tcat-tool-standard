@@ -55,7 +55,7 @@
       "type": "enum",
       "default": "apply",
       "hashed": true,
-      "description": "What to do at a floor the calibration declares. `apply` clamps, reproducing the source export, which is what makes a published result reproducible at all. `preserve` keeps the pre-clamp value -- not physical point by point, but unbiased, and the information a clamp destroys is only recoverable while the raw layer is upstream. MUST be hashed: on the PSU CO-oxidation corpus the two settings differ on 18.4% of the CO2 points, so an unhashed policy would let a clamped and an unclamped trace collide on one artifact id. The censoring flag is identical under both, because it records where the floor WOULD bind rather than what was done about it.",
+      "description": "What to do at a floor the calibration declares. `apply` clamps, reproducing the source export, which is what makes a published result reproducible at all. `preserve` keeps the pre-clamp value -- not physical point by point, but unbiased, and the information a clamp destroys is only recoverable while the raw layer is upstream. MUST be hashed: on a real CO-oxidation corpus the two settings differ on a substantial fraction of the CO2 points, so an unhashed policy would let a clamped and an unclamped trace collide on one artifact id. The censoring flag is identical under both, because it records where the floor WOULD bind rather than what was done about it.",
       "enum": [
         "apply",
         "preserve"
@@ -111,7 +111,7 @@
       ],
       "default": "trf-jax",
       "hashed": true,
-      "description": "IR (ir-band-area): which bounded least-squares solver fits each frame. trf-jax = scipy's trust-region-reflective solver driven by an automatically differentiated Jacobian, the default and the only one whose optimum carries sensitivities; slsqp-reference = the walkthrough's SLSQP algorithm verbatim, kept to reproduce the frozen notebook outputs. Different computations, so hashed (fragile 16); measured to disagree on overlapped-band areas by tens of per cent where the SLSQP stops early on a flat valley."
+      "description": "IR (ir-band-area): which bounded least-squares solver fits each frame. trf-jax = scipy's trust-region-reflective solver driven by an automatically differentiated Jacobian, the default and the only one whose optimum carries sensitivities; slsqp-reference = the walkthrough's SLSQP algorithm verbatim, kept to reproduce the frozen notebook outputs. Different computations, so hashed; measured to disagree on overlapped-band areas by tens of per cent where the SLSQP stops early on a flat valley."
     },
     {
       "name": "warm_start",
@@ -122,7 +122,7 @@
       ],
       "default": "none",
       "hashed": true,
-      "description": "IR (ir-band-area): none = every frame starts from the anchors and frames are independent; previous = frame i starts from frame i-1's optimum. The second makes a frame's fit depend on the frames before it, so it is hashed. Measured 2026-09-22 on the 2054 export: no change in total residual, so none is the default."
+      "description": "IR (ir-band-area): none = every frame starts from the anchors and frames are independent; previous = frame i starts from frame i-1's optimum. The second makes a frame's fit depend on the frames before it, so it is hashed. Measured on a real export: no change in total residual, so none is the default."
     },
     {
       "name": "stride",
@@ -170,7 +170,7 @@
       "type": "string",
       "default": "resolved",
       "hashed": true,
-      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature AND ONE instrument line width for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at 800 K while CO2 read 395 K). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area. The line width is held with the temperature: it is the spectrometer's, not the species'."
+      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature AND ONE instrument line width for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at its temperature ceiling while CO2 read a physical value). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area. The line width is held with the temperature: it is the spectrometer's, not the species'."
     },
     {
       "name": "lineshape",
@@ -223,7 +223,7 @@
         "command": "tcat-calibrate-ms",
         "checked": "2026-09-09"
       },
-      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across all 26 runs: 130,537 of 130,560 values bit-identical, 23 within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across every run: bit-identical in all but a handful of values, those within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
       "stages": [
         {
           "name": "verify-or-apply",
@@ -276,7 +276,7 @@
         "command": "tcat-calibrate-ir",
         "checked": "2026-09-22"
       },
-      "notes": "The transient-IR chain, in two sensor models on one CLI. ir-absorbance: a canonical single-beam dataset (the 2-D Zarr container) plus an ir_reference calibration -> a derived 2-D absorbance dataset, -log10(I/I0), no baseline, so the reference spectrum is a cited artifact and swappable. ir-band-area: that absorbance dataset plus a band model-spec (from tcat-peaks-ir, or hand-registered) -> a derived tidy CSV of per-band integrated areas, FWHMs, centres and Gunnar Sly's geometric resolution score per frame, with the baseline, solver and stride hashed and the frame's convergence certificate recorded. The report carries d(area)/d(eta), d(area)/d(reference spectrum), d(area)/d(baseline hyperparameters) per frame and band, computed by the implicit function theorem at the fitted optimum and audited against finite-difference refits -- the analytic version of the data-side nuisance column marginalize.py obtains by differences through the MS chain.\n\nAll numerics live in the library tcat-spectra (declared in Tool.libraries). Ported from Gunnar L. Sly's (PSU) walkthrough; the discovery stage reproduces his five components and seven anchors to printed precision, the slsqp-reference solver reproduces his frozen per-frame fits to the solver's own tolerance (residual within 0.8 %), and the default trf-jax solver reaches a lower residual on 1944 of 1999 frames.",
+      "notes": "The transient-IR chain, in two sensor models on one CLI. ir-absorbance: a canonical single-beam dataset (the 2-D Zarr container) plus an ir_reference calibration -> a derived 2-D absorbance dataset, -log10(I/I0), no baseline, so the reference spectrum is a cited artifact and swappable. ir-band-area: that absorbance dataset plus a band model-spec (from tcat-peaks-ir, or hand-registered) -> a derived tidy CSV of per-band integrated areas, FWHMs, centres and Gunnar Sly's geometric resolution score per frame, with the baseline, solver and stride hashed and the frame's convergence certificate recorded. The report carries d(area)/d(eta), d(area)/d(reference spectrum), d(area)/d(baseline hyperparameters) per frame and band, computed by the implicit function theorem at the fitted optimum and audited against finite-difference refits -- the analytic version of the data-side nuisance column marginalize.py obtains by differences through the MS chain.\n\nAll numerics live in the library tcat-spectra (declared in Tool.libraries). Ported from Gunnar L. Sly's (Penn State) walkthrough; the discovery stage reproduces its components and anchors to printed precision, the slsqp-reference solver reproduces its frozen per-frame fits to the solver's own tolerance, and the default trf-jax solver reaches a lower residual on nearly every frame.",
       "stages": [
         {
           "name": "verify-or-refuse",
