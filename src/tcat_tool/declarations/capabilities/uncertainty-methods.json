@@ -48,14 +48,14 @@
       "description": "Hamiltonian Monte Carlo. A genuinely sampled posterior.",
       "status": "declared",
       "family": "sampled",
-      "blocked_on": "LESS blocked than this entry claimed. It said a differentiable forward model was needed and named cqbax's adjoint gradients as the enabling piece. The kinetics library (tcat-kinetics) now has a differentiable forward model: the backward-Euler integrator runs under jax.lax.scan and is already differentiated with jax.jacfwd in the fitter (tcat-fit). Reverse-mode through the scan is what a sampler wants and JAX supports it. cqbax remains the better answer at scale, because adjoint cost is independent of parameter count, but it is no longer the gate. The real remaining question is whether a posterior over a likelihood this ridged is worth sampling before the ridge is understood."
+      "blocked_on": "LESS blocked than this entry claimed. It said a differentiable forward model was needed and named circx's adjoint gradients as the enabling piece. The kinetics library (tcat-kinetics) now has a differentiable forward model: the backward-Euler integrator runs under jax.lax.scan and is already differentiated with jax.jacfwd in the fitter (tcat-fit). Reverse-mode through the scan is what a sampler wants and JAX supports it. circx remains the better answer at scale, because adjoint cost is independent of parameter count, but it is no longer the gate. The real remaining question is whether a posterior over a likelihood this ridged is worth sampling before the ridge is understood."
     },
     {
       "name": "nuts",
       "description": "No-U-Turn sampler. HMC with automatic step-size and trajectory-length adaptation.",
       "status": "declared",
       "family": "sampled",
-      "blocked_on": "same as hmc: a differentiable forward model exists in tcat-kinetics, so this is no longer gated on cqbax. Preferred over plain hmc once either is attempted, because it removes the step-size and trajectory-length tuning that otherwise dominates the effort."
+      "blocked_on": "same as hmc: a differentiable forward model exists in tcat-kinetics, so this is no longer gated on circx. Preferred over plain hmc once either is attempted, because it removes the step-size and trajectory-length tuning that otherwise dominates the effort."
     },
     {
       "name": "ensemble_mcmc",

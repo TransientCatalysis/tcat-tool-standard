@@ -26,7 +26,7 @@ tcat-tools capabilities models    # see what is declared and what implements it
 
 You have a working CLI, library, or MATLAB script. Write a thin adapter that presents the declared interface and delegates. `src/tcat_spoke_example/wrap.py` shows the shape.
 
-This is usually the fastest route to something the pipeline can use, and it is how `pounce`, `discopt`, and `cqbax` are expected to arrive. The wrapper carries the contract obligations — one artifact id on stdout, deterministic ids, atomic commit — and the wrapped tool carries the science.
+This is usually the fastest route to something the pipeline can use, and it is how `pounce`, `discopt`, and `circx` are expected to arrive. The wrapper carries the contract obligations — one artifact id on stdout, deterministic ids, atomic commit — and the wrapped tool carries the science.
 
 ### 3. Greenfield — built to the shape from the start
 

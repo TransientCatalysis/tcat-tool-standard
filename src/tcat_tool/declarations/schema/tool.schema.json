@@ -338,7 +338,7 @@
             "type": "string",
             "description": "Repository or package providing the command.",
             "examples": [
-              "tcat-fit-cqbax",
+              "tcat-fit-circx",
               "jkitchin/discopt"
             ]
           },

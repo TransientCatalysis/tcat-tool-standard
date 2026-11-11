@@ -532,7 +532,7 @@ The five science tools are also no longer `[project.scripts]` entry points of th
 - `agent.typical_pipeline` became `agent.runs_after` / `agent.runs_before`. A single list could not express direction, and direction is the only thing an agent needs it for.
 - The declaration data directory is `declarations/`, not `contract/`. A data directory named `contract` beside the package resolves as an empty namespace package, so a stale `from tcat_tool.contract import Tool` succeeded and then failed obscurely at the attribute rather than clearly at the import.
 - Dependencies: `numpy`/`scipy` gone. The hub has no numerics and should not grow any — two pure-Python dependencies means a login node, a CI runner, and a data-producing lab can all read the contract without a build toolchain.
-- `AFFILIATED-TOOLS.md` reframed: `pounce`, `discopt`, and `cqbax` are **candidate spokes**, not back-ends to vendor. A back-end would make the hub inherit their licenses and install burdens; a spoke keeps both where they belong. The wrapping route exists largely for them.
+- `AFFILIATED-TOOLS.md` reframed: `pounce`, `discopt`, and `circx` are **candidate spokes**, not back-ends to vendor. A back-end would make the hub inherit their licenses and install burdens; a spoke keeps both where they belong. The wrapping route exists largely for them.
 - `PROMOTION.md`: the gate moved. Promotion is no longer "get code into the hub" but "declare an interface here and point it at a spoke that conforms". Smaller, cheaper, and still the only gate.
 
 ### Removed

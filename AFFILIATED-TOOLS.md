@@ -82,17 +82,12 @@ Two things to carry forward from it regardless of who wraps what:
 - **Only a minority of the rate constants came out identifiable** (95% interval half-width under 0.5 decades), which is uncomfortably close to what an identifiability claim needs, on data that is cleaner than what the claim will be judged on.
 - **The fitted site-count factor disagrees with CO chemisorption by a factor of a few**, unresolved. Whatever wraps this inherits that discrepancy.
 
-### The Gusmão differentiable-DAE solver (`cqbax`/`cspax` — NAME UNSETTLED) — Gabriel Gusmão
+### `circx`, the Gusmão differentiable-DAE solver — Gabriel Gusmão
 
-**Naming rule (2026-08-25):** the package name is unsettled — the repository is
-`cqbax`, `cspax` is the name cited elsewhere, and its author has not said which is
-canonical. Until then: refer to it in prose as **"the Gusmão
-differentiable-DAE solver"**, never bind a dependency, import, spoke command
-name, or capability `implementations.spoke` value to either spelling, and treat
-every existing occurrence of either string as a placeholder for one future
-search-and-replace (grep `cqbax\|cspax` — today it appears in 11 files, all
-prose and registry notes, no code). A spoke wrapping it should be named for what
-it does (`tcat-fit-dae` or similar), not for the package.
+**Naming:** the package is `circx`. It is private, so nothing here binds a
+dependency or an import to it yet; the occurrences of the name are prose and
+registry notes, no code. A spoke wrapping it should be named for what it does
+(`tcat-fit-dae` or similar), not for the package.
 
 Differentiable solver for stiff DAE-constrained ODEs `ẋ = M f(x)` with a fast algebraic pseudo-steady-state block, in JAX. Re-solves the algebraic constraint inside the right-hand side ("PSSH-on-RHS"), with an SVD-conditioned Newton inner solve, and provides exact forward- and reverse-mode gradients through the constrained manifold via the implicit function theorem.
 
@@ -101,7 +96,7 @@ Differentiable solver for stiff DAE-constrained ODEs `ẋ = M f(x)` with a fast 
 | Language | Python / JAX (`jax`, `diffrax`, `equinox`) |
 | License | MIT, declared in `pyproject.toml` |
 | Visibility | **Private.** |
-| Note | Repository is `cqbax`; there is also a `cspax` with the same description. Which is canonical, and its visibility and DOI plans, are open questions for its author. |
+| Note | Repository is `circx`. Its visibility and DOI plans are open questions for its author. |
 
 **Where it fits:** the stiff-integration core of `tcat-fit`, and `models/microkinetic.py`. This is the closest match of the three to the specific numerical problem in front of us — its stated primary application is heterogeneous catalysis microkinetic modeling, where surface intermediates equilibrate ~10^18 times faster than the gas phase.
 
@@ -123,7 +118,7 @@ Its README is unusually careful about what it does *not* claim — that a standa
 ```
 tcat-fit          declared in the hub
   ├── spoke: mechanism, DRC, steady state ........... discopt-mkm (Python/JAX, MIT)
-  ├── spoke: forward solve, stiff, differentiable .... cqbax       (JAX, MIT)
+  ├── spoke: forward solve, stiff, differentiable .... circx       (JAX, MIT)
   └── spoke: parameter estimation / NLP ............. pounce      (Rust, EPL-2.0)
 
 tcat-design       declared in the hub
@@ -131,11 +126,11 @@ tcat-design       declared in the hub
       model discrimination ......................... discopt + discopt-doe
 ```
 
-`discopt-mkm` is the near-term one: it is public, MIT, and has already fitted this project's real CO-oxidation data. `cqbax` remains the answer if the transient forward solve turns out to need adjoint gradients at a parameter count where forward-mode stops paying.
+`discopt-mkm` is the near-term one: it is public, MIT, and has already fitted this project's real CO-oxidation data. `circx` remains the answer if the transient forward solve turns out to need adjoint gradients at a parameter count where forward-mode stops paying.
 
-The seam is clean, which is the useful part: `cqbax` supplies `f` and `∇f` through a stiff constrained solve, `pounce` optimises over them, and `discopt-doe` consumes the resulting Fisher information or ensemble to design the next experiment.
+The seam is clean, which is the useful part: `circx` supplies `f` and `∇f` through a stiff constrained solve, `pounce` optimises over them, and `discopt-doe` consumes the resulting Fisher information or ensemble to design the next experiment.
 
-And nothing in the contract has to change to accommodate any of them. Which back-end ran is a **hashed parameter** recorded in provenance (`solver=cqbax`, `criterion=d-optimal`), which is exactly what the criterion-as-a-named-argument design was for — swapping one produces a new artifact rather than a code change. Two spokes implementing `tcat-fit` differently is an allowed and comparable state, not a conflict.
+And nothing in the contract has to change to accommodate any of them. Which back-end ran is a **hashed parameter** recorded in provenance (`solver=circx`, `criterion=d-optimal`), which is exactly what the criterion-as-a-named-argument design was for — swapping one produces a new artifact rather than a code change. Two spokes implementing `tcat-fit` differently is an allowed and comparable state, not a conflict.
 
 ## Why the hub still depends on none of them
 
@@ -143,7 +138,7 @@ The spoke framing answers most of what used to be a list of hesitations: a spoke
 
 One of the three blockers cleared: **`discopt-mkm` is public and MIT**, so it can be depended on by a spoke today. Two remain before the others become spokes anyone else can install:
 
-1. **`cqbax` is private.** A spoke nobody can `pip install` cannot be a dependency of a reproducible pipeline, and it cannot be cited in a publication until it is public or archived with a DOI. Ask its author about visibility and a Zenodo deposit. Note also: there is a `cspax` with the same description — confirm which is canonical.
+1. **`circx` is private.** A spoke nobody can `pip install` cannot be a dependency of a reproducible pipeline, and it cannot be cited in a publication until it is public or archived with a DOI. Ask its author about visibility and a Zenodo deposit.
 2. **`discopt-doe` declares no license.** No license means no permission to use, strictly read. `discopt` and `pounce` are EPL-2.0, so this is likely an oversight and a one-line fix upstream — but it needs asking before anything depends on the plugin. The DMSP names third-party license incompatibility as a legitimate reason to deviate from open release, so it is much better found now than at submission.
 
 On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through published APIs, in a spoke that is not part of the hub. That does not change the license of anything else, and both packages ship on PyPI expressly to be used that way. Worth a line in the release checklist rather than a discovery at submission, and worth a real answer from the institution's side rather than mine.
@@ -152,13 +147,13 @@ On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through publi
 
 | Question | Ask |
 |---|---|
-| Is `cqbax` or `cspax` the canonical repository, and will it be public or DOI-archived? | Solver author |
+| Will `circx` be public or DOI-archived? | Solver author |
 | Can `discopt-doe` get a license declared? `discopt-mkm` shipped with MIT, so the plugin convention exists — this looks more like an oversight than a decision. | discopt author |
 | Will `discopt-mkm` be released on PyPI and archived with a DOI? A `git+https` install pin is workable for development but is not a citable dependency for a publication. | discopt author |
 | Does `TransientRun` want to grow a fitted `scale` and a mesh strategy for measured (non-square-wave) inlets, or is the custom-integrator path the intended one for data like ours? | discopt author / maintainer |
 | Should the wrapped `tcat-fit-discopt` reuse the notebook's custom integrator, or drive `discopt-mkm`'s packaged transient API once the two limits above are addressed? | Maintainer / discopt author |
 | Should MBDoE be re-scoped from "implement" to "wrap `discopt-doe` as a spoke"? | Maintainer / discopt author |
 | Does `discopt`'s identifiability analysis meet what this project's identifiability claim needs, or does it need profile likelihood on top? | Maintainer / discopt author |
-| Which of `cqbax` and `pounce` owns the optimisation loop when both are in play — JAX-side optimiser over cqbax gradients, or pounce driving cqbax as a function evaluator? The worked fit is evidence for the JAX side, though it never tried the alternative. | Maintainer / tool authors |
+| Which of `circx` and `pounce` owns the optimisation loop when both are in play — JAX-side optimiser over circx gradients, or pounce driving circx as a function evaluator? The worked fit is evidence for the JAX side, though it never tried the alternative. | Maintainer / tool authors |
 
 The last one is a genuine architectural fork and is worth settling before either stub body is written, since it decides whether the fitting loop lives in JAX or in Rust.

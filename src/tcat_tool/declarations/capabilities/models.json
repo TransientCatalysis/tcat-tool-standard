@@ -15,9 +15,9 @@
       "blocked_on": "the same question as rnn: what the neural-network baseline actually is. The CO-oxidation PRBS data is in hand, but the neural-network work available so far is on a different reaction and reports no metrics.",
       "implementations": [
         {
-          "spoke": "cqbax",
-          "repository": "https://github.com/gusmaogabriels/cqbax",
-          "install": "pip install cqbax  # currently private",
+          "spoke": "circx",
+          "repository": "https://github.com/gusmaogabriels/circx",
+          "install": "pip install circx  # currently private",
           "license": "MIT",
           "status": "sandbox",
           "notes": "Differentiable stiff DAE integration in JAX, with adjoint gradients whose cost is independent of parameter count. Candidate spoke, not yet wired to the CLI shape."
@@ -80,8 +80,8 @@
       "blocked_on": "the catalyst down-select (supported vanadium oxides for propane ODH) and a candidate elementary-step network from the experimental groups",
       "implementations": [
         {
-          "spoke": "cqbax",
-          "repository": "https://github.com/gusmaogabriels/cqbax",
+          "spoke": "circx",
+          "repository": "https://github.com/gusmaogabriels/circx",
           "license": "MIT",
           "status": "sandbox",
           "notes": "Its stated primary application is exactly this -- microkinetic models where surface intermediates equilibrate ~10^18x faster than the gas phase."

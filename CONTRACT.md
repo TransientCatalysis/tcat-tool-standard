@@ -267,7 +267,7 @@ Recommended, not required: put the actual work in a module that imports nothing 
 |---|---|---|
 | Declared tool | `tcat-<verb>` | `tcat-fit` |
 | Artifact prefix | short noun or verb, unique across tools | `fit`, `conc`, `canon` |
-| Spoke command | `<tool>-<spoke>` | `tcat-fit-cqbax` |
+| Spoke command | `<tool>-<spoke>` | `tcat-fit-circx` |
 | Capability entry | lowercase, hyphens or underscores | `lh-two-site`, `hold_constant` |
 
 A spoke command should **not** claim the bare declared name. Two installed spokes would fight over it and which one won would depend on install order. `tcat-conform --as` is how a differently-named command says which declaration it implements.
@@ -280,8 +280,8 @@ A spoke command should **not** claim the bare declared name. Two installed spoke
 |---|---|
 | Do each site's compute nodes have outbound network access? Decides whether artifacts can be pulled mid-job or must be staged in advance. | Each computing site |
 | Should MBDoE be re-scoped from implementation to integration against `discopt-doe`? Its license needs declaring either way. | Maintainer / discopt author |
-| Is `cqbax` or `cspax` canonical, and will it be public or DOI-archived? | Solver author |
-| When both are in play, does the optimisation loop live in JAX over `cqbax` gradients, or in Rust with `pounce` driving `cqbax` as a function evaluator? | Maintainer / tool authors |
+| Will `circx` be public or DOI-archived? | Solver author |
+| When both are in play, does the optimisation loop live in JAX over `circx` gradients, or in Rust with `pounce` driving `circx` as a function evaluator? | Maintainer / tool authors |
 
 That last one is a genuine architectural fork and is worth settling before either `tcat-fit` implementation is written. See [`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md).
 

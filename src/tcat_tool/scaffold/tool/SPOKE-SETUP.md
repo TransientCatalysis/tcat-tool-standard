@@ -17,7 +17,7 @@ Twenty minutes if you are conforming a tool. Two minutes if you are starting a s
 Anything. A spoke is discoverable through its hub declaration, not its name, and nothing joins on it.
 
 ```
-tcat-fit-cqbax          a wrapper around a specific back-end
+tcat-fit-circx          a wrapper around a specific back-end
 prbs-analysis           a lab's analysis code
 jsmith-sindy            a student's work
 odh-mechanism-tools     a sub-project

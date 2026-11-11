@@ -125,7 +125,7 @@ Start with `tcat-spoke init --kind tool <new-dir>` (the skeleton ships with this
 | `src/tcat_tool/conform.py` | the conformance checker |
 | `src/tcat_tool/sdk/` | **optional** reference implementation: `Tool`, the store, provenance, ids, the ensemble container, calibration interpolation |
 | **[`PROMOTION.md`](PROMOTION.md)** | how a spoke gets connected. One gate, and a free playground. |
-| **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `cqbax` — candidate spokes |
+| **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `circx` — candidate spokes |
 
 ## See it work
 
