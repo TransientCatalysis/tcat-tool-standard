@@ -2,28 +2,22 @@
   "contract_version": "0.10.0",
   "name": "tcat-design",
   "prefix": "design",
-  "summary": "Score and rank candidate experiments against an uncertainty ensemble using a named criterion.",
-  "description": "Consumes an uncertainty ensemble plus a candidate experiment space; the criterion is a named argument recorded in provenance.\n\nThe consequence is worth stating plainly: swapping D-optimal for expected information gain is a NEW ARTIFACT, not a code change. Designs from different criteria become comparable against the same posterior, which is what makes it possible to find out which criterion is worth using rather than defending whichever got implemented first.\n\nA candidate experiment is a named PROTOCOL plus its parameters, never a raw time series. Transient experiments make the design space a function space, since one of the knobs is when transients fire -- but real transient experiments are parameterised, so the parameterisation is the representation. The protocol object emitted here is the same object stored alongside the executed data, which is what makes closing the loop plumbing rather than translation.\n\nOptimises WITHIN one protocol at a time. Comparing across protocols is running the criterion per protocol and ranking, which answers the question for far less machinery than a single objective over a union of differently-shaped parameter spaces.\n\nAgainst an arrhenius-detailed-balance posterior, TEMPERATURE becomes a design variable: (log10A, Ea, dH, dS) predict every temperature, dH and dS are separated by the slope of dG against T, and the Ds targets default to the thermochemistry block -- the physical constants are the deliverable, so an all-parameter criterion would spend the budget on pre-exponentials. Only ds-optimal is implemented for that posterior; the report carries the ranking, a greedy multi-run sequence, and predicted tau-honest interval widths.\n\ncriterion=max-discrimination takes TWO fits -- the competing hypotheses, which may be two mechanisms or two basins of one mechanism -- and ranks candidates by predicted divergence between their outlet traces, all measurable channels, in noise units. It exists because parameter-precision criteria see one posterior at a time, and a candidate carrying no information about the fitted channel (a zero-O2 CO dose, invisible in CO2) can still be the decisive experiment on another channel.",
+  "summary": "Score and rank candidate experiments against a fit's posterior using a named criterion.",
+  "description": "Consumes a fit artifact (its report, provenance and model document) and enumerates candidates inside a rig table; the criterion is a named argument recorded in provenance.\n\nThe consequence is worth stating plainly: swapping D-optimal for expected information gain is a NEW ARTIFACT, not a code change. Designs from different criteria become comparable against the same posterior, which is what makes it possible to find out which criterion is worth using rather than defending whichever got implemented first.\n\nA candidate experiment is a named PROTOCOL plus its parameters, never a raw time series. Transient experiments make the design space a function space, since one of the knobs is when transients fire -- but real transient experiments are parameterised, so the parameterisation is the representation. The protocol object emitted here is the same object stored alongside the executed data, which is what makes closing the loop plumbing rather than translation.\n\nOptimises WITHIN one protocol at a time. Comparing across protocols is running the criterion per protocol and ranking, which answers the question for far less machinery than a single objective over a union of differently-shaped parameter spaces.\n\nAgainst an arrhenius-detailed-balance posterior, TEMPERATURE becomes a design variable: (log10A, Ea, dH, dS) predict every temperature, dH and dS are separated by the slope of dG against T, and the Ds targets default to the thermochemistry block -- the physical constants are the deliverable, so an all-parameter criterion would spend the budget on pre-exponentials. Only ds-optimal is implemented for that posterior; the report carries the ranking, a greedy multi-run sequence, and predicted tau-honest interval widths.\n\ncriterion=max-discrimination takes TWO fits -- the competing hypotheses, which may be two mechanisms or two basins of one mechanism -- and ranks candidates by predicted divergence between their outlet traces on the fits' observed species and the dosed species, in noise units. It exists because parameter-precision criteria see one posterior at a time, and a candidate carrying no information about the fitted channel (a zero-O2 CO dose, invisible in CO2) can still be the decisive experiment on another channel.\n\nAgainst a per-temperature posterior the design reads, never re-derives: the forward model (the fit's solver and time step from its provenance, its observed species from its report); the free set (each run's `geometry.free`); and what is held (`pinned`, `geometry.refused_by_guard`, and every parameter or direction with zero variance in the fit's guarded covariance -- a hold, not knowledge -- reported as held with the reason). Two constants that are one degree of freedom (a two-constant flat direction in the geometry, or a fitted correlation of at least 0.95) are designed on as their identifiable combination, e.g. log10(k1/k_1), never as one member with the other pinned. Candidates are enumerated only at fitted temperatures, each scored against its own temperature's run, and ranked by the criterion's own gain per dimension.",
   "inputs": {
     "min": 1,
-    "max": 3,
+    "max": 2,
     "roles": [
       {
-        "role": "ensemble",
+        "role": "fit",
         "accepts": "uncertainty-ensemble",
-        "description": "The current parameter uncertainty. Position 0. Criteria consume the ensemble rather than a covariance matrix because a Gaussian summary discards the correlation structure that drives design."
+        "description": "The fit artifact, position 0. Read whole: report.json for the posterior (per run: estimate, covariance, pinned, geometry; or the joint parameterisation), provenance for the forward model (solver, dt), model.json for the mechanism it cites. The covariance is the fit's full matrix, so the correlation structure that drives design is kept."
       },
       {
         "role": "competitor",
         "accepts": "uncertainty-ensemble",
         "optional": true,
-        "description": "Second fitted posterior, for criterion=max-discrimination only: the competing hypothesis. Position 1. The two competitors may be different mechanisms or different basins of the same mechanism -- either way each is a fit artifact, so the comparison is recorded in provenance."
-      },
-      {
-        "role": "candidate_space",
-        "accepts": "protocol",
-        "optional": true,
-        "description": "The candidate space to search. Position 1. Absent means enumerate a grid from the protocol's declared design space."
+        "description": "Second fit, for criterion=max-discrimination ONLY (refused under any other criterion): the competing hypothesis. Position 1. The two competitors may be different mechanisms or different basins of the same mechanism -- either way each is a fit artifact, so the comparison is recorded in provenance. They must share a time step and an observed species."
       }
     ]
   },
@@ -31,7 +25,7 @@
     "kind": "protocol",
     "quantity_change": "none",
     "validates_against": "protocol",
-    "description": "The ranked candidates, with scores. The top one is a protocol document ready to execute -- the same shape a spoke stores alongside the resulting data."
+    "description": "The top-ranked candidate as protocol.json, a protocol document ready to execute -- the same shape a spoke stores alongside the resulting data -- and design-report.json with the ranking and what it rests on (per-temperature posterior: `forward_model`, one `blocks[]` entry per designed temperature with free / held / combinations / ds_targets, `temperature_grid`, and per candidate the run it was scored against and every criterion's gain; the implementation's README lists the fields)."
   },
   "parameters": [
     {
@@ -39,21 +33,23 @@
       "type": "enum",
       "capability": "design-criteria",
       "hashed": true,
-      "description": "Which design criterion. Required: there is no defensible default, and picking one silently would hide the choice this tool exists to expose."
+      "description": "Which design criterion: d-optimal, ds-optimal, e-optimal, or max-discrimination (two fits). Default ds-optimal, and always hashed and recorded in provenance, so the choice is visible in every artifact even when it was not typed. Against a joint (thermodynamic) posterior only ds-optimal is implemented.",
+      "default": "ds-optimal"
     },
     {
       "name": "protocol",
       "type": "enum",
       "capability": "protocols",
       "hashed": true,
-      "description": "Which protocol family to optimise within."
+      "description": "Which protocol family to optimise within. Only prbs is implemented; any other value is refused.",
+      "default": "prbs"
     },
     {
       "name": "n_candidates",
       "type": "integer",
-      "default": 100,
+      "default": 240,
       "hashed": true,
-      "description": "Grid or search budget. Hashed because it bounds the answer."
+      "description": "At most this many candidates are scored, thinned from the enumerated grid by an even stride (never its head); under max-discrimination, at most this many per oxygen level. Hashed because it bounds the answer."
     },
     {
       "name": "bounds",
@@ -69,29 +65,22 @@
       "description": "LFSR seed proposed for every candidate. Hashed: it is part of the protocol proposed."
     },
     {
-      "name": "dt",
-      "type": "number",
-      "default": 0.05,
-      "hashed": true,
-      "description": "Integration timestep for candidate simulation, seconds. Hashed: it sets the predicted trace every criterion scores."
-    },
-    {
       "name": "rig_temperature_k",
       "type": "number",
       "hashed": true,
-      "description": "The rig's CURRENT temperature in kelvin, optional. With it the ranking is information per wall-clock hour -- the log of the gain over the ramp from this temperature (heating and cooling at the table's rates, sublinear in the jump), the run and the refit -- and the recommendation is one next run; without it the ranking is by gain alone and the schedule is still reported beside every candidate. Hashed because it changes the ranking; absent it is canonicalised away."
+      "description": "The rig's CURRENT temperature in kelvin, optional. With it the ranking is information per wall-clock hour -- the log of the CRITERION'S OWN gain over the ramp from this temperature (heating and cooling at the table's rates, sublinear in the jump), the run and the refit -- and the recommendation is one next run; without it the ranking is by that gain alone and the schedule is still reported beside every candidate. Refused under max-discrimination. Hashed because it changes the ranking; absent it is canonicalised away."
     },
     {
       "name": "design_budget_s",
       "type": "number",
       "default": 900,
       "hashed": false,
-      "description": "Wall-clock ceiling on scoring. NOT hashed, deliberately: it makes scoring REFUSE rather than truncate, so a run either produces the whole design or nothing, and two budgets that both complete produce byte-identical output. Hashing it would split one result across as many ids as people had patience.",
+      "description": "Wall-clock ceiling on scoring (the joint path), read from the command line. NOT hashed, deliberately: it makes scoring REFUSE rather than truncate, so a run either produces the whole design or nothing, and two budgets that both complete produce byte-identical output. Hashing it would split one result across as many ids as people had patience.",
       "hashed_exception_reason": "A wall-clock ceiling that makes scoring REFUSE rather than truncate: a run either produces the whole design or nothing, so two budgets that both complete produce byte-identical output and the budget cannot change what a committed artifact says. Hashing it would split one result across as many ids as people had patience."
     }
   ],
   "agent": {
-    "when_to_use": "After a fit, to choose the next experiment. Also useful before running anything expensive, to find out whether a planned experiment is informative at all. On a ridge-dominated fit, pin the low-sensitivity or correlated parameters at their estimates first (the ensemble's covariance names them) and design for the rest -- see the ds-optimal registry entry for the recipe.",
+    "when_to_use": "After a fit, to choose the next experiment. Also useful before running anything expensive, to find out whether a planned experiment is informative at all. The design reads the fit's own free set and geometry: what the fit held stays held, and a ridge between two constants is designed on as their identifiable combination -- nothing needs pinning by hand.",
     "when_not_to_use": "Not with an asymptotic ensemble if the criterion needs a sampled posterior -- the criterion refuses rather than silently treating a Laplace approximation as one. Not for comparing protocol families in one call: run it per protocol and rank.",
     "cost": "minutes",
     "prefer_instead": [
@@ -110,19 +99,19 @@
       "spoke": "tcat-design",
       "repository": "https://github.com/TransientCatalysis/tcat-design",
       "status": "conforming",
-      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. The rig table (`bounds`) is an input the campaign supplies, read from a JSON file or passed as an object and hashed by content; one invented table, `generic-example`, is built in, and a run without a table is refused. Under a table with streams the design variables are the two stream flows (compositions and total flow derive; the continuous stream's gases dip while the pulse is open); with response constraints each candidate's predicted CO2 plateau is held to the table's detector floor and its plateau conversion to the table's ceiling BEFORE the Jacobian is spent, and the temperature grid is cut from the window a reference waveform satisfies (bisection, bracketed by the gas thermochemistry tables); with a schedule and `rig_temperature_k` the ranking is information per wall-clock hour. `n_candidates` thins the grid by an even stride, never its head. An unknown parameter is refused; a request to sample a subset of masses is refused by name, since no calibration can consume one (tcat-calibrate-ms#8). `criterion=max-discrimination` runs on a box table only, contrasting the table's oxygen co-feed with zero oxygen. The posterior is read from the fit's report (`posterior.py`), so tcat-fit is not in this tool's identity. Extracted from the campaign it was developed in into its own repository on 2026-09-09 (Stage 2).",
+      "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fit's own forward model (its solver and dt, read from provenance; its observed species, read from its report, CO2 when the report records none; a missing gas or a rig table constraining another product is refused by name). Per-temperature posterior: one block per fitted temperature, read from the run's geometry, pinned set and covariance, with zero-variance directions held and two-constant ridges designed on as identifiable combinations; candidates only at fitted temperatures, each against its own run; ranked by the criterion's own per-dimension gain. One prior (fit precision on the determined subspace plus the box), one inverse and one log-determinant for the per-temperature and joint paths. The rig table (`bounds`) is an input the campaign supplies, read from a JSON file or passed as an object and hashed by content; one invented table, `generic-example`, is built in, and a run without a table is refused. Under a table with streams the design variables are the two stream flows; with response constraints each candidate's predicted plateau of the table's product (which must be the fit's observable) is held to the table's detector floor and its plateau conversion to the table's ceiling BEFORE the Jacobian is spent; with a schedule and `rig_temperature_k` the ranking is information per wall-clock hour. An unknown parameter is refused at planning (including `dt`, which is the fit's); a request to sample a subset of masses is refused by name, since no calibration can consume one (tcat-calibrate-ms#8). `criterion=max-discrimination` runs on a box table only, contrasting the table's oxygen co-feed with zero oxygen, and refuses `rig_temperature_k`. Extracted from the campaign it was developed in into its own repository on 2026-09-09.",
       "language": "python",
-      "install": "pip install -e \".[fit]\" && pip install git+https://github.com/jkitchin/discopt-mkm",
+      "install": "pip install -e .",
       "uses_sdk": true,
       "conformance": {
         "command": "tcat-design",
-        "checked": "2026-11-11"
+        "checked": "2026-11-12"
       },
       "stages": [
         {
-          "name": "fix-and-design pins",
+          "name": "posterior blocks",
           "module": "tcat_design/design.py",
-          "summary": "Near-perfect correlations and zero-information directions read off the fitted covariance and pinned, with the correlation quoted as the reason."
+          "summary": "Per fitted temperature, the run's free set (geometry), held set (pinned, refused, zero-variance directions) and identifiable combinations of two-constant ridges, read from the fit's report."
         },
         {
           "name": "candidate grid",
@@ -138,14 +127,14 @@
         {
           "name": "score + rank",
           "module": "tcat_design/design.py",
-          "summary": "Bayesian-augmented information per candidate via exact jax sensitivities; D, Ds or E ranking of the posterior.",
+          "summary": "Bayesian-augmented information per candidate via exact jax sensitivities through the fit's solver and dt, against its own temperature's block; D, Ds or E ranked by the criterion's own gain per dimension.",
           "hashed_choices": [
             "criterion"
           ]
         },
         {
           "name": "thermo posterior path",
-          "module": "tcat_kinetics/thermo_model.py + tcat_fit/joint.py + tcat_design/criteria.py",
+          "module": "tcat_kinetics/thermo_model.py + tcat_design/criteria.py",
           "summary": "Ds over the (dH, dS) block with temperature in the candidate grid; zero-curvature targets dropped visibly; greedy sequence against the accumulating posterior."
         }
       ]
@@ -153,5 +142,5 @@
   ],
   "durability_default": "durable",
   "resumable": false,
-  "notes": "Two cheap pre-design diagnostics (Gusm\u00e3o, Yu and Medford, in preparation), worth implementing alongside any criterion. (1) Dynamic Information Ratio: max |y(c) - y(c_end)| / sigma over a candidate's predicted observables -- a candidate whose observables never move more than ~1 sigma cannot identify anything, and computing DIR needs only the forward model. (2) Ds-gain ratio per target parameter: a predicted gain of exactly 1.000 is a machine-checkable proof an experiment is predetermined to be uninformative for that parameter, before anyone runs it.\n\nVALIDATED BY A CLOSED LOOP, not by assertion: pipeline/run_doe_loop.py in the implementing spoke designs, simulates the designed experiment through the real ingest/calibrate/fit chain, and scores predicted against realized information gain -- Yonge's protocol. First result on a real posterior: the ORDERING holds (the top-ranked candidate delivered more information than the bottom-ranked one), while absolute magnitudes do not, because the refit moved by decades from the point the Fisher prediction was evaluated at. That drift is measured and reported rather than assumed away, and it is the local design's validity condition made visible."
+  "notes": "Two cheap pre-design diagnostics (Gusmão, Yu and Medford, in preparation), worth implementing alongside any criterion. (1) Dynamic Information Ratio: max |y(c) - y(c_end)| / sigma over a candidate's predicted observables -- a candidate whose observables never move more than ~1 sigma cannot identify anything, and computing DIR needs only the forward model. (2) Ds-gain ratio per target parameter: a predicted gain of exactly 1.000 is a machine-checkable proof an experiment is predetermined to be uninformative for that parameter, before anyone runs it.\n\nVALIDATED BY A CLOSED LOOP, not by assertion: a closed loop in a private campaign repository designs, simulates the designed experiment through the real ingest/calibrate/fit chain, and scores predicted against realized information gain -- Yonge's protocol. First result on a real posterior: the ORDERING holds (the top-ranked candidate delivered more information than the bottom-ranked one), while absolute magnitudes do not, because the refit moved by decades from the point the Fisher prediction was evaluated at. That drift is measured and reported rather than assumed away, and it is the local design's validity condition made visible."
 }
