@@ -44,10 +44,10 @@ class ArtifactStore(Protocol):
     def get(self, artifact_id: str) -> Path:
         """Materialise the artifact locally and return its path.
 
-        May pull bytes from another site. Implementations must support a
-        staging-only mode as a *configuration choice* rather than a rewrite,
-        because it is not yet known whether compute nodes on the HPC allocation
-        have outbound network access -- see ``staged.py``.
+        May pull bytes from another site. A backend for compute nodes with no
+        outbound network should raise a legible error naming the missing id
+        rather than block on a fetch that cannot succeed, so that staging inputs
+        in advance stays a configuration choice rather than a rewrite.
         """
         ...
 
@@ -66,6 +66,5 @@ class ArtifactStore(Protocol):
 
 
 from .local import LocalStore  # noqa: E402  (after the Protocol it implements)
-from .staged import StagedStore  # noqa: E402
 
-__all__ = ["ArtifactMeta", "ArtifactStore", "Durability", "LocalStore", "StagedStore"]
+__all__ = ["ArtifactMeta", "ArtifactStore", "Durability", "LocalStore"]

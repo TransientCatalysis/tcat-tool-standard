@@ -65,6 +65,7 @@ from typing import Any
 from tcat_data.ids import parse_artifact_id
 
 from .. import declare
+from ..sdk.identity import command_identity as _command_identity
 from ..sdk.provenance import chain, utc_now
 from ..sdk.store import LocalStore
 from ..version import __version__
@@ -1019,10 +1020,6 @@ def _identity(artifact_id: str) -> tuple[str, str, str]:
     return parsed.tool, parsed.name, parsed.short_hash
 
 
-# Moved to `tcat_tool.sdk.identity` (0.6.1): three callers want "ask a command
-# what it is", and the diagram tool was only the first. Re-exported so the
-# campaign standard's older import keeps working.
-from ..sdk.identity import command_identity  # noqa: E402
 
 def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]]],
                    store: LocalStore, nodes: dict[str, Node] | None = None) -> list[str]:
@@ -1052,7 +1049,7 @@ def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]
                 continue
             cmd = argv[0]
             if cmd not in probed:
-                probed[cmd] = command_identity(cmd)
+                probed[cmd] = _command_identity(cmd)
             live = probed[cmd]
             if live and live != drawn:
                 changed_code.add(aid)

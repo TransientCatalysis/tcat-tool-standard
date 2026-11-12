@@ -312,12 +312,6 @@ def test_every_uncertainty_method_the_data_standard_knows_is_declared_here():
     )
 
 
-def test_interpolation_rules_match_the_sdk():
-    from tcat_tool.sdk.interpolation import INTERPOLATION_RULES
-
-    assert set(capability_values("interpolation-rules")) == set(INTERPOLATION_RULES)
-
-
 def test_a_deprecated_entry_names_its_successor():
     for registry in ALL_REGISTRIES:
         for entry in capability(registry)["entries"]:

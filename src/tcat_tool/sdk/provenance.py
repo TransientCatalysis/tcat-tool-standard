@@ -218,3 +218,27 @@ def chain(store, artifact_id: str, *, _seen: set[str] | None = None) -> dict[str
         "created_at": record.get("created_at"),
         "inputs": [chain(store, dep, _seen=seen) for dep in record.get("inputs", [])],
     }
+
+
+def _flatten_chain(node: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    out = [node]
+    for child in node.get("inputs") or []:
+        out.extend(_flatten_chain(child))
+    return out
+
+
+def reverse_dependents(store, target: str) -> list[str]:
+    """Every artifact in ``store`` whose provenance chain includes ``target``.
+
+    The staleness query: what goes stale if ``target`` is revised. Answering it
+    walks the whole store, which is fine at this scale and is what the shared
+    index exists to make cheap later. ``store`` needs ``iter_ids`` beside the
+    four-method interface, as ``LocalStore`` provides.
+    """
+    stale = []
+    for aid in store.iter_ids():
+        if aid == target:
+            continue
+        if any(node["artifact_id"] == target for node in _flatten_chain(chain(store, aid))):
+            stale.append(aid)
+    return sorted(stale)

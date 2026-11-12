@@ -4,8 +4,8 @@
   "packages": {
     "tcat_tool": {
       "version": "0.6.1",
-      "digest": "f86559d0d28fded855fe2a0ba750eede305b9d14fc5c06b3d6a5be824c885b72",
-      "files": 23
+      "digest": "22569b9bb3ecca5bf21633135d12375c6d0d26615a31a28d4b43e7b18bbe811e",
+      "files": 19
     }
   }
 }

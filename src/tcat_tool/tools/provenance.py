@@ -26,7 +26,7 @@ from typing import Any
 
 from tcat_data.ids import parse_artifact_id
 
-from ..sdk.provenance import chain
+from ..sdk.provenance import chain, reverse_dependents
 from ..sdk.store import LocalStore
 from ..version import __version__
 
@@ -94,22 +94,6 @@ def _flatten(node: dict[str, Any], depth: int = 0) -> list[tuple[int, dict[str, 
     return out
 
 
-def _reverse_dependents(store: LocalStore, target: str) -> list[str]:
-    """Every artifact whose chain includes ``target``.
-
-    The staleness query. Answering it requires walking the whole store, which is
-    fine at this scale and is what the shared index exists to make cheap later.
-    """
-    stale = []
-    for aid in store.iter_ids():
-        if aid == target:
-            continue
-        flat = _flatten(chain(store, aid))
-        if any(node["artifact_id"] == target for _, node in flat):
-            stale.append(aid)
-    return sorted(stale)
-
-
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="tcat-provenance",
@@ -155,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        dependents = _reverse_dependents(store, args.artifact_id)
+        dependents = reverse_dependents(store, args.artifact_id)
         if args.format == "json":
             print(json.dumps({"artifact_id": args.artifact_id, "dependents": dependents}, indent=2))
         else:
