@@ -132,7 +132,8 @@ contract versions: `tcat-design` 0.3.0, `tcat-fit` 0.2.0, `tcat-kinetics` 0.2.0,
 - Report fields: per run `scale_policy` (with the box searched), `starts`, `observed_species`,
   `multistart_total`/`multistart_refused`, `solver` and `channels` read from the fit; at the
   top level `observed_species` (a list, as the joint report always wrote it); the ensemble's
-  `sampled`/`not_sampled`. The solution geometry treats a numerically null column (norm below
+  `sampled`/`not_sampled` and `ridges` (a pair that is one degree of freedom is held along its
+  ridge direction and its determined combination is drawn, rather than both parameters held). The solution geometry treats a numerically null column (norm below
   sqrt(eps) of the largest) as null rather than free, and reports flat directions in a reduced
   basis, one pivot parameter each: a dead column had inflated the rank and read as every flat
   direction at once.
