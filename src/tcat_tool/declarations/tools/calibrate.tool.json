@@ -41,7 +41,7 @@
       "capability": "interpolation-rules",
       "default": "hold_constant",
       "hashed": true,
-      "description": "How to interpolate between time-indexed calibration entries. Hashed and recorded in provenance, which is what makes hold_constant versus linear an auditable decision producing distinct artifacts rather than a default nobody can find later."
+      "description": "How to interpolate between time-indexed calibration entries. Hashed and recorded in provenance, which is what makes hold_constant versus linear an auditable decision producing distinct artifacts rather than a default nobody can find later. An implementation that does not interpolate must say so and REFUSE: tcat-calibrate-ms accepts hold_constant only, on calibrations with exactly one entry, and refuses anything else; tcat-calibrate-ir accepts hold_constant only."
     },
     {
       "name": "sensor_model",
@@ -70,9 +70,9 @@
         "asls",
         "joint-spline"
       ],
-      "default": "rubberband",
+      "default": "joint-spline",
       "hashed": true,
-      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands, so its coefficients sit in the covariance (the principled choice where the spline and the bands are jointly identifiable, which on broad bands they may not be -- an implementation should say what it measured before making it a default); none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
+      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0; removes a Lorentzian band's wings with the baseline, so reads its area low; the default before 0.10.0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands, so its coefficients sit in the covariance and a band's wings are not removed as baseline (THE DEFAULT since contract 0.10.0, PI 2026-11-11; on broad bands the spline and a band may not be jointly identifiable, which the implementation's certificates and derivative audit report); none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
     },
     {
       "name": "baseline_lambda",
@@ -223,7 +223,7 @@
         "command": "tcat-calibrate-ms",
         "checked": "2026-09-09"
       },
-      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across every run: bit-identical in all but a handful of values, those within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Consumes the canonical layer only: a raw-layer or derived signal is refused by name. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2).",
+      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across every run: bit-identical in all but a handful of values, those within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Consumes the canonical layer only: a raw-layer or derived signal is refused by name. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2). Applies one calibration entry, held constant: any other interpolation rule, and a calibration with more than one entry, is refused until time-indexed interpolation is wired. A failure inside the chain is a refusal naming the cause.",
       "stages": [
         {
           "name": "verify-or-refuse",
@@ -269,14 +269,14 @@
       "spoke": "tcat-calibrate-ir",
       "repository": "https://github.com/TransientCatalysis/tcat-calibrate-ir",
       "language": "python",
-      "install": "pip install -e \".[fit]\"",
+      "install": "pip install -e .",
       "status": "conforming",
       "uses_sdk": true,
       "conformance": {
         "command": "tcat-calibrate-ir",
         "checked": "2026-09-22"
       },
-      "notes": "The transient-IR chain, in two sensor models on one CLI. ir-absorbance: a canonical single-beam dataset (the 2-D Zarr container) plus an ir_reference calibration -> a derived 2-D absorbance dataset, -log10(I/I0), no baseline, so the reference spectrum is a cited artifact and swappable. ir-band-area: that absorbance dataset plus a band model-spec (from tcat-peaks-ir, or hand-registered) -> a derived tidy CSV of per-band integrated areas, FWHMs, centres and Gunnar Sly's geometric resolution score per frame, with the baseline, solver and stride hashed and the frame's convergence certificate recorded. The report carries d(area)/d(eta), d(area)/d(reference spectrum), d(area)/d(baseline hyperparameters) per frame and band, computed by the implicit function theorem at the fitted optimum and audited against finite-difference refits -- the analytic version of the data-side nuisance column a study otherwise obtains by finite differences through the MS chain.\n\nAll numerics live in the library tcat-spectra (declared in Tool.libraries). Ported from Gunnar L. Sly's (Penn State) walkthrough; the discovery stage reproduces its components and anchors to printed precision, the slsqp-reference solver reproduces its frozen per-frame fits to the solver's own tolerance, and the default trf-jax solver reaches a lower residual on nearly every frame.",
+      "notes": "The transient-IR chain, in two sensor models on one CLI. ir-absorbance: a canonical single-beam dataset (the 2-D Zarr container) plus an ir_reference calibration -> a derived 2-D absorbance dataset, -log10(I/I0), no baseline, so the reference spectrum is a cited artifact and swappable. ir-band-area: that absorbance dataset plus a band model-spec (from tcat-peaks-ir, or hand-registered) -> a derived tidy CSV of per-band integrated areas, FWHMs, centres and Gunnar Sly's geometric resolution score per frame, with the baseline, solver and stride hashed and the frame's convergence certificate recorded. The report carries d(area)/d(eta), d(area)/d(reference spectrum), d(area)/d(baseline hyperparameters) per frame and band, computed by the implicit function theorem at the fitted optimum and audited against finite-difference refits -- the analytic version of the data-side nuisance column a study otherwise obtains by finite differences through the MS chain.\n\nAll numerics live in the library tcat-spectra (declared in Tool.libraries). Ported from Gunnar L. Sly's (Penn State) walkthrough; the discovery stage reproduces its components and anchors to printed precision, the slsqp-reference solver reproduces its frozen per-frame fits to the solver's own tolerance, and the default trf-jax solver reaches a lower residual on nearly every frame. Since contract 0.10.0: the default baseline is joint-spline; the ir_reference calibration must record the reference's sha256 (refused otherwise); a band specification is read by NAME (mu_/h_/w_<tag>, tag = the anchor to the nearest cm-1; missing, stray or colliding names refused); a height's bounds are optional, and when stated the upper is a cap and the lower must be 0; scipy, jax and zarr are hard dependencies.",
       "stages": [
         {
           "name": "verify-or-refuse",
@@ -286,7 +286,7 @@
         {
           "name": "absorbance",
           "module": "tcat_spectra/beer_lambert.py",
-          "summary": "-log10(I/I0) against the reference spectrum the ir_reference calibration cites. No baseline here: the baseline is a modelling assumption and is applied where the model is fitted."
+          "summary": "-log10(I/I0) against the reference spectrum the ir_reference calibration cites. No baseline here: the baseline is a modelling assumption and is applied where the model is fitted. The calibration must carry the reference's sha256, and the container's reference must hash to it; otherwise refused."
         },
         {
           "name": "noise model",

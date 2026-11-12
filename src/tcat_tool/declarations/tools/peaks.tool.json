@@ -20,7 +20,7 @@
     "kind": "model-spec",
     "quantity_change": "none",
     "validates_against": "model-spec",
-    "description": "A model-spec of family `generated`: `free_parameters` in the packing order [centres, heights, fwhms] with the bounds the fit will enforce (every box has lower < upper), `provenance` giving this artifact's own id -- the record the SDK commits beside the document is the provenance, so the document carries no machine name and no wall-clock time and two runs of one computation write the same bytes -- `derivation` stating the method and hyperparameters in one line, and `extensions.bands` carrying per band the anchor, its saliency, the spacing its boxes were sized from (`spacing_cm1`; `nearest_neighbour_cm1` is null for a lone band) and the line shape (pseudo_voigt, eta); `extensions.bounds_rule` states the rule, the lone-band spacing included. A hand-authored literature list registered via tcat-spec has the same shape, which is what makes the two swappable."
+    "description": "A model-spec of family `generated`: `free_parameters` in the packing order [centres, heights, fwhms], named mu_/h_/w_<tag> with tag the anchor to the nearest cm-1, the centres and widths with the bounds the fit will enforce (every box has lower < upper) and the heights with none (the fit bounds each by its frame's maximum, which a spec cannot know; a stated height bound is read downstream as a cap), `provenance` giving this artifact's own id -- the record the SDK commits beside the document is the provenance, so the document carries no machine name and no wall-clock time and two runs of one computation write the same bytes -- `derivation` stating the method and hyperparameters in one line, and `extensions.bands` carrying per band the anchor, its saliency, the spacing its boxes were sized from (`spacing_cm1`; `nearest_neighbour_cm1` is null for a lone band) and the line shape (pseudo_voigt, eta); `extensions.bounds_rule` states the rule, the lone-band spacing included. A hand-authored literature list registered via tcat-spec has the same shape, which is what makes the two swappable."
   },
   "parameters": [
     {
@@ -202,7 +202,7 @@
       "spoke": "tcat-peaks-ir",
       "repository": "https://github.com/TransientCatalysis/tcat-peaks-ir",
       "language": "python",
-      "install": "pip install -e \".[fit]\"",
+      "install": "pip install -e .",
       "status": "conforming",
       "uses_sdk": true,
       "conformance": {
