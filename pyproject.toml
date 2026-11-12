@@ -36,7 +36,7 @@ dependencies = [
 # declares it itself -- that is the whole point of the split. Keeping the hub
 # installable with two pure-Python dependencies means a login node, a CI runner,
 # and a data-producing lab can all read the contract without a build toolchain.
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "pyyaml>=6"]
 
 [project.scripts]
 # The hub's own commands. tcat-ingest, tcat-calibrate, tcat-fit, tcat-design, and

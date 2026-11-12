@@ -20,39 +20,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Define tcat_ref (sibling branch matching)
-        # Repository-local code, and NO credential in this step: it only writes the
-        # function; the install steps that call it already hold HUB_TOKEN.
-        run: |
-          cat > "$RUNNER_TEMP/tcat_ref.sh" <<'TCAT_REF'
-          # Cross-repository changes (COLLABORATION.md): on a pull request, a sibling is
-          # installed from the branch of the SAME NAME when that branch exists, so a change
-          # spanning several repositories goes green in each of them before any merges;
-          # otherwise from main. Existence is checked explicitly, never by falling back on
-          # an install FAILURE -- that would test main whenever the branch is broken, and
-          # report green on code nobody asked about.
-          tcat_ref() {
-            local b="${GITHUB_HEAD_REF:-}" rc=0
-            local url="https://github.com/TransientCatalysis/$1.git"
-            if [ -n "${HUB_TOKEN:-}" ]; then
-              url="https://x-access-token:${HUB_TOKEN}@github.com/TransientCatalysis/$1.git"
-            fi
-            # Dependabot gives every repository the SAME branch names
-            # (dependabot/github_actions/actions/checkout-7.0.1), so matching one would
-            # install a sibling's own, possibly stale, Dependabot branch instead of main
-            # (measured 2026-10-05: tcat-fit#2 got an old tcat-kinetics).
-            case "$b" in ""|main|dependabot/*) echo main; return 0 ;; esac
-            # From OUTSIDE the checkout: actions/checkout writes this repository's own
-            # GITHUB_TOKEN into the checkout's local git config as an Authorization
-            # extra-header, which git would send instead of the org token in the URL
-            # (measured: exit 128 on the private hub). pip clones elsewhere, so it never saw it.
-            git -C "${RUNNER_TEMP:-/tmp}" ls-remote --exit-code --heads "$url" "refs/heads/$b" >/dev/null 2>&1 || rc=$?
-            case "$rc" in
-              0) echo "::notice::$1 installed from branch $b, not main" >&2; echo "$b" ;;
-              2) echo main ;;
-              *) echo "::error::could not query $1 for branch $b (git exit $rc)" >&2; return 1 ;;
-            esac
-          }
-          TCAT_REF
+        # One definition for the org, in the .github repository (actions/tcat-ref).
+        # First-party, so it follows main like the security gate does; it holds no
+        # credential and installs nothing.
+        uses: TransientCatalysis/.github/actions/tcat-ref@main
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
@@ -157,39 +128,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Define tcat_ref (sibling branch matching)
-        # Repository-local code, and NO credential in this step: it only writes the
-        # function; the install steps that call it already hold HUB_TOKEN.
-        run: |
-          cat > "$RUNNER_TEMP/tcat_ref.sh" <<'TCAT_REF'
-          # Cross-repository changes (COLLABORATION.md): on a pull request, a sibling is
-          # installed from the branch of the SAME NAME when that branch exists, so a change
-          # spanning several repositories goes green in each of them before any merges;
-          # otherwise from main. Existence is checked explicitly, never by falling back on
-          # an install FAILURE -- that would test main whenever the branch is broken, and
-          # report green on code nobody asked about.
-          tcat_ref() {
-            local b="${GITHUB_HEAD_REF:-}" rc=0
-            local url="https://github.com/TransientCatalysis/$1.git"
-            if [ -n "${HUB_TOKEN:-}" ]; then
-              url="https://x-access-token:${HUB_TOKEN}@github.com/TransientCatalysis/$1.git"
-            fi
-            # Dependabot gives every repository the SAME branch names
-            # (dependabot/github_actions/actions/checkout-7.0.1), so matching one would
-            # install a sibling's own, possibly stale, Dependabot branch instead of main
-            # (measured 2026-10-05: tcat-fit#2 got an old tcat-kinetics).
-            case "$b" in ""|main|dependabot/*) echo main; return 0 ;; esac
-            # From OUTSIDE the checkout: actions/checkout writes this repository's own
-            # GITHUB_TOKEN into the checkout's local git config as an Authorization
-            # extra-header, which git would send instead of the org token in the URL
-            # (measured: exit 128 on the private hub). pip clones elsewhere, so it never saw it.
-            git -C "${RUNNER_TEMP:-/tmp}" ls-remote --exit-code --heads "$url" "refs/heads/$b" >/dev/null 2>&1 || rc=$?
-            case "$rc" in
-              0) echo "::notice::$1 installed from branch $b, not main" >&2; echo "$b" ;;
-              2) echo main ;;
-              *) echo "::error::could not query $1 for branch $b (git exit $rc)" >&2; return 1 ;;
-            esac
-          }
-          TCAT_REF
+        # One definition for the org, in the .github repository (actions/tcat-ref).
+        # First-party, so it follows main like the security gate does; it holds no
+        # credential and installs nothing.
+        uses: TransientCatalysis/.github/actions/tcat-ref@main
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
