@@ -145,6 +145,31 @@ def test_dirt_outside_the_package_does_not_make_the_tool_dirty(tmp_path):
     assert git_sha(str(repo), paths=(str(repo / "src" / "tcat_probe"),)) == "dirty", "and now it is"
 
 
+def test_an_untracked_python_module_in_the_package_makes_the_tool_dirty(tmp_path):
+    """A new module the package imports is code the commit does not contain. With
+    untracked files not consulted, it minted durable artifacts. An untracked
+    non-Python file (a log, a notebook output) still does not count."""
+    import subprocess
+
+    repo = tmp_path / "repo"
+    pkg = repo / "src" / "tcat_probe"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text('__version__ = "0.1.0"\n')
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "x"], cwd=repo, check=True)
+    from tcat_tool.version import git_sha
+
+    git_sha.cache_clear()
+    (pkg / "notes.txt").write_text("scratch\n")
+    assert git_sha(str(repo), paths=(str(pkg),)) != "dirty", "an untracked text file is not code"
+    git_sha.cache_clear()
+    (pkg / "sub").mkdir()
+    (pkg / "sub" / "helpers.py").write_text("x = 1\n")
+    assert git_sha(str(repo), paths=(str(pkg),)) == "dirty"
+    git_sha.cache_clear()
+
+
 def test_a_record_without_a_tool_records_the_sdk_package_sha_not_the_tree(tmp_path):
     """A hand-seeded deposit is written by the SDK; its sha is the SDK's. The
     whole-tree default marked one `dirty` for a builder's uncommitted file."""

@@ -198,6 +198,35 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+#: Cached files whose sha256 this process has already confirmed, keyed by path,
+#: size and modification time, so a pipeline that reads one file many times
+#: hashes it once -- and a file rewritten in between is hashed again.
+_VERIFIED: set[tuple[str, str, int, int]] = set()
+
+
+def _cached_and_verified(cached: Path, entry) -> bool:
+    """True when the cached file holds exactly the bytes the entry declares.
+
+    A size check alone is not a checksum gate: a cache file truncated and padded,
+    or overwritten in place by another tool, keeps its size and would be served as
+    verified. A mismatched file is removed, so the caller fetches again.
+    """
+    try:
+        st = cached.stat()
+    except OSError:
+        return False
+    if st.st_size != entry.size_bytes:
+        return False
+    key = (str(cached), entry.sha256, st.st_size, st.st_mtime_ns)
+    if key in _VERIFIED:
+        return True
+    if sha256_file(cached) == entry.sha256:
+        _VERIFIED.add(key)
+        return True
+    cached.unlink(missing_ok=True)
+    return False
+
+
 def fetch_entry(entry, *, cache: Path) -> Path:
     """A manifest entry -> a verified local file. The only supported route.
 
@@ -205,7 +234,9 @@ def fetch_entry(entry, *, cache: Path) -> Path:
     ``path`` / ``uri`` / ``sha256`` / ``size_bytes`` attributes).
 
     Cached by checksum, because the checksum is the content address: two records
-    pointing at the same bytes fetch once. The commit is a rename, matching the
+    pointing at the same bytes fetch once. A cache hit is re-verified by sha256
+    (once per process per file), so a damaged cache is refetched rather than
+    served. The commit is a rename, matching the
     atomicity argument in ``store/local.py`` -- a killed fetch must not leave a
     half-file under a name that says it is verified.
     """
@@ -225,7 +256,7 @@ def fetch_entry(entry, *, cache: Path) -> Path:
         raise ResolverError("entry has no location")
 
     cached = cache / entry.sha256
-    if cached.exists() and cached.stat().st_size == entry.size_bytes:
+    if _cached_and_verified(cached, entry):
         return cached
 
     scheme = scheme_of(uri)
@@ -261,6 +292,8 @@ def fetch_entry(entry, *, cache: Path) -> Path:
                 f"{entry.sha256}. These are not the bytes the record describes."
             )
         os.replace(got, cached)
+        st = cached.stat()
+        _VERIFIED.add((str(cached), entry.sha256, st.st_size, st.st_mtime_ns))
         return cached
     finally:
         shutil.rmtree(staging, ignore_errors=True)

@@ -3,7 +3,7 @@
     tcat-store ls [--prefix fit]
     tcat-store stat <artifact-id>
     tcat-store path <artifact-id>
-    tcat-store sweep
+    tcat-store sweep [--min-age-hours H]
     tcat-store gc --ephemeral --dry-run
 
 Maintenance, not science. It exists because a content-addressed store is opaque
@@ -53,7 +53,13 @@ def main(argv: list[str] | None = None) -> int:
     path = sub.add_parser("path", help="print an artifact's local path")
     path.add_argument("artifact_id")
 
-    sub.add_parser("sweep", help="remove abandoned in-flight writes under .incoming/")
+    sweep = sub.add_parser(
+        "sweep", help="remove abandoned in-flight writes under .incoming/ (never a live run's)")
+    sweep.add_argument(
+        "--min-age-hours", type=float, default=None, metavar="H",
+        help="age past which an in-flight write that no live process on this host "
+             "owns is removed (default: one week). A write whose owner is a live "
+             "process on this host is never removed.")
 
     gc = sub.add_parser("gc", help="delete artifacts")
     gc.add_argument(
@@ -131,8 +137,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "sweep":
-        n = store.sweep_incoming()
-        print(f"removed {n} abandoned in-flight write(s)", file=sys.stderr)
+        kwargs = {} if args.min_age_hours is None else {"min_age_s": args.min_age_hours * 3600}
+        report = store.sweep_incoming(**kwargs)
+        for name, reason in report.skipped:
+            print(f"skipped  {name}: {reason}", file=sys.stderr)
+        print(f"removed {len(report.removed)} abandoned in-flight write(s); "
+              f"skipped {len(report.skipped)}", file=sys.stderr)
         return 0
 
     if args.cmd == "gc":

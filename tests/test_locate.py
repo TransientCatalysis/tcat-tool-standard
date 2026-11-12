@@ -163,3 +163,33 @@ def test_a_locator_that_names_no_file_at_all_says_to_add_one():
     e = ManifestEntry(sha256=SHA, size_bytes=1, format="csv", uri="dataerai://tcat/")
     with pytest.raises(ResolverError, match=r"\?file="):
         filename_for(e)
+
+
+def test_a_damaged_cache_file_of_the_right_size_is_refetched_not_served(tmp_path):
+    """The cache hit used to be a SIZE check: same-length wrong bytes in the cache
+    were returned as verified. The hit is re-hashed, and a mismatch is refetched."""
+    fake = FakeResolver()
+    register(fake)
+    got = fetch_entry(_entry(), cache=tmp_path)
+    got.write_bytes(b"X" * len(PAYLOAD))
+    again = fetch_entry(_entry(), cache=tmp_path)
+    assert again.read_bytes() == PAYLOAD
+    assert fake.calls == 2
+
+
+def test_a_verified_cache_file_is_hashed_once_per_process(tmp_path, monkeypatch):
+    from tcat_tool.sdk import locate
+
+    register(FakeResolver())
+    fetch_entry(_entry(), cache=tmp_path)
+    calls = {"n": 0}
+    real = locate.sha256_file
+
+    def counting(path):
+        calls["n"] += 1
+        return real(path)
+
+    monkeypatch.setattr(locate, "sha256_file", counting)
+    for _ in range(3):
+        fetch_entry(_entry(), cache=tmp_path)
+    assert calls["n"] <= 1

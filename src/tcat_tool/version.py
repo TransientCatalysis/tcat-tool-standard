@@ -49,8 +49,9 @@ def git_sha(repo: str | Path | None = None, paths: tuple[str, ...] = ()) -> str:
     which could not see the spoke at all. Cached per (repository, paths).
 
     ``paths`` narrows what counts as dirty. The sha is recorded so the CODE behind
-    a result can be recovered, so uncommitted code under the tool's package makes
-    the record ``dirty`` -- and a modified notebook, README or fixture elsewhere in
+    a result can be recovered, so uncommitted code under the tool's package --
+    a modified tracked file, or an untracked ``*.py`` file -- makes the record
+    ``dirty`` -- and a modified notebook, README or fixture elsewhere in
     the repository does not: it changes nothing the sha is there to recover. The
     first version counted the whole tree, and a notebook builder that wrote its own
     tracked exhibit then refused to build the next one.
@@ -84,7 +85,26 @@ def git_sha(repo: str | Path | None = None, paths: tuple[str, ...] = ()) -> str:
     if not sha:
         return "unknown"
 
-    status = _git("status", "--porcelain", "--untracked-files=no", "--", *paths)
-    if status:
+    status = _git("status", "--porcelain", "--untracked-files=all", "--", *paths)
+    if status is None:
+        return "unknown"
+    if any(is_dirty_status_line(line) for line in status.splitlines()):
         return "dirty"
     return sha
+
+
+def is_dirty_status_line(line: str) -> bool:
+    """Whether one ``git status --porcelain`` line makes the code unrecoverable.
+
+    Any change to a tracked file does. An UNTRACKED file does only when it is
+    Python source: a new module that the package imports is code the commit does
+    not contain, and it ran (a new ``helpers.py`` minted durable artifacts while
+    untracked status was not consulted at all). An untracked notebook, data file
+    or log changes nothing the sha is there to recover. Ignored files never
+    appear in the output, so ``__pycache__`` is not a concern.
+    """
+    if not line.strip():
+        return False
+    if line.startswith("??"):
+        return line[3:].strip().strip('"').endswith(".py")
+    return True
