@@ -3,11 +3,11 @@
   "registry": "solvers",
   "description": "The accepted values of a fitting tool's hashed `solver` parameter: the integrator that evaluates the forward model inside the objective, and -- for one entry -- an estimation method that replaces marching altogether. Every name here is hashed into artifact ids, which is why it is registry data: two spokes minting one name for different procedures would collide on a single id with no error anywhere (PROMOTION.md, capability names). Until 2026-09-08 these names were validated in code against a dictionary in the spoke and appeared in no registry.",
   "hashed": true,
-  "notes": "The `family` says what the name IS. `integrator` entries take constants and return a trajectory; the tool minting the fit owns the objective. `estimation-method` is different in kind -- it returns constants -- and selecting it through a parameter called `solver` is a recorded smell: the honest surface is a separate hashed `method`, and this registry keeps the two families apart so the rename is a mechanical change later. Each entry names the CERTIFICATE its trajectories carry, because the project's admissibility rule (never read an objective without its certificate) is stated per certificate kind: a Newton residual is gated at 1e-6, a rejected-step count is gated on finiteness only.",
+  "notes": "The `family` says what the name IS. `integrator` entries take constants and return a trajectory; the tool minting the fit owns the objective. `estimation-method` is different in kind -- it returns constants -- and selecting it through a parameter called `solver` is a recorded smell: the honest surface is a separate hashed `method`, and this registry keeps the two families apart so the rename is a mechanical change later. Each entry names the CERTIFICATE its trajectories carry, because the project's admissibility rule (never read an objective without its certificate) is stated per certificate kind: a Newton residual is gated at 1e-6, an error-controlled solver reports 0 or +inf in the same slot, so one gate reads every solver.",
   "entries": [
     {
       "name": "backward-euler-damped-20x20",
-      "description": "Fixed-step backward Euler on the differential (gradientless) reactor with 20 projected + 20 damped Newton iterations per step. The default until 2026-09-30, when sdirk2-damped-20x40 replaced it; kept by name (the goldens pin it, and the collocation solver's warm-start march uses it). Converges to ~1e-15 at every B29 temperature and is stable at 60+60, so it is a converged answer rather than a bigger number.",
+      "description": "Fixed-step backward Euler on the differential (gradientless) reactor with 20 projected + 20 damped Newton iterations per step. The default until 2026-09-30, when sdirk2-damped-20x40 replaced it; kept by name (the goldens pin it, and the collocation solver's warm-start march uses it). Converged to machine precision at every temperature of a measured PRBS campaign and stable at 60+60, so it is a converged answer rather than a bigger number.",
       "status": "available",
       "family": "integrator",
       "stiff": true,
@@ -15,12 +15,12 @@
     },
     {
       "name": "backward-euler-damped-6x6",
-      "description": "The retired 6+6 budget, kept so every artifact minted under it stays reproducible. Not converged at the constants these campaigns fit.",
+      "description": "The retired 6+6 budget. The library keeps it so every artifact minted under it stays reproducible (a golden pins it); tcat-fit refuses it by name. Not converged at the constants real campaigns fit.",
       "status": "deprecated",
       "family": "integrator",
       "stiff": true,
       "superseded_by": "backward-euler-damped-20x20",
-      "notes": "Four of five published B29 temperatures under this budget rested on trajectories with residuals 0.04-9.06 against a 1e-6 threshold. Retained, never re-defaulted."
+      "notes": "On a measured PRBS campaign most per-temperature optima under this budget rested on trajectories with worst residuals orders of magnitude above the 1e-6 threshold. Retained, never re-defaulted, refused by the tool."
     },
     {
       "name": "backward-euler-damped",
@@ -28,40 +28,41 @@
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: worst per-step Newton residual, admissible below 1e-6; golden certificates 1e-16. First-order in time and carries a non-solution region an optimiser will find at coarse dt, so prefer kvaerno5-diffrax for anything quoted and use this for the fit's inner loop where thousands of trajectories are needed."
+      "notes": "Certificate: worst per-step Newton residual, admissible below 1e-6; every start of a fit is GATED on it and the winner is the minimum over admissible starts. First order in time, with a non-solution region an optimiser finds at coarse dt: the tool's default for the fit's inner loop, where thousands of trajectories are needed, and kvaerno5-diffrax is the solver for numbers to quote."
     },
     {
       "name": "kvaerno5-diffrax",
-      "description": "The same semi-discrete bed equations under diffrax's Kvaerno5 with error control and forward-mode derivatives. Two tolerances agree far more closely with each other than the fixed-step scheme does with either, and it was measured several times faster at the working grid.",
+      "description": "The same semi-discrete bed equations under diffrax's Kvaerno5 with error control and forward-mode derivatives. Two tolerances agree far more closely with each other than the fixed-step scheme does with either: the bed solver for numbers to quote. Needs the `adaptive` extra of tcat-kinetics; its absence is a named refusal.",
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: REJECTED STEPS, +inf when the solve did not finish; gate on isfinite, not on a threshold. `rtol` is hashed and is the tolerance; `dt` only sets the output grid. Fails soft -- a failed inner solve returns non-finite output rather than raising through jax.pure_callback."
+      "notes": "Certificate: 0 for a finished solve with finite output, +inf otherwise, so the same 1e-6 gate reads it; the controller's REJECTED STEPS are cost, not failure, and are reported in their own field (`rejected_steps`). Until 2026-11-12 the rejected-step count sat in the certificate slot, where a reader gating at 1e-6 refused clean solves. `rtol` is hashed and is the tolerance (tcat-fit default 1e-8); `dt` only sets the output grid. Fails soft -- a failed inner solve returns non-finite output rather than raising through jax.pure_callback."
     },
     {
       "name": "linear-cn-damped",
-      "description": "One linear Crank-Nicolson solve for gas transport plus reaction at fixed coverage, since rates are affine in gas at fixed theta. Removes the surface stability bound but disperses above Courant ~2, so it buys about 1x on this bed.",
-      "status": "available",
-      "family": "integrator",
-      "stiff": true,
-      "notes": "Measured envelope, not a preference. Kept because the measurement is cited."
-    },
-    {
-      "name": "qss-gas-damped",
-      "description": "Gas eliminated by quasi-steady state. A MEASURED NULL on PRBS data: the gas holdup is resolvable phase, a large fraction of the signal range, dt-independent.",
+      "description": "RESERVED, no longer implemented (removed 2026-11-12): one linear Crank-Nicolson solve for gas transport plus reaction at fixed coverage. It removed the surface stability bound but disperses above Courant ~2, so it bought about 1x on the bed it was measured on.",
       "status": "deprecated",
       "family": "integrator",
       "stiff": true,
-      "notes": "Retained so artifacts minted under it stay explainable. Do not use for these campaigns.",
+      "notes": "The name stays so an artifact minted under it is still explained; tcat-fit refuses it by name.",
+      "superseded_by": "backward-euler-damped"
+    },
+    {
+      "name": "qss-gas-damped",
+      "description": "RESERVED, no longer implemented (removed 2026-11-12): the gas eliminated by quasi-steady state. A measured null on PRBS data: the gas holdup is resolvable phase, a large fraction of the signal range, independent of dt.",
+      "status": "deprecated",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "The name stays so an artifact minted under it is still explained; tcat-fit refuses it by name.",
       "superseded_by": "backward-euler-damped"
     },
     {
       "name": "collocation-simultaneous",
-      "description": "Radau collocation over graded elements transcribing the same semi-discrete bed -- axial's own transport and gradient matrices as constraint coefficients -- into ONE NLP over states and constants. Conservative closure only; refuses the reference-compatibility (`psu`) closures, closure mechanisms and censored objectives, each with the reason.",
-      "status": "available",
+      "description": "EXPERIMENTAL. Radau collocation over graded elements transcribing the same equations -- on the bed, axial's own transport and gradient matrices as constraint coefficients; on the gradientless reactor, the coverage ODEs -- into ONE NLP over states and constants. On the bed: conservative closure only; refuses the reference-compatibility (`psu`) closures, closure mechanisms and censored objectives, each with the reason. Refused on the joint bed fit.",
+      "status": "prototype",
       "family": "estimation-method",
       "stiff": true,
-      "notes": "Returns CONSTANTS, not a trajectory, so it is an estimation method wearing an integrator's parameter name. Certificate: worst constraint violation at the solution. A HYBRID and load-bearing: it transcribes only the buffered measured window with its initial state pinned from a marching trajectory, because the startup carries ~0.1 ms surface relaxation layers no affordable element grid resolves. Its L-BFGS Hessian option is a constant of the name, not a knob. Lives in the fitter, not the kinetics library."
+      "notes": "Returns CONSTANTS, not a trajectory, so it is an estimation method wearing an integrator's parameter name. Certificate: the worst constraint violation, computed on every returned point and gating every start; the winner carries its own. A HYBRID and load-bearing: it transcribes only the buffered measured window with its initial state pinned from a marching trajectory, because the startup carries sub-millisecond surface relaxation layers no affordable element grid resolves. Its solver options are constants of the name, not knobs. Lives in the fitter, not the kinetics library. The NLP solvers are start-sensitive on this nonconvex problem."
     },
     {
       "name": "sdirk2-damped-20x40",
@@ -69,7 +70,7 @@
       "status": "available",
       "family": "integrator",
       "stiff": true,
-      "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on measured PRBS forcing its error is a small fraction of a residual sigma at the data timestep, where backward Euler is off by nearly one, at two to three times the cost. The 40 polish iterations are measured: the second stage starts from an extrapolated point, and 20 left a joint quasi-steady child unconverged."
+      "notes": "Certificate: worst stage Newton residual; admissible below 1e-6. Against an error-controlled reference on measured PRBS forcing its error is a small fraction of a residual sigma at the data timestep, where backward Euler is off by nearly one, at two to three times the cost. The 40 polish iterations are measured: the second stage starts from an extrapolated point, and 20 left a reduced model's stage unconverged."
     },
     {
       "name": "sdirk2-gated-20x40",
@@ -81,8 +82,8 @@
     },
     {
       "name": "kvaerno3-diffrax-rtol1e-3",
-      "description": "diffrax Kvaerno3 (L-stable ESDIRK with an embedded error estimate) under a PID controller at rtol 1e-3, forward-mode derivatives, on the differential reactor. Mass-action and Briggs-Haldane mechanisms only: equilibrated, lumped and quasi-steady mechanisms carry algebraic unknowns and are refused.",
-      "status": "available",
+      "description": "EXPERIMENTAL. diffrax Kvaerno3 (L-stable ESDIRK with an embedded error estimate) under a PID controller at rtol 1e-3, forward-mode derivatives, on the differential reactor. Mass-action and Briggs-Haldane mechanisms only: equilibrated, lumped and quasi-steady mechanisms carry algebraic unknowns and are refused. Its adaptive step selection makes the objective non-smooth at its tolerance, which is why it is not the default.",
+      "status": "prototype",
       "family": "integrator",
       "stiff": true,
       "notes": "Certificate: 0 for a successful, finite solve, +inf otherwise, so the 1e-6 gate reads it; rejected steps are cost, not failure. A small fraction of a residual sigma against the reference, at backward Euler's residual cost with a faster Jacobian."
