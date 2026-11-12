@@ -85,12 +85,11 @@ DRIFTS bench each emitting their own state quantity is therefore an implementati
 declaration each. Lever 4 is for a different artifact KIND — a tool that emits a `model` where
 this one emits a `dataset`.
 
-One place the framework IS closed, and it is worth knowing before a new modality arrives:
-`dataset.measurement_type` is an enum of eight (`prbs_kinetics`, `ms`, `ir_gas`, `ir_transient`,
-`xas_mes`, `steady_state`, `characterization`, `computational`) with no escape hatch, so `raman`,
-`drifts` and `tpd` are refused at validation. `calibration.kind` has the same shape but does carry
-`other`. Relaxing it is a schema change and therefore the PI's call (`COLLABORATION.md` section 5);
-it is recorded as an open item rather than assumed.
+No modality is closed off by name. `dataset.measurement_type` was an enum of eight through
+schema 0.3.0, which refused `raman`, `drifts` or `tpd` at validation; it is now an open
+lowercase-with-underscores string with a list of known values (`prbs_kinetics`, `ms`, `ir_gas`,
+`ir_transient`, `xas_mes`, `steady_state`, `characterization`, `computational`), and an unknown
+value validates with an advisory warning. `calibration.kind` carries `other` for the same reason.
 
 The reason declarations stay few is that they are what three institutions build against. The
 reason implementations may be many is that a bench, a lab and a student are different owners.

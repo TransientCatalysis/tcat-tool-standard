@@ -177,7 +177,7 @@ def parse_param(text: str) -> tuple[str, Any]:
         --param rtol=1e-8         -> 1e-08   (float)
         --param count=30          -> 30      (int)
         --param verbose=true      -> True    (bool)
-        --param model=lh-two-site -> "lh-two-site"  (str)
+        --param model=microkinetic -> "microkinetic"  (str)
         --param species='["CO"]'  -> ["CO"]  (list)
 
     The int/float distinction is real and affects the artifact hash: ``n=1`` and

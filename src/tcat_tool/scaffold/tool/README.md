@@ -83,7 +83,7 @@ A spoke is discoverable only if the hub knows about it. Open a PR against [`tcat
 
 ## What the hub owns, and why you cannot just pick a name
 
-Anything whose **value gets hashed into an artifact id** belongs to the hub: model names, criterion names, interpolation rules, converter names. `--param model=lh-two-site` becomes part of an artifact's identity, so if two spokes independently mint one name for different procedures, two computations collide on a single id and the store starts serving the wrong bytes with **no error anywhere**.
+Anything whose **value gets hashed into an artifact id** belongs to the hub: model names, criterion names, interpolation rules, converter names. `--param model=microkinetic` becomes part of an artifact's identity, so if two spokes independently mint one name for different procedures, two computations collide on a single id and the store starts serving the wrong bytes with **no error anywhere**.
 
 So adding a name is a PR against the hub's `declarations/capabilities/`. It is a small PR, and it is the one piece of process here that is not optional.
 

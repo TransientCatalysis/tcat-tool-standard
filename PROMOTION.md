@@ -186,7 +186,7 @@ A connected contribution is a **declaration in the hub plus a spoke that passes 
 
 Model names, criterion names, interpolation rules, converter names — anything whose **value is hashed into an artifact id** — must be added to `declarations/capabilities/` before a spoke uses it.
 
-Not bureaucracy. `--param model=lh-two-site` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
+Not bureaucracy. `--param model=microkinetic` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
 
 Add the entry with `status: declared` and a `blocked_on` line while you build; flip it to `available` when it works.
 

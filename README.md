@@ -70,7 +70,7 @@ tcat-conform my-fitter --as tcat-fit
 ```
 
 ```
-DOES NOT CONFORM  ./my-fitter  (contract 0.1.0, declared as tcat-fit)
+DOES NOT CONFORM  ./my-fitter  (contract 0.10.0, declared as tcat-fit)
   PASS  --dry-run exits 0
   FAIL  stdout carries exactly one line
           got 2 line(s): ['starting up, reading inputs...', 'fit-x-2026-01-01-769c69']
@@ -91,17 +91,27 @@ The rule worth reading twice: **every parameter that affects the output must ent
 
 ## The tools
 
-| Tool | Status | Consumes → emits |
-|---|---|---|
-| `tcat-ingest` | declared | manifest path → canonical dataset. Refuses to emit if it does not validate. |
-| `tcat-calibrate` | declared | canonical signal + calibration → derived trace, citing both |
-| `tcat-fit` | declared | concentrations + model → uncertainty ensemble |
-| `tcat-design` | declared | ensemble + candidate space → ranked protocols |
-| `tcat-report` | declared | publication → TRACE-AI checklist |
-| `tcat-provenance` | **conforming** | an id → its chain back to raw; `--reverse` for what a revision makes stale |
-| `tcat-store` | **conforming** | list, stat, path, sweep, `gc --ephemeral` |
+| Tool | Status | Implemented in | Consumes → emits |
+|---|---|---|---|
+| `tcat-ingest` | conforming | `tcat-ingest` | manifest path → canonical dataset; refuses to emit if it does not validate |
+| `tcat-calibrate` | conforming | `tcat-calibrate-ms`, `tcat-calibrate-ir` | canonical signal + calibration → derived trace, citing both |
+| `tcat-peaks` | conforming | `tcat-peaks-ir` | spectra → the bands they can support |
+| `tcat-spec` | conforming | `tcat-spec` | a model specification file → a `model-spec` artifact |
+| `tcat-fit` | conforming | `tcat-fit` | model-spec + concentrations → uncertainty ensemble |
+| `tcat-profile` | prototype | `tcat-profile` | a fit → profile-likelihood bounds |
+| `tcat-reduce` | prototype | `tcat-reduce` | model-spec + fit → the reduced mechanism the data supports |
+| `tcat-design` | conforming | `tcat-design` | ensemble + rig table → ranked candidate protocols |
+| `tcat-report` | prototype | `tcat-report` | publication → TRACE-AI checklist |
+| `tcat-solve` | declared | -- | model-spec + driving channels → a trajectory at fixed parameters |
+| `tcat-provenance` | conforming | here | an id → its chain back to raw; `--reverse` for what a revision makes stale |
+| `tcat-store` | conforming | here | list, stat, path, `sweep`, `gc --ephemeral` |
+| `tcat-diagram` | conforming | here | a study or an artifact's lineage → a draw.io diagram derived from the records |
 
-The last two are implemented here because they are infrastructure rather than science — they read the contract's own records, and every institution needs the same answer from them. The other five are declared here and implemented in spokes, and are deliberately **not** entry points of this package: installing the hub must not shadow a spoke's real implementation with a stub that always fails.
+`tcat-tools list --long` prints this table from the declarations, which are the source of truth.
+The last three are implemented here because they are infrastructure rather than science -- they
+read the contract's own records, and every institution needs the same answer from them. The rest
+are declared here and implemented in spokes, and are deliberately **not** entry points of this
+package: installing the hub must not shadow a spoke's real implementation.
 
 ## Writing a spoke
 

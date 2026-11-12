@@ -22,7 +22,7 @@ What is NOT here, on purpose
 ----------------------------
 Sensor models, fitting methods, model implementations, design criteria. Those are
 spoke code. Their NAMES live here, in ``declarations/capabilities/``, because a
-name like ``lh-two-site`` or ``hold_constant`` is hashed into artifact ids and is
+name like ``microkinetic`` or ``hold_constant`` is hashed into artifact ids and is
 therefore part of the contract -- if two spokes independently mint one name for
 different procedures, two computations collide on a single id and the store starts
 serving the wrong bytes with no error anywhere.

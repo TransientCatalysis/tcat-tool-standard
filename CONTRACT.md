@@ -161,7 +161,7 @@ So mechanisms are **`model-spec` artifacts**, content-addressed like any other, 
 
 That is the same call the data standard already made for calibrations, for the same reasons: revised independently, depended on by many results, and revision has to be able to say what went stale. If you are about to add a registry name, ask whether the thing is a method everyone shares or an object under study. The second one is an artifact.
 
-`--param model=lh-two-site` becomes part of an artifact's identity. If two spokes independently mint one name for different procedures, two computations collide on a single id and the store serves the wrong bytes with **no error anywhere**.
+`--param model=microkinetic` becomes part of an artifact's identity. If two spokes independently mint one name for different procedures, two computations collide on a single id and the store serves the wrong bytes with **no error anywhere**.
 
 Consequences:
 
@@ -276,7 +276,7 @@ Recommended, not required: put the actual work in a module that imports nothing 
 | Declared tool | `tcat-<verb>` | `tcat-fit` |
 | Artifact prefix | short noun or verb, unique across tools | `fit`, `conc`, `canon` |
 | Spoke command | `<tool>-<spoke>` | `tcat-fit-circx` |
-| Capability entry | lowercase, hyphens or underscores | `lh-two-site`, `hold_constant` |
+| Capability entry | lowercase, hyphens or underscores | `microkinetic`, `hold_constant` |
 
 A spoke command should **not** claim the bare declared name. Two installed spokes would fight over it and which one won would depend on install order. `tcat-conform --as` is how a differently-named command says which declaration it implements.
 

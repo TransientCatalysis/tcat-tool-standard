@@ -89,7 +89,7 @@ Two spokes implementing the same tool is fine. The tool version is hashed, so th
 
 Model names, criterion names, interpolation rules, converter names — anything whose **value gets hashed into an artifact id** — belong to the hub, in `declarations/capabilities/`.
 
-Not bureaucracy. `--param model=lh-two-site` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
+Not bureaucracy. `--param model=microkinetic` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
 
 Add the entry with `status: declared` and a `blocked_on` line while you build, then flip it to `available`.
 
