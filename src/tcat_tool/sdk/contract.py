@@ -65,7 +65,10 @@ def same_computation(store: "ArtifactStore", aid: str) -> str | None:
     When identity-equal duplicates already exist (that rerun left some), the
     OLDEST is returned even over an exact string match: it is the id every
     downstream record already cites, so reruns converge back onto the
-    canonical chain instead of propagating the fork.
+    canonical chain instead of propagating the fork. For the same reason a
+    ``--force`` recompute is committed under THIS id, replacing it: committed
+    under today's id instead, every later plain call would keep finding and
+    serving the older, pre-force payload.
     """
     try:
         want = parse_artifact_id(aid)
@@ -86,6 +89,84 @@ def same_computation(store: "ArtifactStore", aid: str) -> str | None:
 
 class ToolError(Exception):
     """A tool failed in a way the user can act on. Printed without a traceback."""
+
+
+class CacheCollision(ToolError):
+    """A cache hit whose provenance does not describe the planned computation.
+
+    The store looks a hit up by (tool prefix, name, short hash), and the short
+    hash is 24 bits: across a few thousand artifacts of one tool and name, two
+    different computations sharing one is likely, not exotic. Serving the hit
+    would return another computation's bytes under this computation's id with no
+    error anywhere, so the hit's record is compared with the plan first and a
+    mismatch is refused, naming the fields that differ.
+    """
+
+
+#: Environment variable a supervising process sets to record how autonomously a
+#: run was started (the TRACE-AI scale, A0-A5). Recorded in provenance and NEVER
+#: hashed: the same computation started by a person or by an agent is the same
+#: computation and must mint the same id.
+AUTONOMY_ENV = "TCAT_AUTONOMY_LEVEL"
+AUTONOMY_LEVELS = ("A0", "A1", "A2", "A3", "A4", "A5")
+
+
+def autonomy_level() -> str:
+    """The autonomy level for this run: ``$TCAT_AUTONOMY_LEVEL``, else the default.
+
+    Refused by name when set to anything outside A0-A5, rather than recorded:
+    a record claiming an autonomy level the scale does not have cannot be
+    audited against it.
+    """
+    raw = os.environ.get(AUTONOMY_ENV)
+    if raw is None or raw.strip() == "":
+        return prov.DEFAULT_AUTONOMY_LEVEL
+    level = raw.strip().upper()
+    if level not in AUTONOMY_LEVELS:
+        raise ToolError(
+            f"{AUTONOMY_ENV}={raw!r} is not an autonomy level; expected one of "
+            f"{', '.join(AUTONOMY_LEVELS)} (unset means {prov.DEFAULT_AUTONOMY_LEVEL})"
+        )
+    return level
+
+
+def _canonical_json(value: Any) -> str:
+    from tcat_data.ids import _canonical
+
+    return json.dumps(_canonical(value), sort_keys=True)
+
+
+def hit_mismatches(record: Mapping[str, Any], *, tool_name: str, inputs: Sequence[str],
+                   parameters: Mapping[str, Any], tool_version: str,
+                   source_digest: str) -> list[str]:
+    """The fields in which a cache hit's provenance differs from the plan.
+
+    Empty means the hit IS this computation. Compared field by field, rather
+    than by recomputing the hash, so the refusal can name what differs.
+    """
+    tool = record.get("tool") or {}
+    problems = []
+    if tool.get("name") != tool_name:
+        problems.append(f"tool.name ({tool.get('name')!r} on the hit, {tool_name!r} planned)")
+    if list(record.get("inputs") or []) != list(inputs):
+        problems.append("inputs")
+    try:
+        same_parameters = (_canonical_json(record.get("parameters") or {})
+                           == _canonical_json(dict(parameters)))
+    except TypeError:
+        same_parameters = False
+    if not same_parameters:
+        problems.append("parameters")
+    if tool.get("version") != tool_version:
+        problems.append(f"tool.version ({tool.get('version')!r} on the hit, "
+                        f"{tool_version!r} planned)")
+    digest = tool.get("source_digest")
+    if digest is None:
+        problems.append("tool.source_digest (absent on the hit)")
+    elif digest != source_digest:
+        problems.append(f"tool.source_digest ({digest[:8]} on the hit, "
+                        f"{source_digest[:8]} planned)")
+    return problems
 
 
 def parse_param(text: str) -> tuple[str, Any]:
@@ -236,6 +317,15 @@ class Tool:
     enforces that mechanically rather than trusting anyone to remember."""
 
     epilog: str = ""
+
+    known_parameters: Any = None
+    """The ``--param`` keys this tool accepts, or None to accept any (the default).
+
+    Opt-in. A collection of names, or the string ``"declaration"`` for every
+    parameter the hub declaration of ``name`` lists
+    (``tcat_tool.declare.parameter_names``). An unknown key is refused by name
+    before the id is computed: accepted silently, a typo (``--param solvr=...``)
+    enters the hash, mints a new id, and runs the default it meant to change."""
 
     determinism: str = "deterministic"
     """What one artifact id of this tool promises about its bytes (contract 0.7.0).
@@ -429,7 +519,31 @@ class Tool:
             )
         return ids
 
+    def _known_parameters(self) -> frozenset[str] | None:
+        known = self.known_parameters
+        if known is None:
+            return None
+        if isinstance(known, str):
+            if known != "declaration":
+                raise ValueError(
+                    f"{self.name}: known_parameters={known!r}; expected a collection "
+                    "of names or the string 'declaration'")
+            from ..declare import parameter_names
+
+            return parameter_names(self.name)
+        return frozenset(known)
+
     def _parameters(self, args: argparse.Namespace) -> dict[str, Any]:
+        known = self._known_parameters()
+        if known is not None:
+            unknown = sorted({key for key, _ in args.params} - known)
+            if unknown:
+                raise ToolError(
+                    f"unknown parameter(s) {', '.join(unknown)}: {self.name} accepts "
+                    f"{', '.join(sorted(known)) or 'no --param keys'}. Refused rather than "
+                    "hashed, because an unread parameter mints a new id for an unchanged "
+                    "computation."
+                )
         base = dict(args.params)
         if self.hashed_parameters:
             return self.hashed_parameters(args, base)
@@ -458,12 +572,14 @@ class Tool:
         this must hold for students and for agents, and neither will read a
         convention.
 
-        `unknown` ALSO downgrades since contract 0.7.0 (PI, 2026-10-11,
-        tcat-tool-standard#18). It used to mint durable, on the argument that a
-        wheel has no repository; but a tree installed non-editable without git
-        metadata, or a dirty tree built into a wheel, is just as unrecoverable,
-        and PROMOTION.md promised that only committed code mints durable. A
-        release wheel built from a tag can pass its sha through `git_sha_value`.
+        `unknown` ALSO downgrades since contract 0.7.0 (tcat-tool-standard#18):
+        a tree installed without git metadata and without a recorded commit is
+        unrecoverable, and PROMOTION.md promises that only committed code mints
+        durable. A non-editable install is NOT unknown when it recorded its
+        commit: a `git+https://...@<sha>` install records it under PEP 610, and a
+        wheel built by a tcat build hook carries it as package data
+        (`sdk.identity.BUILD_RECORD`). Such an install mints durable; a wheel
+        built from a dirty tree records `dirty` and downgrades.
         """
         requested = args.durability or self.default_durability
         if requested != "durable":
@@ -481,8 +597,8 @@ class Tool:
                 "'unknown'), so this artifact is EPHEMERAL rather than durable.\n"
                 "  The code behind it could not be recovered, so it must not enter a "
                 "registry or sync between institutions. Install the tool from a git "
-                "checkout (`pip install -e`) or a `git+https://...@<sha>` URL, which "
-                "records its commit, to mint a durable one. "
+                "checkout (`pip install -e`), a `git+https://...@<sha>` URL, or a wheel "
+                "whose build recorded its commit, to mint a durable one. "
                 "`--ephemeral` to silence this.",
                 file=sys.stderr,
             )
@@ -535,34 +651,69 @@ class Tool:
         store = LocalStore(args.store)
         aid, inputs, parameters = self.plan(args)
         durability = self._durability(args)
+        autonomy = autonomy_level()
+
+        # The committed id that IS this computation, verified. A hit whose record
+        # describes another computation is refused (CacheCollision); a hit that
+        # cannot serve a durable request (ephemeral, or made by uncommitted code)
+        # is recomputed IN PLACE, under its own id, like --force: a recompute
+        # under today's id would leave every later lookup finding the old one.
+        hit = same_computation(store, aid)
+        reuse = hit
+        if hit is not None:
+            try:
+                record = store.provenance(hit)
+            except (OSError, ValueError) as exc:
+                raise CacheCollision(
+                    f"{hit} is in the store under this computation's id hash, but its "
+                    f"provenance cannot be read ({exc}); nothing was reused or written."
+                ) from None
+            problems = hit_mismatches(
+                record, tool_name=self.name, inputs=inputs, parameters=parameters,
+                tool_version=self.version, source_digest=self.identity.digest)
+            if problems:
+                raise CacheCollision(
+                    f"{hit} is in the store under this computation's id hash, but its "
+                    f"provenance differs in {'; '.join(problems)}. Two computations share "
+                    "one short hash; nothing was reused or written. Move the old artifact "
+                    "aside (`tcat-store path`) or change the artifact name."
+                )
+            if durability == "durable" and (
+                    record.get("durability") != "durable"
+                    or (record.get("tool") or {}).get("git_sha") == "dirty"):
+                print(f"{self.name}: cached {hit} is not durable "
+                      f"({record.get('durability')}, git_sha "
+                      f"{(record.get('tool') or {}).get('git_sha')}); recomputing it durable",
+                      file=sys.stderr)
+                reuse = None
+            if args.force:
+                reuse = None
+        target = hit or aid
 
         if args.dry_run:
             # The one mode that always works, including for stubs. It is what makes
             # a pipeline plannable: ids can be computed and staged for before any
             # expensive work is scheduled.
-            hit = same_computation(store, aid)
-            print(f"would {'reuse cached ' + hit if hit else 'compute ' + aid}",
+            print(f"would {'reuse cached ' + reuse if reuse else 'compute ' + target}",
                   file=sys.stderr)
-            print(hit or aid)
+            print(target)
             return 0
 
-        if not args.force:
+        if reuse:
             # Caching, for free. An identical id is an identical computation --
             # and so is the same hash under another mint date, which is why the
             # lookup goes by identity rather than the exact string.
-            hit = same_computation(store, aid)
-            if hit:
-                note = "" if hit == aid else " (same computation, other mint date)"
-                print(f"cache hit: {hit}{note}", file=sys.stderr)
-                print(hit)
-                return 0
+            note = "" if reuse == aid else " (same computation, other mint date)"
+            print(f"cache hit: {reuse}{note}", file=sys.stderr)
+            print(reuse)
+            return 0
 
         if self.run is None:
             raise ToolError(
                 f"{self.name} is a stub in tcat-tool-standard {__version__}: the CLI, "
                 f"id computation, and --dry-run work, but there is no body yet.\n"
                 f"  Blocked on: {self.stub_reason or 'not stated'}\n"
-                f"  The id it would produce is {aid} -- run with --dry-run to get it "
+                f"  The id it would produce is {target} -- run with --dry-run to get it "
                 f"on stdout."
             )
 
@@ -576,7 +727,7 @@ class Tool:
         started = time.monotonic()
         with store.staging() as workdir:
             ctx = RunContext(
-                artifact_id=aid,
+                artifact_id=target,
                 workdir=workdir,
                 inputs=inputs,
                 parameters=parameters,
@@ -584,18 +735,19 @@ class Tool:
                 store=store,
                 args=args,
             )
-            ctx.log(f"{self.name}: computing {aid}")
+            ctx.log(f"{self.name}: computing {target}")
             self.run(ctx)
 
             # Provenance is written last, inside the payload directory, because
             # store.exists() requires it. So an interrupted run leaves scratch --
             # never an artifact that looks complete.
             record = prov.build_record(
-                artifact_id=aid,
+                artifact_id=target,
                 tool_name=self.name,
                 inputs=inputs,
                 parameters=parameters,
                 durability=durability,
+                autonomy_level=autonomy,
                 # The RECORD keeps the two apart -- `tool.version` stays a plain
                 # semver, as the schema requires, and `tool.spoke` carries the
                 # rest. The HASH uses the pair (see `tool_version`). A reader can
@@ -625,15 +777,17 @@ class Tool:
             )
             prov.write_record(record, workdir)
 
-            store.put(workdir, aid, durability=durability, replace=args.force)
+            # Replace whenever a hit is being recomputed: under --force, and when a
+            # durable request supersedes an ephemeral or dirty hit.
+            store.put(workdir, target, durability=durability, replace=hit is not None)
             # The staging context would delete workdir on exit; put() renamed it
             # away already, so recreate the (now absent) path is unnecessary --
             # but guard against a copy-based put leaving it behind.
             if workdir.exists():
                 shutil.rmtree(workdir, ignore_errors=True)
 
-        ctx.log(f"{self.name}: committed {aid} ({durability})")
-        print(aid)
+        ctx.log(f"{self.name}: committed {target} ({durability})")
+        print(target)
         return 0
 
 

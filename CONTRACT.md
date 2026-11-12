@@ -66,6 +66,8 @@ The id is a hash of inputs, tool version, and parameters, so a tool whose id alr
 
 This only works if §5's atomic-commit guarantee holds. Without it the cache eventually serves a truncated result under an id that looks correct.
 
+**A hit is verified before it is served.** The store finds a hit by the id's prefix, name and short hash; the date segment is unhashed, so the same computation on a later day hits the id first minted. The short hash is 24 bits, so two different computations sharing one is likely across a few thousand artifacts of one tool and name. The hit's provenance (tool name, inputs, parameters, tool version and source digest) is therefore compared with the plan, and a mismatch is refused by name rather than served. A **durable** request never reuses an ephemeral hit or one made by uncommitted code: it recomputes under the hit's id. `--force` likewise recomputes under the hit's id, replacing it, so that later plain calls serve the forced payload.
+
 ---
 
 ## [FIXED] 2. Hashed parameters
@@ -78,6 +80,8 @@ The exceptions are narrow, and a declaration must state which applies:
 
 1. The parameter genuinely cannot affect the output — a verbosity flag.
 2. Two calls differing only in it are the **same computation**. `--resume-from` is the case: a fit resumed from hour six and one run straight through must land on the same id, or resuming silently forks the result space.
+
+**A tool refuses, by name, a `--param` key it does not read.** Accepted silently, a typo (`--param solvr=radau`) enters the hash, mints a new id for an unchanged computation, and runs the default it meant to change. The reference SDK implements the refusal as `Tool(known_parameters=...)`: a collection of names, or `"declaration"` for every parameter the tool's hub declaration lists (`tcat_tool.declare.parameter_names`).
 
 **A parameter read from a file is hashed by its content, never its path**: the path means something on one machine only, so one file at two paths must mint one id and an edited file must mint another.
 
@@ -120,7 +124,7 @@ An implementation must write only into its working directory. Writing into the s
 
 Every tool writes a provenance record, in the shape the data hub defines, on every run — including runs in the spiking zone.
 
-Tools **stamp their own** version, git sha, and the data-schema version they validated against. Nothing is manually logged, because manual logging is the first thing to rot, and a record that is sometimes accurate is worse than none since it invites trust it has not earned.
+Tools **stamp their own** version, git sha, and the data-schema version they validated against. The `autonomy_level` (the TRACE-AI scale, A0-A5) is read from `TCAT_AUTONOMY_LEVEL`, which a supervising process sets; unset means A1, a value off the scale is refused, and it is never hashed: the same computation started by a person or an agent is one computation. Nothing is manually logged, because manual logging is the first thing to rot, and a record that is sometimes accurate is worse than none since it invites trust it has not earned.
 
 The record lives inside the artifact directory rather than beside it, so payload and record commit in one atomic rename. An artifact that exists without provenance is not a state this design permits.
 
@@ -175,6 +179,8 @@ tcat-conform my-tool --as tcat-fit
 ```
 
 The checker runs the command and inspects behaviour: exit codes, what lands on stdout versus stderr, whether two identical calls agree, whether a changed hashed parameter changes the id, whether `--dry-run` writes anything, whether a path is rejected where an id belongs.
+
+**Every** hashed parameter of a probeable type (string, integer, number, boolean, enum) is probed. A probe must either change the id or be refused with a message that names the parameter (an unimplemented value, or a key the tool derives itself); accepting the value and minting the same id fails. A tool that takes a PATH input cannot be given one the checker invents, so its declaration names a fixture under `conformance.fixture`: `argv` appended to every dry run, with `{fixture}` replaced by a directory holding the files, written from inline `files` or supplied by `tcat-conform --fixture-dir`. Without one, its dry-run checks are skipped and the report says so.
 
 **Black-box on purpose.** It never imports the tool, so a Rust, MATLAB, or Julia command is checked exactly like a Python one. The SDK is a convenience, not the contract.
 

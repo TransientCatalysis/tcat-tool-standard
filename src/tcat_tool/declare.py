@@ -122,6 +122,15 @@ def hashed_parameters(tool_name: str) -> list[str]:
     return [p["name"] for p in tool(tool_name).get("parameters", []) if p["hashed"]]
 
 
+def parameter_names(tool_name: str) -> frozenset[str]:
+    """Every parameter the hub declaration of ``tool_name`` names, hashed or not.
+
+    What a tool passes as ``Tool(known_parameters=...)`` to refuse a ``--param``
+    key its declaration does not know (see ``CONTRACT.md``, unknown parameters).
+    """
+    return frozenset(p["name"] for p in tool(tool_name).get("parameters", []))
+
+
 # ------------------------------------------------------------- validation
 
 
