@@ -20,14 +20,14 @@
     },
     {
       "name": "ms-csv",
-      "description": "Mass spectrometer export to canonical CSV. Emits ION CURRENTS -- one column per m/z channel, quantity ion_current, units A -- with a UTC-anchored time base and per-channel uncertainty.",
+      "description": "A checksum-verified copy of ONE mass-spectrometer export layout: a CSV of counts or ion currents with a time column per species, copied byte for byte into the artifact after its sha256 is checked against the manifest. Nothing is converted and no column is checked; the name records which layout the bytes are claimed to be. The conversion from the instrument's workbook to that CSV happens in the data spoke, before ingestion.",
       "status": "available",
       "implementations": [
         {
           "spoke": "tcat-ingest",
           "repository": "https://github.com/TransientCatalysis/tcat-ingest",
           "status": "conforming",
-          "notes": "Implemented for ONE export layout: a CO-oxidation quadrupole summary workbook, whose canonical CSVs carry a separate time column per species. Note the registry name is already too narrow -- the source is an .xlsx workbook, not a CSV, and the conversion to CSV is what this converter does rather than what it reads."
+          "notes": "Implemented for ONE export layout, a quadrupole summary workbook whose CSVs carry a separate time column per species. The registry name is narrower than it reads: it names that layout, not mass spectrometry in general, and the tool performs a verified copy, not a conversion."
         }
       ],
       "notes": "Still needed before this covers the modality rather than one campaign: two or three more real exports including a failed run, a written column dictionary from the instrument's owners, an answer on which of the workbook's three processing stages is blessed, and MS/reactor clock alignment."
