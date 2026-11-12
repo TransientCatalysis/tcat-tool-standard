@@ -18,7 +18,7 @@
   "output": {
     "kind": "uncertainty-ensemble",
     "quantity_change": "none",
-    "description": "An uncertainty ensemble with `method_family: profile_likelihood` (already in the `uncertainty-methods` registry): per walked constant the lower and upper crossing or its absence -- a profile has THREE states, two-sided, one-sided, and walked-the-whole-range-without-crossing, and a table that drops the third is worse than no table -- plus `reference_moved`, `best_point`, the threshold used and how it was formed, and the certificate at every accepted re-optimisation."
+    "description": "An uncertainty ensemble with `method_family: profile_likelihood` (already in the `uncertainty-methods` registry): per walked constant the lower and upper crossing or its absence -- a profile has THREE states, two-sided, one-sided, and walked-the-whole-range-without-crossing, and a table that drops the third is worse than no table -- plus `reference_moved`, `best_point`, the threshold used and how it was formed, and the certificate at every accepted re-optimisation. Per walked constant and side, `ended_because` says why the side ended: crossed, crossed-at-bracket-edge (a bisection point could not be re-optimised, so the bound is the bracket's outer edge and can only be too wide), no-crossing, left-the-box, unintegrable, or early-break."
   },
   "parameters": [
     {
@@ -46,13 +46,6 @@
       "default": 0.01,
       "hashed": true,
       "description": "Bisection resolution of each crossing, in decades. 0.05 quantises a 0.15-decade interval to +/-33% and printed two constants at the identical width; profiles compared against linearised widths of 0.1-0.2 decades must be refined to 0.01."
-    },
-    {
-      "name": "restarts",
-      "type": "integer",
-      "default": 2,
-      "hashed": true,
-      "description": "Re-optimisation attempts per pin. The optimum sits on a rough, saddle-carrying floor -- budgeted re-opts find RSS 5-15% lower a fraction of a decade away -- so a single local start is not enough."
     }
   ],
   "agent": {
@@ -71,8 +64,15 @@
     {
       "spoke": "tcat-profile",
       "repository": "https://github.com/TransientCatalysis/tcat-profile",
+      "language": "python",
+      "install": "pip install -e .",
       "status": "conforming",
-      "notes": "Gradientless per-temperature fits. Rebuilds the fit's residual from its provenance (window, dt, censoring, solver) and refuses unless it reproduces the reported RSS; holds the fit's `pinned` set; gates every re-optimisation on the integrator certificate; `restarts` other than 2 is refused (the walk's best-of-two is built in). Writes ensemble.json (method profile_likelihood, approximation profiled, bounds and the three-state classification under identifiability), profile-report.json (the walk), and report.json in tcat-fit's anchor shape carrying the best point, so a moved reference is answered by `tcat-fit --in <profile>`. Refuses joint and axial fits by name."
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-profile",
+        "checked": "2026-11-12"
+      },
+      "notes": "Gradientless per-temperature fits. Rebuilds the fit's residual from its provenance (window, dt, censoring, solver) and refuses unless it reproduces the reported RSS; inputs after the specification are sorted as the fitter sorted them, so a fit anchor, a profile's best point or a reduction rung's parent seed is skipped, a seed missing from the store is skipped, and missing data is refused by name. Holds the fit's `pinned` set; gates every re-optimisation on the integrator certificate; bisects each crossing from the walk's own starts. The walk's re-optimisation is best-of-two (warm chain and optimum), built in, so there is no `restarts` parameter; any --param other than the four declared is refused. Writes ensemble.json (method profile_likelihood, approximation profiled, bounds, the three-state classification and `ended_because` under identifiability), profile-report.json (the walk), and report.json in tcat-fit's anchor shape carrying the best point, so a moved reference is answered by `tcat-fit --in <profile>`. Refuses joint and axial fits by name."
     }
   ],
   "durability_default": "durable",
