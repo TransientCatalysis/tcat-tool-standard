@@ -2,9 +2,18 @@
 
 ## Package 0.7.0 — SDK and checker, 2026-11-12
 
-No contract change: no hashed parameter, accepted value or declaration requirement moves, and
-`declarations/VERSION` stays 0.10.0. Two declaration-schema additions are optional
-(`conformance`), so every 0.10.0 declaration stays valid.
+The package that ships contract 0.10.0 (`declarations/VERSION`); the contract-visible items
+are listed under 0.10.0 below, by the PI's ruling to fold every change since 0.9.0 into one
+version. The declaration-schema additions are optional or relax a requirement
+(`conformance.fixture`, an implementation's `defaults`, `utility: true` with no `prefix` or
+`durability_default`), so a 0.9.0 declaration that only updates its `contract_version` stays
+valid.
+
+**Non-minting utilities.** `declare.is_utility`; `tcat-conform` runs a utility's own checks
+(`--version`, `--help` documenting `--store` and `--in`, a bad flag or path exits non-zero with
+nothing on stdout) instead of the artifact checks it cannot pass; `tcat-tools check` skips its
+prefix; `tcat-tools list` shows `(utility)`. `tcat-provenance`, `tcat-store` and `tcat-diagram`
+are declared so.
 
 **The cache serves a hit only when it is the planned computation.**
 - `--force` recomputes under the identity-equal hit's id and replaces it. It used to commit
@@ -49,47 +58,137 @@ tools copied).
 expression `MIT`; `tcat-data-standard>=0.11`; classifiers for 3.11-3.13. The tool skeleton
 ships the same `setup.py` and lists `_tcat_build.json` as package data.
 
-## 0.10.0 — contract, 2026-11-11
+## 0.10.0 — contract, 2026-11-12
 
-**Breaking**, for `tcat-design` only. Decided by the PI 2026-11-11, ahead of the public
-release. Every `tcat-design` artifact id changes; no other tool's does.
+**Breaking.** Everything contract-visible that changed since 0.9.0, across the hub and every
+public tool, folded into one version ahead of the public release (decided by the PI
+2026-11-11 and 2026-11-12). Artifact ids of every tool change: each tool's source moved, and
+for most the hashed surface did too. Items marked **(breaking)** change what an existing call
+computes or refuse a call that used to run; the rest are additive. Implementing spokes'
+contract versions: `tcat-design` 0.3.0, `tcat-fit` 0.2.0, `tcat-kinetics` 0.2.0, and 0.2.0 for
+`tcat-ingest`, `tcat-calibrate-ms`, `tcat-calibrate-ir`, `tcat-peaks-ir`, `tcat-spectra`,
+`tcat-spec`, `tcat-report`, `tcat-profile` and `tcat-reduce`.
 
-**`tcat-design`: the rig table is an input the campaign supplies, hashed by content.** `bounds`
-was a NAME selecting one of two tables built into the implementing spoke
-(`prototype-2026-08-25`, the default, and `rioux-2026-10-08`). Both tables describe one
-laboratory's instrument, so they leave the public tool and travel with the campaigns that use
-that instrument.
+**Rules of the contract (`CONTRACT.md` section 2).**
+- A tool refuses, by name, a `--param` key it does not read (**breaking** for a call that
+  passed one). Every minting tool now does: through the SDK's `Tool(known_parameters=...)`, or
+  its own documented equivalent (`tcat-design` at planning, `tcat-ingest`, which reads no
+  `--param` at all, `tcat-fit` per path: a declared parameter the dispatched path does not read
+  is refused too).
+- A parameter read from a file is hashed by its content, never its path.
+- **Non-minting utilities.** A declaration may set `utility: true`: a command that reads the
+  contract's records and commits no artifact (`tcat-provenance`, `tcat-store`,
+  `tcat-diagram`). It has no `prefix`, no `durability_default` and no hashed parameter (the
+  schema enforces the last); `tcat-tools check` does not ask for the tool contract from it, and
+  `tcat-conform` checks only what applies (`--version`, `--help`, a bad flag or a path where an
+  id belongs exits non-zero with nothing on stdout, stdin not read).
+- **Conformance fixtures.** A declaration may carry `conformance.fixture` (argv with
+  `{fixture}`, inline files), so a path-input tool's dry-run, determinism and hashed-parameter
+  checks run instead of being skipped; `tcat-ingest`, `tcat-spec` and `tcat-report` carry one.
+  An implementation entry may state its own `defaults`, and `tcat-conform` never probes a value
+  equal to the implementation's default (the MS and IR calibrations default `sensor_model`
+  differently). `tcat-conform` probes every hashed parameter of a probeable type.
 
-- `bounds` is now declared `object`, with no default. It is passed as a path to a JSON file
-  (`--bounds rig.json`), as the object itself (`--param bounds=<json>`: what provenance
-  records, so `tcat-diagram --replay` and a dispatched call need no file), or as the name of
-  the one table the implementation ships, `generic-example`, whose every number is invented.
-- What is hashed is the table's CONTENT, validated and normalised (numbers as floats, keys
-  sorted), never the path: one table at two paths is one id, and any changed entry is another.
-  The whole table is hashed, prose included, because the whole table is written into the
-  design report. A field the implementation would not read is refused by name.
-- Both former names are refused, with how to pass a file. A run with no table is refused
-  (`--dry-run` still plans), where it used to take the prototype table silently.
-- The table now carries what the implementation used to hard-code: the pressure stamped on
-  every candidate and, for a box table, the total flow and the steady co-feed.
+**`tcat-design`.**
+- **(breaking)** `bounds` is a rig table the campaign supplies, declared `object` with no
+  default, passed as a JSON file path, as the object, or as `generic-example` (every number
+  invented), and hashed by its validated, normalised content. The former names
+  `prototype-2026-08-25` (the old default) and `rioux-2026-10-08` are refused with how to pass
+  a file; a run with no table is refused. The table carries the pressure, flow and co-feed the
+  code used to hard-code.
+- **(breaking)** `dt` is removed: candidates are integrated with the fit's own solver, time
+  step and observed species. The per-temperature design scores only the fitted temperatures,
+  each against its own run's posterior, on the fit's free set; two constants that are one
+  degree of freedom are designed on as their identifiable combination (`log10(k1/k_1)`)
+  instead of pinning one. Each block's prior box takes the scale box the fit recorded.
+- Report fields: `blocks` (free, held with reasons, combinations, Ds targets, `prior_box`),
+  `forward_model` (`solver`, `dt_s`, `observed_species`, `observed_species_from`),
+  `temperature_grid`, `n_candidates_in_grid`, `refusals`. Declared defaults now stated:
+  `criterion=ds-optimal`, `protocol=prbs`, `n_candidates=240`.
 
-**The rule this makes general** (`CONTRACT.md` section 2): a parameter read from a file is
-hashed by its content, never its path.
+**`tcat-fit`.**
+- **(breaking)** Removed: `seed` and `resume_from` (declared, never read). `method` other than
+  `laplace`, `rtol` off `kvaerno5-diffrax`, and every parameter the dispatched path does not
+  read are refused by name.
+- New hashed parameters: `scale` (`fitted`, the default and canonicalised away, in a box of
+  fixed width centred on the record's physical site-count scale where the record states one;
+  `physical`; or a log10 value); and declared at last, as the code already read them:
+  `channels`, `dt`, `multistart`, `max_nfev`, `element_s`, `ncp`, `window_s`, `nlp_backend`.
+  `model` defaults to `microkinetic`; `start` names its four values.
+- **(breaking)** One start rule on every path (the seeds, then draws within one decade of the
+  centre in log10, clipped to the box; per-temperature starts used to be uniform over the box).
+  Every start is gated on the integrator certificate on every path, the bed included; a fit
+  with no admissible start is refused. `identifiable` also requires that the parameter is not
+  beyond the linearization.
+- **(breaking, bed)** A specification that names no `outlet` gets the conservative
+  `convective` closure (the reference's `psu` closure must be named; `velocity` still defaults
+  to `psu-variable`, the reference's treatment, with `frozen` the alternative).
+- Solvers: `linear-cn-damped` and `qss-gas-damped` are refused (code removed; names reserved
+  in the registry); `backward-euler-damped-6x6` is refused by the tool and kept in the library;
+  `kvaerno3-diffrax-rtol1e-3` and `collocation-simultaneous` are `prototype` (experimental).
+  `kvaerno5-diffrax`'s certificate is 0 or +inf.
+- Inputs: one classifier (`tcat_kinetics.data.classify_fit_inputs`) sorts a fit's inputs into
+  data and seeds for the fitter, `tcat-profile` and `tcat-reduce` alike.
+- Report fields: per run `scale_policy` (with the box searched), `starts`, `observed_species`,
+  `multistart_total`/`multistart_refused`, `solver` and `channels` read from the fit; at the
+  top level `observed_species` (a list, as the joint report always wrote it); the ensemble's
+  `sampled`/`not_sampled`. The solution geometry treats a numerically null column (norm below
+  sqrt(eps) of the largest) as null rather than free, and reports flat directions in a reduced
+  basis, one pivot parameter each: a dead column had inflated the rank and read as every flat
+  direction at once.
 
-**Why 0.10.0 and not 1.0.0.** By `COLLABORATION.md` section 5 this is the **major** row of
-the table: two accepted values of a hashed parameter are removed, its default is removed, and
-the parameter's value changes meaning from a name to a content-hashed object. The one earlier
-breaking change (0.2.0, identity from source) was numbered as a minor of the 0.x series and
-marked "Breaking"; the PI chose the same here. `declarations/VERSION`, every declaration's
-`contract_version` and the `CONTRACT.md` history table move to 0.10.0. The implementing spoke's
-own contract version moves with it, `tcat-design` 0.2.0 to 0.3.0. The hub's package version
-stays 0.6.1: it describes the distribution, not the rulebook, and is a separate number.
+**`tcat-ingest`.**
+- **(breaking)** `--converter` is required (`ms-csv` used to be the silent default);
+  `ir-spectra` is accepted, with structural checks of the container; a manifest that is not
+  the canonical layer is refused. New hashed parameter `manifest`: the document's content
+  minus its free-text notes and file locations. Every `--param` key is refused.
 
-**Registries, in the same pass; no accepted value is added, removed or renamed.**
-`uncertainty-methods`: `profile_likelihood` is `prototype`, implemented by `tcat-profile`, and
-no longer on the roadmap. `laplace_marginalized` and `models`' deprecated `co-ox-5step` keep
-their values and read "not publicly implemented". `circx` is credited as an affiliated
-back-end that is not yet public.
+**`tcat-calibrate`.**
+- **(breaking, IR)** The default `baseline` is `joint-spline` (was `rubberband`). A band
+  specification is read by parameter NAME (`mu_/h_/w_<tag>`); a stated height bound is a cap;
+  an empty or inverted box is refused by name; the reference calibration must record the
+  reference spectrum's sha256.
+- **(breaking, MS)** `interpolation` is read: only `hold_constant` on a single calibration
+  entry; any other value, and a multi-entry calibration, is refused (the rule had been hashed
+  and ignored). A raw-layer or derived signal is refused. Both implementations write a derived
+  record whose provenance is the artifact's own id, validated before commit.
+- `interpolation-rules`: `hold_constant` is `prototype`, `linear` is `declared`.
+
+**`tcat-peaks`.**
+- New hashed parameter `prominence_reference` (`median`, default; `max`, kept by name: on
+  synthetic data with a shoulder near a fifth of the main band's height and a weak band under
+  a tenth, it missed both).
+- **(breaking for a default call)** `count` defaults to `bic` (was `prominence`).
+- **(breaking)** A band far from every neighbour takes the lone-band WIDTH box: the fwhm
+  ceiling is `fwhm_ceiling` times min(spacing, the lone-band spacing), recorded as
+  `extensions.bounds_rule.width_spacing` and per band as `width_spacing_cm1`. A lone anchor's
+  boxes come from the lone-band spacing; heights carry no bounds in the specification; two
+  anchors sharing a name are refused; the specification records no host and no clock.
+
+**`tcat-reduce`.** The emitted model-spec is the last ACCEPTED child; new report fields
+`child_verdict`, `child_rung`, `accepted_rungs`. A guarded refit is judged by the scoring
+gate. Every refit runs under the parent fit's `scale` policy.
+
+**`tcat-profile`.** **(breaking)** `restarts` is removed (only best-of-two was implemented).
+The walk's box for the scale is the one the fit recorded. New report field `ended_because`
+per walked constant and side.
+
+**`tcat-spec`.** `extensions` is hashed (minus its own `artifact_id` stamp); every `--param`
+is refused.
+
+**`tcat-report`** (`prototype`). New hashed parameter `publication`: the whole publication
+document (only its id was hashed); a cited artifact absent from the store is refused.
+
+**Registries.** `uncertainty-methods`: `profile_likelihood` is `prototype`, implemented by
+`tcat-profile`. `laplace_marginalized` and `models`' deprecated `co-ox-5step` read "not
+publicly implemented". `circx` is credited as an affiliated back-end that is not yet public.
+Declared-but-unimplemented values stay as the public roadmap.
+
+**Why 0.10.0 and not 1.0.0.** By `COLLABORATION.md` section 5 several items are the **major**
+row (accepted values and defaults removed, parameters removed, defaults changed). The one
+earlier breaking change (0.2.0, identity from source) was numbered as a minor of the 0.x
+series and marked "Breaking"; the PI chose the same here and chose to fold every change since
+0.9.0 into this one version.
 
 ## Unreleased — SDK, 2026-11-02
 

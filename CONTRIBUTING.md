@@ -47,7 +47,7 @@ For every parameter: **does it affect the output?** If yes, `hashed: true`. If n
 
 An unhashed parameter that does affect the output makes the cache serve a stale artifact under an id that looks correct — silently, forever, at every institution. Nothing else in this design fails without an error, which is why this is the field a reviewer should look at first.
 
-The legitimate exceptions are narrow: a parameter that genuinely cannot affect the output (verbosity), or one where two calls differing only in it are the **same computation** (`--resume-from`).
+The legitimate exceptions are narrow: a parameter that genuinely cannot affect the output (verbosity), or one where two calls differing only in it are the **same computation** (a wall-clock ceiling that refuses rather than truncates, such as `tcat-design`'s `design_budget_s`).
 
 ## Adding a capability name
 
@@ -103,7 +103,7 @@ Keep it **black-box**. Never import the tool under test. That is what lets a Rus
 
 **A parameter that affects the output but is not in the hash.** The cache then returns a stale artifact under an id that looks correct — silently, and forever, and at every institution. Nothing else in this codebase fails as badly. If you add a knob, fold it into `hashed_parameters` and add the two-line test that a changed value changes the id.
 
-Deliberate exception: `--resume-from` on `tcat-fit`. A fit resumed from a checkpoint and one run straight through are the same computation and must land on the same id.
+Deliberate exception: `design_budget_s` on `tcat-design`. Scoring refuses rather than truncates when the budget runs out, so two budgets that both complete produce byte-identical output and must land on the same id.
 
 ## Tests
 

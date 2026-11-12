@@ -49,7 +49,7 @@ The one mistake that matters.
 
 The hub's declaration lists which parameters are hashed and, for any exception, why. Match it. If you add a flag the declaration does not have, add it there too — in the same PR, so the two cannot drift.
 
-The legitimate exceptions are narrow: a parameter that genuinely cannot affect the output (verbosity), or one where two calls differing only in it are the *same computation* (`--resume-from`).
+The legitimate exceptions are narrow: a parameter that genuinely cannot affect the output (verbosity), or one where two calls differing only in it are the *same computation* (a resume-from-checkpoint pointer, or a wall-clock ceiling that refuses rather than truncates).
 
 ## 6. Check conformance
 

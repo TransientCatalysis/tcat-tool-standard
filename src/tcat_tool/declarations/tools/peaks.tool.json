@@ -82,7 +82,7 @@
       ],
       "default": "median",
       "hashed": true,
-      "description": "What prominence_fraction is a fraction OF. `median` (default; the source walkthrough's rule) uses the median saliency, which reads as intended where bands fill the axis. On a SPARSE spectrum -- one or two bands on an otherwise empty window -- the median is the noise level, a tenth of it is below every ripple, and every ripple that clears min_separation_cm1 is returned as an anchor. `max` uses the largest saliency: a peak is kept when it stands at least prominence_fraction of the strongest feature's height above its surroundings, whatever the rest of the axis holds, so it returns no ripple beside a band and cannot find a band far weaker than the strongest one (per-regime discovery and count=bic are for that). The default is unchanged so that no existing anchor list moves. Hashed: the two return different lists."
+      "description": "What prominence_fraction is a fraction OF. `median` (default; the source walkthrough's rule) uses the median saliency, which reads as intended where bands fill the axis; on a SPARSE spectrum the median is the noise level and every ripple clears the floor, which the default `count=bic` then sorts out. `max` uses the largest saliency: a peak is kept when it stands at least prominence_fraction of the strongest feature's height above its surroundings. Kept by name but not recommended: measured on synthetic data with a shoulder at about a fifth of the main band's height and a weak band at under a tenth of it, `max` missed both. Hashed: the two return different lists."
     },
     {
       "name": "baseline",
@@ -136,7 +136,7 @@
       "type": "number",
       "default": 2.0,
       "hashed": true,
-      "description": "Each band's FWHM ceiling as a multiple of its spacing (nearest neighbour, or the declared lone-band spacing): crowded regions get narrow bands, isolated ones may be broad. Must leave the ceiling above fwhm_floor."
+      "description": "Each band's FWHM ceiling as a multiple of its WIDTH spacing: the nearest-neighbour distance, capped at the declared lone-band spacing (a lone band takes that spacing outright). Crowded regions get narrow bands; a band far from every neighbour gets the lone band's width box rather than one sized from a distance of hundreds of cm-1, in which an absent band was fitted as a broad pedestal with spurious area. The centre box keeps the full spacing. Must leave the ceiling above fwhm_floor."
     },
     {
       "name": "fwhm_floor",
@@ -171,9 +171,9 @@
         "prominence",
         "bic"
       ],
-      "default": "prominence",
+      "default": "bic",
       "hashed": true,
-      "description": "How the band COUNT is decided. `prominence` keeps every anchor the prominence floor admits (the source walkthrough's rule). `bic` fits the k most salient anchors, k = 1..n, plus any gas templates to 24 frames spread over the run under the absorbance's noise model, and keeps the k that minimises the Bayesian information criterion -- a model comparison rather than a heuristic. Hashed: the two can return different lists."
+      "description": "How the band COUNT is decided. `bic` (the default since contract 0.10.0) fits the k most salient anchors, k = 1..n, plus any gas templates to 24 frames spread over the run under the absorbance's noise model, and keeps the k that minimises the Bayesian information criterion -- a model comparison rather than a heuristic. `prominence` keeps every anchor the prominence floor admits (the source walkthrough's rule, the default before 0.10.0); on a sparse spectrum it returns every ripple. Hashed: the two can return different lists, and a call that names neither now hashes `bic`."
     },
     {
       "name": "segments",
