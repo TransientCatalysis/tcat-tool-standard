@@ -105,6 +105,48 @@ def installed_commit(package: str, location: Path) -> str | None:
     return None
 
 
+#: Package data a release build writes into each package it builds: the commit the
+#: wheel was built from and whether that package's source was dirty. JSON, never
+#: Python, so it does not enter the package's source digest. Written by the
+#: build hook in each repository's ``setup.py``; absent from an editable install,
+#: whose ``.git`` is read directly instead.
+BUILD_RECORD = "_tcat_build.json"
+
+
+def build_record(location: Path) -> dict | None:
+    """The build record shipped beside a package's source, or None.
+
+    Only a well-formed record counts: a 40-hex ``commit`` and a boolean ``dirty``.
+    """
+    import json
+
+    path = Path(location) / BUILD_RECORD
+    if not path.is_file():
+        return None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(record.get("commit", ""))):
+        return None
+    if not isinstance(record.get("dirty"), bool):
+        return None
+    return record
+
+
+def recorded_commit(package: str, location: Path) -> str | None:
+    """The commit a non-editable install carries: PEP 610's (a ``git+URL@sha``
+    install) or the build record's (a wheel built by the build hook). ``dirty``
+    when the build record says the package's source was dirty at build time."""
+    commit = installed_commit(package, location)
+    if commit:
+        return commit
+    record = build_record(location)
+    if record is None:
+        return None
+    return "dirty" if record["dirty"] else record["commit"][:7]
+
+
 @dataclass(frozen=True)
 class ToolIdentity:
     """The code that ran, as a digest, and where it came from."""
@@ -188,13 +230,14 @@ class ToolIdentity:
 
     def git_sha(self) -> str:
         """The TOOL's repository's short sha, or `dirty` if the tool's own PACKAGE
-        has uncommitted changes, or the commit a `git+https://...@<sha>` install
-        recorded (PEP 610), or `unknown` (a wheel with no recorded commit)."""
+        has uncommitted changes, or -- with no repository -- the commit the install
+        recorded (PEP 610 for `git+https://...@<sha>`, or the build record a wheel
+        carries), or `unknown` (an install that recorded nothing)."""
         from ..version import git_sha
 
         repo = self.repositories()[self.package]
         if repo is None:
-            return installed_commit(self.package, self._own_location) or "unknown"
+            return recorded_commit(self.package, self._own_location) or "unknown"
         return git_sha(str(repo), paths=(str(self._own_location),))
 
     def dirty_repositories(self) -> list[str]:
@@ -204,15 +247,22 @@ class ToolIdentity:
         the code behind a result can be recovered, and a modified notebook or
         README elsewhere in the repository changes nothing it is there to recover.
         (The first version counted the whole tree, and a notebook builder that
-        wrote its own tracked exhibit refused to build the next one.) A wheel (no
-        repository) is not dirty: that is exactly when `durable` is right. The hub
-        is deliberately NOT consulted -- its version is no longer in the hash, and
-        a dirty hub refusing every spoke's builds was the wrong granularity."""
+        wrote its own tracked exhibit refused to build the next one.) An install
+        with no repository is dirty only when its build record says its source
+        was dirty when the wheel was built. The hub is deliberately NOT consulted
+        -- its version is no longer in the hash, and a dirty hub refusing every
+        spoke's builds was the wrong granularity."""
         from ..version import git_sha
 
         repos = self.repositories()
-        return sorted(pkg for pkg, loc in self._locations().items()
-                      if repos[pkg] is not None and git_sha(str(repos[pkg]), paths=(str(loc),)) == "dirty")
+        dirty = []
+        for pkg, loc in self._locations().items():
+            if repos[pkg] is not None:
+                if git_sha(str(repos[pkg]), paths=(str(loc),)) == "dirty":
+                    dirty.append(pkg)
+            elif recorded_commit(pkg, loc) == "dirty":
+                dirty.append(pkg)
+        return sorted(dirty)
 
 
 def import_closure(package: str, *, ignore: tuple[str, ...] = ("tcat_tool", "tcat_data")) -> set[str]:

@@ -58,10 +58,15 @@ developing; blocking that breaks the loop this exists to protect. You keep the
 artifact and the caching. What you lose is the ability to register or promote it,
 which you should not have wanted yet.
 
-A package without git metadata reports `unknown` rather than `dirty` and, since
-contract 0.7.0, is downgraded too: a tree installed non-editable without its
-repository, or a dirty tree built into a wheel, is as unrecoverable as a dirty
-checkout. A release wheel built from a tag passes its sha through `git_sha_value`.
+Uncommitted code includes a NEW module: an untracked `*.py` file under the
+package counts as dirty, because it ran and the commit does not contain it.
+
+A package without git metadata reads the commit its install recorded: a
+`git+https://...@<sha>` install records it under PEP 610, and a wheel built by the
+`setup.py` build hook carries `_tcat_build.json` (the commit, and whether the
+package was dirty when it was built). With neither it reports `unknown` and, since
+contract 0.7.0, is downgraded like `dirty`: code whose commit cannot be named is as
+unrecoverable as uncommitted code.
 
 ### Level 2 is per SESSION, not per tree
 

@@ -6,6 +6,7 @@ pinned -- in both directions where a direction can be wrong.
 
 from __future__ import annotations
 
+import json as _json
 import shutil
 from pathlib import Path
 
@@ -240,3 +241,62 @@ def test_a_dist_info_for_a_shadowed_copy_says_nothing_about_the_code_that_ran(tm
     elsewhere = tmp_path / "elsewhere" / "pep610probe"
     elsewhere.mkdir(parents=True)
     assert I.installed_commit("pep610probe", elsewhere) is None
+
+
+# ---- a wheel built by the build hook carries its commit as package data ----
+
+def _wheel_like_identity(tmp_path, record):
+    """A package directory outside any repository, as a wheel install leaves it."""
+    from tcat_tool.sdk.identity import BUILD_RECORD, ToolIdentity
+
+    pkg = tmp_path / "site" / "tcat_wheelprobe"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("X = 1\n")
+    if record is not None:
+        (pkg / BUILD_RECORD).write_text(_json.dumps(record))
+    return ToolIdentity(package="tcat_wheelprobe", own_digest="0" * 64, _own_location=pkg)
+
+
+def test_a_wheel_with_a_clean_build_record_reports_its_commit_and_mints_durable(tmp_path):
+    """Without the record a wheel install was `unknown`, so every artifact it minted
+    was ephemeral however clean the commit it was built from."""
+    ident = _wheel_like_identity(tmp_path, {"commit": _COMMIT, "dirty": False})
+    assert ident.git_sha() == _COMMIT[:7]
+    assert ident.dirty_repositories() == []
+
+
+def test_a_wheel_built_from_a_dirty_tree_is_dirty(tmp_path):
+    ident = _wheel_like_identity(tmp_path, {"commit": _COMMIT, "dirty": True})
+    assert ident.git_sha() == "dirty"
+    assert ident.dirty_repositories() == ["tcat_wheelprobe"]
+
+
+@pytest.mark.parametrize("record", [None, {"commit": "abc", "dirty": False},
+                                    {"commit": _COMMIT}, ["not", "an", "object"]])
+def test_a_wheel_with_no_or_a_malformed_build_record_is_unknown(tmp_path, record):
+    assert _wheel_like_identity(tmp_path, record).git_sha() == "unknown"
+
+
+def test_the_build_record_is_not_part_of_the_source_digest(tmp_path):
+    from tcat_data.spoke import normalised_source_digest
+    from tcat_tool.sdk.identity import BUILD_RECORD
+
+    ident = _wheel_like_identity(tmp_path, None)
+    before, _ = normalised_source_digest(ident._own_location)
+    (ident._own_location / BUILD_RECORD).write_text(_json.dumps({"commit": _COMMIT, "dirty": False}))
+    after, _ = normalised_source_digest(ident._own_location)
+    assert before == after
+
+
+def test_the_sdk_sha_of_a_wheel_install_comes_from_its_build_record(tmp_path):
+    """A record written without a tool stamps the SDK's own sha; installed from a
+    wheel, that used to be `unknown`."""
+    from tcat_tool.sdk.identity import BUILD_RECORD
+    from tcat_tool.version import git_sha
+
+    pkg = tmp_path / "site" / "tcat_tool_copy"
+    pkg.mkdir(parents=True)
+    (pkg / BUILD_RECORD).write_text(_json.dumps({"commit": _COMMIT, "dirty": False}))
+    git_sha.cache_clear()
+    assert git_sha(str(pkg)) == _COMMIT[:7]
+    git_sha.cache_clear()

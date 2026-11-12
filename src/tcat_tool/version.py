@@ -36,7 +36,11 @@ from pathlib import Path
 #                     identity asks about the tool's and its libraries' PACKAGE
 #                     directories -- uncommitted code makes an artifact ephemeral;
 #                     a modified notebook or README elsewhere in the repo does not.
-__version__ = "0.6.1"
+# 0.7.0 (2026-11-12): cache hits verified against the plan; --force and durable
+#                     requests recompute under the hit's id; owner records keep a
+#                     sweep off live runs; untracked modules count as dirty; wheels
+#                     carry a build record; dead SDK modules and StagedStore removed.
+__version__ = "0.7.0"
 
 
 @functools.lru_cache(maxsize=None)
@@ -83,7 +87,14 @@ def git_sha(repo: str | Path | None = None, paths: tuple[str, ...] = ()) -> str:
 
     sha = _git("rev-parse", "--short=7", "HEAD")
     if not sha:
-        return "unknown"
+        # Not a checkout: a wheel. Its build record, when the build wrote one,
+        # says which commit it was built from and whether that was clean.
+        from .sdk.identity import build_record
+
+        record = build_record(root) if root.is_dir() else None
+        if record is None:
+            return "unknown"
+        return "dirty" if record["dirty"] else record["commit"][:7]
 
     status = _git("status", "--porcelain", "--untracked-files=all", "--", *paths)
     if status is None:

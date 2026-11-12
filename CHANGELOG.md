@@ -1,5 +1,54 @@
 # Changelog
 
+## Package 0.7.0 — SDK and checker, 2026-11-12
+
+No contract change: no hashed parameter, accepted value or declaration requirement moves, and
+`declarations/VERSION` stays 0.10.0. Two declaration-schema additions are optional
+(`conformance`), so every 0.10.0 declaration stays valid.
+
+**The cache serves a hit only when it is the planned computation.**
+- `--force` recomputes under the identity-equal hit's id and replaces it. It used to commit
+  under today's id while every later plain call kept serving the older, pre-force payload.
+- A hit's provenance (tool name, inputs, parameters, tool version, source digest) is compared
+  with the plan; a mismatch raises `CacheCollision` naming the fields, in a run and in
+  `--dry-run`. The short hash is 24 bits, so collisions are expected at a few thousand
+  artifacts of one tool and name.
+- A durable request does not reuse an ephemeral hit or one made by dirty code; it recomputes
+  under the hit's id.
+- `autonomy_level` is read from `TCAT_AUTONOMY_LEVEL` (A0-A5, default A1; refused by name off
+  the scale), recorded and never hashed.
+- `Tool(known_parameters=...)` refuses an undeclared `--param` key by name: opt-in, a
+  collection of names or `"declaration"` (`declare.parameter_names`). `CONTRACT.md` section 2
+  states the rule.
+
+**Durability.** An untracked `*.py` file under a package makes it dirty. A wheel built by the
+new `setup.py` build hook carries `_tcat_build.json` (commit, dirty), which the SDK reads when
+there is no repository, so a clean wheel install mints durable artifacts and a wheel built from
+a dirty tree is dirty. Editable installs are unchanged.
+
+**Store.** `staging()` writes an owner record (pid, host, start) beside each staging
+directory; `sweep_incoming()` never removes a live owner's directory, removes a dead owner's,
+and leaves an unattributable one until it is a week old, returning a `SweepReport`.
+`tcat-store sweep` prints each skip with its reason (`--min-age-hours`). `fetch_entry`
+re-verifies sha256 on a cache hit, once per process per file, and refetches a damaged file.
+
+**`tcat-conform`** probes every hashed parameter of a probeable type (an enum tries each other
+option); a probe must change the id or be refused naming the parameter. A declaration may carry
+`conformance.fixture` (argv with `{fixture}`, inline files) or the caller passes
+`--fixture-dir`, so a path-input tool's dry-run, determinism and parameter checks run instead of
+being skipped. `tcat-tools roadmap` lists `declared` and `prototype` entries by status.
+
+**Removed** (no tool imported them): `sdk.sensors`, `sdk.protocols`, `sdk.interpolation`,
+`store.StagedStore`, and the `tools.diagram.command_identity` re-export (use
+`sdk.identity.command_identity`). The `interpolation-rules` and `protocols` registries keep
+every value and now name real implementations. **New public API**: `sdk.provenance.reverse_dependents`
+(was the provenance tool's private helper) and `sdk.short_name` (the name-segment canonicaliser
+tools copied).
+
+**Packaging.** Version single-sourced from `tcat_tool.version.__version__`; licence the SPDX
+expression `MIT`; `tcat-data-standard>=0.11`; classifiers for 3.11-3.13. The tool skeleton
+ships the same `setup.py` and lists `_tcat_build.json` as package data.
+
 ## 0.10.0 — contract, 2026-11-11
 
 **Breaking**, for `tcat-design` only. Decided by the PI 2026-11-11, ahead of the public
