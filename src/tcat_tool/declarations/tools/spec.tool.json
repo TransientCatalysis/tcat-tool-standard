@@ -25,13 +25,13 @@
       "name": "specification",
       "hashed": true,
       "type": "object",
-      "description": "The canonicalised specification body. Hashed in full, so the id IS the mechanism's identity -- editing a single reversibility flag produces a different artifact rather than silently redefining an existing one."
+      "description": "The specification body, read from the --spec document: everything but its top-level prose (name, description, notes, derivation, derived_from, reaction_system, access_status, license, schema_version, $comment). `extensions` is hashed minus the `artifact_id` this tool stamps into the committed copy, because downstream tools read science there (a band hypothesis's bands, a reduced specification's parameter lineage). Prose nested inside a science block is hashed with the block, by design. Hashed in full, so the id IS the mechanism's identity -- editing a single reversibility flag produces a different artifact rather than silently redefining an existing one. Not settable by --param: the tool takes none, and refuses any."
     },
     {
       "name": "spec_id",
       "hashed": true,
       "type": "string",
-      "description": "The human-facing slug, from the document. Hashed so two specs with identical bodies but different declared identities stay distinct."
+      "description": "The human-facing slug, read from the document. Hashed so two specs with identical bodies but different declared identities stay distinct. Not settable by --param."
     }
   ],
   "status": "conforming",
@@ -46,14 +46,14 @@
       "spoke": "tcat-spec",
       "repository": "https://github.com/TransientCatalysis/tcat-spec",
       "language": "python",
-      "install": "pip install -e \".[fit]\"",
+      "install": "pip install -e . (plus discopt-mkm from GitHub; see the README)",
       "status": "conforming",
       "uses_sdk": true,
       "conformance": {
         "command": "tcat-spec",
         "checked": "2026-09-09"
       },
-      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. The id is a content hash of the specification body. Extracted from a private campaign repository into its own on 2026-09-09.",
+      "notes": "Validates the document against the data standard, parses it into a runnable mechanism, and checks discopt-mkm can build it (element and site balance) before committing. discopt-mkm is published on GitHub only, so it is not a package dependency; the tool refuses by name, with the install line, when it is missing. The id is a content hash of the specification body. Extracted from a private campaign repository into its own on 2026-09-09.",
       "stages": [
         {
           "name": "schema validation",

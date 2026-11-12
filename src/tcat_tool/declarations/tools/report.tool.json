@@ -26,7 +26,13 @@
       "type": "string",
       "default": "2.2.0",
       "hashed": true,
-      "description": "TRACE-AI checklist version. Hashed: item wording changed between 2.0.0 and 2.1.0, so a checklist generated against a different version is a different claim."
+      "description": "TRACE-AI checklist version, as --checklist-version or --param checklist_version= (refused when the two disagree). Hashed: item wording changed between 2.0.0 and 2.1.0, so a checklist generated against a different version is a different claim. A version with no vendored checklist and claims file is refused by name."
+    },
+    {
+      "name": "publication",
+      "type": "object",
+      "hashed": true,
+      "description": "The whole publication document, read from --publication; not settable by --param. Hashed whole, prose included: the output depends on which artifacts it cites and on every field a claim rule reads, and a report costs seconds. The cited artifacts are covered by the ids it names, so the run REFUSES when any cited artifact, or anything upstream of one, is not in the store -- the checklist would otherwise answer for that store, and its id would keep serving those gaps after the artifacts arrived."
     }
   ],
   "agent": {
@@ -37,25 +43,28 @@
       "tcat-fit"
     ]
   },
-  "status": "conforming",
+  "status": "prototype",
   "implementations": [
     {
       "spoke": "tcat-report",
       "repository": "https://github.com/TransientCatalysis/tcat-report",
       "language": "python",
-      "install": "pip install -e \".[fit]\"",
+      "install": "pip install -e .",
       "status": "conforming",
       "uses_sdk": true,
       "conformance": {
         "command": "tcat-report",
         "checked": "2026-09-09"
       },
-      "notes": "Reads a publication document -- a boundary exception like tcat-spec's --spec, since a manuscript record is authored rather than produced -- and walks provenance backwards from every artifact it names. On a real publication record it walks the whole artifact graph and returns each checklist item as satisfied, partial or a gap.\n\nIT LIVES IN A SPOKE, AND ARGUABLY SHOULD NOT. There is no chemistry in it; it is infrastructure like tcat-provenance, and the data standard's own profiles/trace-ai/enforcement.md says it lives at tcat-tool-standard/report/trace_ai.py -- in the hub. Two tests here assert the opposite. The disagreement is real and is an open question; it was implemented in the spoke so that neither test had to be silently overturned to ship a draft. Extracted from a private campaign repository into its own on 2026-09-09.",
+      "notes": "Prototype. Reads a publication document -- a boundary exception like tcat-spec's --spec, since a manuscript record is authored rather than produced -- and walks provenance backwards from every artifact it names, through the store's own lookup. Returns each checklist item as satisfied, partial or a gap; refuses when a cited artifact is not in the store; refuses any --param but checklist_version. Carries no tcat-* library in its identity.\n\nIT LIVES IN A SPOKE, AND ARGUABLY SHOULD NOT. There is no chemistry in it; it is infrastructure like tcat-provenance, and the data standard's own profiles/trace-ai/enforcement.md says it lives at tcat-tool-standard/report/trace_ai.py -- in the hub. Two tests here assert the opposite. The disagreement is real and is an open question; it was implemented in the spoke so that neither test had to be silently overturned to ship a draft. Extracted from a private campaign repository into its own on 2026-09-09.",
       "stages": [
         {
           "name": "corpus",
           "module": "tcat_report/report.py",
-          "summary": "Every artifact the publication record cites, resolved to depth and indexed by document kind -- one artifact may hold several."
+          "summary": "Every artifact the publication record cites, resolved through the store to depth and indexed by document kind -- one artifact may hold several. An unresolved ref refuses the run.",
+          "hashed_choices": [
+            "publication"
+          ]
         },
         {
           "name": "claims rules",
