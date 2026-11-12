@@ -48,7 +48,7 @@
       "type": "enum",
       "capability": "sensor-models",
       "hashed": true,
-      "description": "Which sensor model maps signal to state variable. Absent means infer from the calibration's `kind`."
+      "description": "Which sensor model maps signal to state variable. Absent means the IMPLEMENTATION's default, which differs between the two: `ms-deconvolved-linear` for tcat-calibrate-ms (`--sensor-model`), `ir-absorbance` for tcat-calibrate-ir. Nothing is inferred from the calibration's `kind`; an explicit value equal to an implementation's default is the same computation and mints the same id there."
     },
     {
       "name": "floor_policy",
