@@ -1,6 +1,6 @@
 # [SPOKE NAME] — a tcat analysis spoke
 
-> **This is a template.** Create your repository from it, work through [`SPOKE-SETUP.md`](SPOKE-SETUP.md), and replace this file.
+> Written by `tcat-spoke init`. Work through [`SPOKE-SETUP.md`](SPOKE-SETUP.md), then make this README describe your tool.
 
 **An analysis spoke is where code actually gets developed.** The [analysis hub](https://github.com/TransientCatalysis/tcat-tool-standard) declares what a tool must do; a spoke does it.
 
@@ -14,7 +14,7 @@ You do not have to start from a conforming CLI. Most useful code does not.
 
 ### 1. Sandbox — code that is not connected yet
 
-Write whatever you want, however you want. No CLI, no contract, no review. `sandbox/` in this template is exactly that, and it stays useful indefinitely: a notebook that reveals a method works is worth more than a conforming tool that does the wrong thing.
+Write whatever you want, however you want. No CLI, no contract, no review. `sandbox/` in this skeleton is exactly that, and it stays useful indefinitely: a notebook that reveals a method works is worth more than a conforming tool that does the wrong thing.
 
 Declare it in the hub as `status: sandbox` so it is discoverable, and connect it when the interface is obvious rather than guessing early.
 
@@ -46,7 +46,7 @@ tcat-conform my-tool --as tcat-fit
 
 The checker is black-box. It runs your command and inspects behaviour — exit codes, stdout versus stderr, whether two identical calls agree. It never imports your code, so **a Rust or MATLAB implementation is checked exactly like a Python one.** The SDK is a convenience, not the contract.
 
-## What is in this template
+## What is in this skeleton
 
 ```
 src/tcat_spoke_example/

@@ -24,63 +24,28 @@ jobs:
   conform:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Pinned to commits: a tag is whatever was last pushed to it. Bump both
+      # together; dependabot does it (.github/dependabot.yml, written by init).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
-      - name: Install the hub and this spoke
-        # The hub is PRIVATE, and a workflow's automatic GITHUB_TOKEN is scoped
-        # to the repository it runs in -- it cannot read another private repo in
-        # the same org, on any plan, however many people are members. So this
-        # needs an org-level secret named TCAT_HUB_TOKEN (a fine-grained PAT or a
-        # GitHub App token with read access to the org's repositories).
-        #
-        # Org-level, deliberately: a new spoke then inherits it with no setup,
-        # which is the whole point -- the person creating a spoke is exactly the
-        # person who will not have org-admin rights.
-        #
-        # A spoke OUTSIDE the org (a personal account: `tcat-spoke init --owner`)
-        # gets no org secrets. It needs a REPOSITORY secret of the same name: a
-        # classic PAT (`repo` scope) from an account that can read the org.
-        #
-        # When the hub goes public this whole dance collapses to a plain pip
-        # install and the secret can be deleted.
-        env:
-          HUB_TOKEN: ${{ secrets.TCAT_HUB_TOKEN }}
+      - name: Install the standards and this spoke
+        # Both standards are public, so this needs no credential. If this spoke
+        # comes to depend on a PRIVATE repository, give that install its own step
+        # holding the token, and keep every third-party install out of it: the
+        # org security gate refuses a token beside somebody else's build backend.
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip
-
-          # The data standard FIRST, and from git: the hub depends on it, it is
-          # not on PyPI, and pip cannot resolve it from a dependency line alone.
-          # It is public, so this needs no credentials -- which is why the
-          # failure it caused looked like a token problem and was not.
+          # The data standard FIRST: the tool standard depends on it and neither
+          # is resolved from a dependency line alone.
           python -m pip install \
             "git+https://github.com/TransientCatalysis/tcat-data-standard.git@main"
-
-          if [ -n "${HUB_TOKEN:-}" ]; then
-            HUB="https://x-access-token:${HUB_TOKEN}@github.com/TransientCatalysis/tcat-tool-standard.git"
-          else
-            HUB="https://github.com/TransientCatalysis/tcat-tool-standard.git"
-          fi
-          if ! python -m pip install "git+${HUB}@main"; then
-            if [ -z "${HUB_TOKEN:-}" ]; then
-              echo "::error::could not install tcat-tool-standard. It is private, and no"
-              echo "::error::TCAT_HUB_TOKEN secret is available to this repository."
-              echo "::error::Inside the org, an org admin adds it as an ORGANIZATION secret."
-              echo "::error::Outside the org (${GITHUB_REPOSITORY_OWNER}), add a REPOSITORY"
-              echo "::error::secret TCAT_HUB_TOKEN: a classic PAT from an account that can"
-              echo "::error::read the org. See COLLABORATION.md."
-            else
-              echo "::error::could not install tcat-tool-standard. TCAT_HUB_TOKEN IS set,"
-              echo "::error::so this is NOT an access problem -- read the pip output"
-              echo "::error::above for the real cause. Guessing at a cause the log"
-              echo "::error::does not support is how an afternoon disappears."
-            fi
-            exit 1
-          fi
+          python -m pip install \
+            "git+https://github.com/TransientCatalysis/tcat-tool-standard.git@main"
           python -m pip install -e ".[dev]"
 
       - name: Test
@@ -117,8 +82,8 @@ jobs:
         # hardcoded command name.
         #
         # The `tcat-conform` line was written once, by hand, against the
-        # template's example tool. A spoke created from this template renames its
-        # package and its commands and does NOT think to edit a workflow -- so
+        # skeleton's example tool. A spoke renames its package and its commands
+        # and does NOT think to edit a workflow -- so
         # the gate goes on checking a command that no longer exists, or stops
         # covering one that does, and either way it reports success.
         #
@@ -162,10 +127,8 @@ jobs:
         run: tcat-spoke fingerprint --check .
 
       - name: The spoke is configured, not merely created
-        # Nothing used to verify that the template placeholders had been filled
-        # in. In THIS repository the check inverts and asserts they are still
-        # present, because a template whose placeholders got filled is broken for
-        # everyone who creates a repository from it.
+        # Nothing used to verify that the skeleton's placeholders had been
+        # filled in.
         run: |
           tcat-spoke check .
           tcat-spoke codeowners --check .

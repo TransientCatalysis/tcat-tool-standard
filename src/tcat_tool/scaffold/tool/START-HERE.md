@@ -38,26 +38,25 @@ when the question matters.
 
 ## 1. Make the repository
 
-One command, from the tool standard's package (there is no template repository to clone):
+One command, from the tool standard's package (install both standards first):
 
 ```bash
+pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git"
+pip install "git+https://github.com/TransientCatalysis/tcat-tool-standard.git"
 tcat-spoke init --kind tool <your-repo>
 ```
 
-It writes the whole skeleton, renames the example package after your spoke, and asks who is answerable for it.
+It writes the whole skeleton into a new directory, renames the example package after your spoke, and asks who is answerable for it.
 
 Name it whatever you like — per method, per back-end, per student, per lab.
 Nothing joins on a spoke's name.
 
-## 2. Run one command
+## 2. What init wrote
 
-```bash
-pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git"
-tcat-spoke init
-```
-
-It writes the manifest, generates `.github/CODEOWNERS` from the stewards you
-name, fills in `CITATION.cff`, and clears the template placeholders.
+The manifest, `.github/CODEOWNERS` generated from the stewards you named,
+`CITATION.cff`, the files the organisation's security check looks for
+(`AGENTS.md`, `CLAUDE.md`, `SECURITY.md`, the dependabot configuration), and the
+skeleton's placeholders filled in. `tcat-spoke check .` names anything left.
 
 Say **`sandbox`** for maturity. It is almost certainly true, and it is the answer
 that costs you nothing later.
@@ -79,7 +78,7 @@ from the SDK**, and keep the contract in a thin shell around it.
 
 Science that only runs through a CLI cannot be called from a notebook, cannot be
 unit-tested without a store, and cannot be reused by the next tool. `science.py`
-and `tool.py` in this template are that split, made concrete.
+and `tool.py` in this skeleton are that split, made concrete.
 
 ## 4. See what you are building against
 

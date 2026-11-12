@@ -64,7 +64,7 @@ Read the failures; each says what breaks if the rule is not obeyed, not just tha
 
 ## 7. Turn on CI
 
-`.github/workflows/conform.yml` runs `tcat-conform` on every push. Make it a **required status check**, or "conforms to the contract" is a claim rather than a fact. The `TransientCatalysis` org is on the **Team plan**, so this works on private repositories.
+`.github/workflows/conform.yml` runs `tcat-conform` on every push. Make it a **required status check**, or "conforms to the contract" is a claim rather than a fact.
 
 ## 8. Declare yourself in the hub
 

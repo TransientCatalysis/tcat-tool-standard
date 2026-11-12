@@ -39,6 +39,23 @@ def test_init_materialises_the_tool_skeleton_renamed_after_the_spoke(tmp_path):
     assert "tcat-spoke init --kind tool" in (root / "START-HERE.md").read_text()
 
 
+def test_a_new_tool_spoke_carries_every_file_the_org_security_gate_checks(tmp_path):
+    """A new spoke used to fail its first `security` run: the gate checks five
+    generated files and the skeleton carried none of them. A tool spoke has a
+    pyproject, so its dependabot configuration carries the pip entry too."""
+    from tcat_data import org_files
+
+    root = tmp_path / "demo-fitter"
+    assert tcat_spoke(["init", str(root), "--kind", "tool", "--answers",
+                       _answers(tmp_path, spoke_id="demo-fitter", implements="tcat-fit")]) == 0
+    for rel in ("AGENTS.md", "CLAUDE.md", "SECURITY.md", ".github/dependabot.yml",
+                ".github/workflows/dependabot-automerge.yml"):
+        assert (root / rel).is_file(), rel
+    assert "package-ecosystem: pip" in (root / ".github" / "dependabot.yml").read_text()
+    assert org_files.drifted(root.resolve()) == []
+    assert not (root / "_tcat-spoke.json.template").exists()
+
+
 def test_the_skeleton_is_not_an_implementation_of_the_hub():
     """Stored with a .tmpl suffix so the hub's own no-implementations test, which
     scans *.py for Tool(, cannot mistake the example tool for hub code."""
@@ -62,7 +79,8 @@ def test_a_tool_spoke_in_a_personal_account_is_its_owners(tmp_path):
     assert "github.com/TransientCatalysis/tcat-tool-standard" in pyproject
     assert 'repository-code: "https://github.com/jdoe/pbe-fit"' in (root / "CITATION.cff").read_text()
     conform = (root / ".github" / "workflows" / "conform.yml").read_text()
-    assert "github.com/TransientCatalysis/tcat-tool-standard" in conform and "REPOSITORY" in conform
+    assert "github.com/TransientCatalysis/tcat-tool-standard" in conform
+    assert "HUB_TOKEN" not in conform, "both standards are public: CI needs no credential"
 
 
 def test_a_tool_of_ones_own_is_named_for_itself_and_checked_against_its_local_declaration(tmp_path):
