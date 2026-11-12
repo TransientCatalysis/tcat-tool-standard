@@ -22,7 +22,6 @@
       "description": "MS ion current to gas-phase concentration, via per-channel sensitivity factors and a fragmentation matrix.",
       "status": "deprecated",
       "superseded_by": "ms-deconvolved-linear",
-      "blocked_on": "fragmentation patterns for the propane-ODH product slate from the instrument's owners, and an answer on whether exported ion currents are already background-subtracted",
       "notes": "The fragmentation matrix is the part that cannot be skipped and cannot be inlined. Propane, propene, CO, CO2, and O2 share m/z channels, so per-channel sensitivities alone give systematically wrong concentrations. It is revised independently of the sensitivities, hence a cited artifact reference rather than an inline table that would get edited in place. Uncertainty propagation is not optional either: inverting a fragmentation matrix amplifies uncertainty, badly when channels are nearly collinear, and a derived concentration reporting only detector noise claims a precision it does not have."
     },
     {

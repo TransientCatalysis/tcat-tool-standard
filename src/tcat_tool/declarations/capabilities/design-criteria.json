@@ -65,7 +65,6 @@
       "description": "Maximise predicted divergence between competing MECHANISMS rather than shrinking parameters within one. The criterion that matches a mechanism objective, and the one least served by standard MBDoE tooling. Generalised to competing POSTERIORS: two mechanisms, or two basins of one mechanism -- each competitor is a fit artifact. Scores predicted divergence of every measurable outlet channel (not only the fitted one), which is what lets it propose a zero-O2 CO dose that CO2-scored criteria cannot see.",
       "status": "available",
       "needs_sampled_posterior": true,
-      "blocked_on": "BOTH blockers are satisfied: there is a working fit and there are two real candidate mechanisms, fitted and ranked on the same data. What remains is choosing the criterion -- the pipeline currently discriminates post hoc by BIC on data already collected, whereas this entry is about designing the experiment that would best SEPARATE two mechanisms. That needs a divergence between their predicted responses over candidate protocols, which the existing forward model can produce directly.",
       "implementations": [
         {
           "spoke": "tcat-design",

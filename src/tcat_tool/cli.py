@@ -188,36 +188,51 @@ def _check(args) -> int:
     return 0
 
 
+#: Statuses the roadmap lists, by what they mean: `declared` is a reserved name
+#: with no implementation, `prototype` one that is implemented in part. A
+#: `blocked_on` left behind on an available, conforming or deprecated entry is
+#: history, not work, so the roadmap keys on the STATUS and never on the field's
+#: presence -- keyed on the field, a finished entry kept being counted as blocked.
+ROADMAP_STATUSES = ("declared", "prototype")
+
+
+def roadmap_items() -> list[dict[str, str]]:
+    """Every unfinished tool and registry entry, in the order the roadmap prints."""
+    items: list[dict[str, str]] = []
+    for name, doc in sorted(tools().items()):
+        if doc.get("status") in ROADMAP_STATUSES:
+            items.append({"kind": "tool", "name": name, "status": doc["status"],
+                          "blocked_on": doc.get("blocked_on", "")})
+    for registry, doc in sorted(capabilities().items()):
+        for e in doc["entries"]:
+            if e.get("status") in ROADMAP_STATUSES:
+                items.append({"kind": registry, "name": e["name"], "status": e["status"],
+                              "blocked_on": e.get("blocked_on", "")})
+    return items
+
+
 def _roadmap(args) -> int:
-    """What is blocked and on what -- the registries read as a work list.
+    """What is unfinished and on what -- the registries read as a work list.
 
     This is why the registries replaced Python stubs: a stub says "not
     implemented" to whoever runs it, whereas a declaration says what is missing to
     anyone who asks, including an agent.
     """
-    blocked: list[tuple[str, str, str]] = []
-    for name, doc in sorted(tools().items()):
-        if doc.get("blocked_on"):
-            blocked.append(("tool", name, doc["blocked_on"]))
-    for registry, doc in sorted(capabilities().items()):
-        for e in doc["entries"]:
-            if e.get("blocked_on"):
-                blocked.append((registry, e["name"], e["blocked_on"]))
-
+    items = roadmap_items()
     if args.as_json:
-        print(json.dumps(
-            [{"kind": k, "name": n, "blocked_on": b} for k, n, b in blocked], indent=2
-        ))
+        print(json.dumps(items, indent=2))
         return 0
 
     current = None
-    for kind, name, reason in blocked:
-        if kind != current:
-            print(f"\n{kind.upper()}")
-            current = kind
-        print(f"  {name}")
-        print(f"    {reason}")
-    print(f"\n{len(blocked)} blocked item(s)", file=sys.stderr)
+    for item in items:
+        if item["kind"] != current:
+            print(f"\n{item['kind'].upper()}")
+            current = item["kind"]
+        print(f"  {item['name']}  [{item['status']}]")
+        print(f"    {item['blocked_on'] or '(no blocker stated)'}")
+    blocked = sum(1 for i in items if i["status"] == "declared")
+    print(f"\n{blocked} declared and {len(items) - blocked} prototype item(s)",
+          file=sys.stderr)
     return 0
 
 
@@ -284,6 +299,13 @@ def conform_main(argv: list[str] | None = None) -> int:
              "not declare -- a spoke outside the collaboration. Validated against the hub's tool "
              "schema; it may not claim a hub tool's name",
     )
+    ap.add_argument(
+        "--fixture-dir",
+        default=None,
+        metavar="DIR",
+        help="directory holding the files a path-input tool's `conformance.fixture.argv` "
+             "names ({fixture} in it), when the declaration does not carry them inline",
+    )
     ap.add_argument("--json", action="store_true", dest="as_json")
     ap.add_argument("--version", action="version", version=f"tcat-conform contract {CONTRACT_VERSION}")
     args = ap.parse_args(argv)
@@ -297,7 +319,7 @@ def conform_main(argv: list[str] | None = None) -> int:
         except (OSError, json.JSONDecodeError) as exc:
             print(f"tcat-conform: cannot read --declaration {args.declaration}: {exc}", file=sys.stderr)
             return 2
-    report = conform(args.command, args.declared_as, declaration)
+    report = conform(args.command, args.declared_as, declaration, fixture_dir=args.fixture_dir)
 
     if args.as_json:
         print(json.dumps({

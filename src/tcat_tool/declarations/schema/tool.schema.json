@@ -454,6 +454,45 @@
       },
       "description": "DOIs or URLs for the method the tool implements."
     },
+    "conformance": {
+      "description": "What `tcat-conform` needs to run its dry-run, determinism and hashed-parameter checks on a tool that takes a PATH input (the raw boundary), which it cannot invent. `fixture.argv` is appended to every dry-run invocation; the token `{fixture}` in it is replaced by a directory holding the fixture's files. Those files are either written from `fixture.files` (inline, so the check needs nothing but the declaration) or supplied by `tcat-conform --fixture-dir` (a spoke's own checkout).",
+      "type": "object",
+      "properties": {
+        "fixture": {
+          "type": "object",
+          "required": [
+            "argv"
+          ],
+          "properties": {
+            "argv": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "examples": [
+                [
+                  "--manifest",
+                  "{fixture}/dataset.json",
+                  "--converter",
+                  "ms-csv"
+                ]
+              ]
+            },
+            "files": {
+              "type": "object",
+              "description": "Relative path -> content: a string is written as text, anything else as JSON.",
+              "additionalProperties": true
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "notes": {
       "type": "string"
     },
