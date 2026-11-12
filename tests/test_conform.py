@@ -392,3 +392,23 @@ def test_a_path_input_tool_without_a_fixture_is_still_skipped_not_failed(tmp_pat
     report = conform(command, declaration=_path_declaration())
     skipped = [c for c in report.checks if "skipped" in c.rule]
     assert skipped and not skipped[0].required and report.ok
+
+
+def test_an_enum_option_the_tool_treats_as_its_default_is_not_a_failure(tmp_path):
+    """With no declared default, the first other option may be the implementation's
+    own default, which a tool canonicalises away (same computation, same id). The
+    checker tries the next option rather than failing the tool for it."""
+    from tcat_tool.declare import capability_values, tool
+
+    method = next(p for p in tool("tcat-fit")["parameters"] if p["name"] == "method")
+    first_method = [o for o in capability_values("uncertainty-methods")
+                    if o != method.get("default")][0]
+    command = _script_tool(tmp_path, "tcat-fit", (
+        "PREFIX, MIN_INPUTS = 'fit', 2\n"
+        "def hashed(args, params):\n"
+        "    out = dict(params)\n"
+        f"    if out.get('method') == {first_method!r}:\n"
+        "        del out['method']\n"
+        "    return out\n"))
+    report = conform(command, declared_as="tcat-fit")
+    assert _find(report, "(method)").passed, report.render()

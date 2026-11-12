@@ -332,10 +332,17 @@ def conform(command: str, declared_as: str | None = None,
         hashed = [p for p in declaration.get("parameters", []) if p["hashed"]]
         checkable = [p for p in hashed if p["type"] in PROBEABLE_TYPES]
         for param in checkable:
-            value = _probe_value(param)
-            probe = _run([*argv, "--param", f"{param['name']}={value}"])
-            changed = probe.returncode == 0 and probe.stdout.strip() != first.stdout.strip()
-            refused = _refused_by_name(probe, param["name"])
+            # An enum with no declared default may have an implementation default
+            # that the tool canonicalises away -- passing it IS the unparameterised
+            # call, the same computation and the same id. So each other option is
+            # tried in turn, and only an enum none of whose values moves the id
+            # (or is refused by name) fails.
+            for value in _probe_values(param):
+                probe = _run([*argv, "--param", f"{param['name']}={value}"])
+                changed = probe.returncode == 0 and probe.stdout.strip() != first.stdout.strip()
+                refused = _refused_by_name(probe, param["name"])
+                if changed or refused:
+                    break
             report.add(
                 f"a changed hashed parameter changes the id ({param['name']})"
                 + (" -- refused by name" if refused else ""),
@@ -388,6 +395,20 @@ def conform(command: str, declared_as: str | None = None,
         )
 
     return report
+
+
+def _probe_values(param: dict[str, Any]) -> list[str]:
+    """Values to probe in turn: every non-default option of an enum, otherwise one."""
+    if param["type"] == "enum":
+        from .declare import capability_values
+
+        options = param.get("enum") or (
+            capability_values(param["capability"]) if param.get("capability") else []
+        )
+        others = [o for o in options if o != param.get("default")]
+        if others:
+            return others
+    return [_probe_value(param)]
 
 
 def _probe_value(param: dict[str, Any]) -> str:
