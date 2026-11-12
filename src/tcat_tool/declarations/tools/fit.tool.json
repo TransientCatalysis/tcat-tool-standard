@@ -233,7 +233,7 @@
         "command": "tcat-fit",
         "checked": "2026-09-09"
       },
-      "notes": "Fits the microkinetic mechanism of the model specification (input 0) to measured concentration transients, backed by discopt-mkm for the mechanism and implicit JAX integrators (SDIRK2 by default, backward Euler by name) verified against discopt's implicit Radau. Every start of every path is gated on the integrator's certificate (the winner is the minimum over admissible starts, and a fit with none is refused by name); identifiability requires a narrow interval that the rise test does not refuse. Developed against a CO-oxidation PRBS campaign at several temperatures, where only a minority of the constants are identifiable, and the emitted ensemble says so.",
+      "notes": "Fits the microkinetic mechanism of the model specification (input 0) to measured concentration transients, backed by discopt-mkm for the mechanism and implicit JAX integrators (SDIRK2 by default, backward Euler by name) verified against discopt's implicit Radau. Every start of every path is gated on the integrator's certificate (the winner is the minimum over admissible starts, and a fit with none is refused by name); identifiability requires a narrow interval that the rise test does not refuse, and on a run holding another run's fitted scale, one that stays narrow with that scale's uncertainty propagated. Developed against a CO-oxidation PRBS campaign at several temperatures, where only a minority of the constants are identifiable, and the emitted ensemble says so.",
       "stages": [
         {
           "name": "resample",
@@ -273,7 +273,7 @@
         {
           "name": "laplace covariance",
           "module": "tcat_fit/fit.py",
-          "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars.",
+          "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars. On a run that holds the anchor's fitted scale, identifiability is read with that estimate's variance propagated, and a constant narrow only at the held value is recorded in `conditional_on`, not counted. The ensemble is drawn inside the parameters' boxes, with every parameter that is held, at a bound, refused, or beyond the linearisation fixed at its estimate and marked unsampled.",
           "hashed_choices": [
             "method"
           ]

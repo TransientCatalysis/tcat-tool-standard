@@ -31,7 +31,7 @@
       "name": "run",
       "type": "string",
       "hashed": true,
-      "description": "Which run of the fit to walk, by label; required when the fit has more than one. A walk is per run: each run's residual is its own objective, and the shared scale is held on every run but the one it was fitted on."
+      "description": "Which run of the fit to walk, by label; required when the fit has more than one. A walk is per run: each run's residual is its own objective, and the shared scale is held on every run but the one it was fitted on. A constant the fit records in `conditional_on` (determined only through such a held value, which the fit did not identify) keeps its walk and bounds but is not counted identifiable."
     },
     {
       "name": "level",
