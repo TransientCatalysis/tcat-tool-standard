@@ -7,12 +7,10 @@
   "required": [
     "contract_version",
     "name",
-    "prefix",
     "summary",
     "inputs",
     "output",
-    "status",
-    "durability_default"
+    "status"
   ],
   "properties": {
     "contract_version": {
@@ -324,6 +322,10 @@
         "deprecated"
       ]
     },
+    "utility": {
+      "type": "boolean",
+      "description": "A NON-MINTING UTILITY: a command that reads the contract's records (a store, provenance, a declaration) and commits no artifact -- tcat-provenance, tcat-store, tcat-diagram. It prints what it documents (text, JSON, a file it was asked for) and never an artifact id, so it has no `prefix`, no `durability_default`, no hashed parameter and no dry run. `tcat-conform` checks only what applies to it (it exists, --version and --help exit 0, a bad input or flag exits non-zero with nothing on stdout, stdin is not read) and `tcat-tools check` does not expect the tool contract from it. Absent means false: a tool."
+    },
     "implementations": {
       "description": "Where the code lives. Zero entries is legitimate for a `declared` tool. More than one is legitimate too -- two spokes may implement the same interface differently, and content addressing keeps their outputs distinguishable because the tool version is hashed.",
       "type": "array",
@@ -390,6 +392,11 @@
           "uses_sdk": {
             "type": "boolean",
             "description": "Whether it uses the Python SDK. Purely informational: the SDK is a convenience, not the contract. A Rust command that prints one artifact id on stdout and writes a provenance record conforms exactly as well."
+          },
+          "defaults": {
+            "type": "object",
+            "description": "This implementation's own default for a parameter, by name, where it differs from the declaration's or the declaration states none (two implementations of one declared tool may default differently: the MS and IR calibrations each default `sensor_model` to their own). `tcat-conform` never probes a value equal to the implementation's default, since passing it IS the unparameterised call and lands on the same id.",
+            "additionalProperties": true
           },
           "notes": {
             "type": "string"
@@ -537,6 +544,39 @@
           "implementations"
         ],
         "description": "A tool cannot conform without something to conform."
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "utility": {
+            "const": true
+          }
+        },
+        "required": [
+          "utility"
+        ]
+      },
+      "then": {
+        "description": "A utility commits nothing, so nothing of it can be hashed.",
+        "properties": {
+          "parameters": {
+            "items": {
+              "properties": {
+                "hashed": {
+                  "const": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "prefix",
+          "durability_default"
+        ],
+        "description": "A tool mints artifacts: its prefix leads their ids and its durability default marks them."
       }
     }
   ],

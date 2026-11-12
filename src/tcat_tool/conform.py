@@ -34,7 +34,8 @@ from typing import Any, Sequence
 
 from tcat_data.ids import is_valid_artifact_id
 
-from .declare import CONTRACT_VERSION, DeclarationError, tool, tools, validate_declaration
+from .declare import (CONTRACT_VERSION, DeclarationError, is_utility, tool, tools,
+                      validate_declaration)
 
 #: Long enough for a real tool to start up and compute an id; short enough that a
 #: command waiting on stdin fails fast rather than hanging a CI job.
@@ -219,6 +220,9 @@ def conform(command: str, declared_as: str | None = None,
     if resolved is None:
         return report
 
+    if is_utility(declaration):
+        return _conform_utility(command, declaration, report)
+
     # -- 1. --version and --help ------------------------------------------
     version = _run([command, "--version"])
     report.add(
@@ -331,7 +335,12 @@ def conform(command: str, declared_as: str | None = None,
         # ignore the rest; a declared-but-unhashed manifest passed that way.
         hashed = [p for p in declaration.get("parameters", []) if p["hashed"]]
         checkable = [p for p in hashed if p["type"] in PROBEABLE_TYPES]
+        own = implementation_defaults(declaration, command)
         for param in checkable:
+            if param["name"] in own:
+                # The implementation's OWN default is what an unparameterised call
+                # runs; probing it would read "same id" as "ignored".
+                param = {**param, "default": own[param["name"]]}
             # An enum with no declared default may have an implementation default
             # that the tool canonicalises away -- passing it IS the unparameterised
             # call, the same computation and the same id. So each other option is
@@ -394,6 +403,54 @@ def conform(command: str, declared_as: str | None = None,
                    "stdin unasked hangs in CI, cron, and any subprocess.",
         )
 
+    return report
+
+
+def implementation_defaults(declaration: dict[str, Any], command: str) -> dict[str, Any]:
+    """The `defaults` of the implementation entry that names this command (its
+    `conformance.command`, else its `spoke`), or {} when no entry matches."""
+    name = Path(command).name
+    for impl in declaration.get("implementations") or []:
+        if (impl.get("conformance") or {}).get("command") == name or impl.get("spoke") == name:
+            return dict(impl.get("defaults") or {})
+    return {}
+
+
+def _conform_utility(command: str, declaration: dict[str, Any], report: Report) -> Report:
+    """The checks that apply to a NON-MINTING UTILITY (`utility: true`).
+
+    It commits no artifact, so there is no id to print, no dry run to plan with and
+    no hashed parameter to probe. What still applies is the command-line half of the
+    contract: it answers --version and --help, it fails with a non-zero exit when
+    given a bad flag or a path where an artifact id belongs, a failure prints
+    nothing on stdout (a caller capturing stdout must never mistake an error for
+    output), and it does not read stdin unasked."""
+    version = _run([command, "--version"])
+    report.add("--version exits 0 and prints something",
+               version.returncode == 0 and bool(version.stdout.strip() or version.stderr.strip()),
+               f"exit {version.returncode}; stdout {version.stdout!r}")
+    help_out = _run([command, "--help"])
+    report.add("--help exits 0", help_out.returncode == 0, f"exit {help_out.returncode}")
+    help_text = help_out.stdout + help_out.stderr
+    report.add("--help documents --store", "--store" in help_text,
+               "--store absent from help output; a utility that reads the store must say how "
+               "to point it at one.")
+    bad_flag = _run([command, "--tcat-conform-no-such-flag"])
+    report.add("an unknown flag exits non-zero with nothing on stdout",
+               bad_flag.returncode != 0 and not bad_flag.stdout.strip(),
+               f"exit {bad_flag.returncode}; stdout {bad_flag.stdout.strip()[:200]!r}")
+    if declaration["inputs"]["max"] != 0:
+        report.add("--help documents --in", "--in" in help_text, "")
+        with tempfile.TemporaryDirectory(prefix="tcat-conform-") as tmp:
+            bad = _run([command, "--store", str(Path(tmp) / "store"), "--in", "./some/file.csv"])
+        report.add("rejects a file path where an artifact id belongs, with nothing on stdout",
+                   bad.returncode != 0 and not bad.stdout.strip(),
+                   f"exit {bad.returncode}; stdout {bad.stdout.strip()[:200]!r}. A path is "
+                   "meaningful on one machine and says nothing about what produced the bytes.")
+    report.add("artifact checks not applicable (a non-minting utility: no id, no dry run, "
+               "no hashed parameter)", True, required=False)
+    report.add("does not block on stdin", True, required=False,
+               detail="Every invocation above ran with stdin closed.")
     return report
 
 

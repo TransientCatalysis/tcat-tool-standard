@@ -219,6 +219,9 @@
       "install": "pip install -e \".[fit]\"",
       "status": "conforming",
       "uses_sdk": true,
+      "defaults": {
+        "sensor_model": "ms-deconvolved-linear"
+      },
       "conformance": {
         "command": "tcat-calibrate-ms",
         "checked": "2026-09-09"
@@ -272,6 +275,9 @@
       "install": "pip install -e .",
       "status": "conforming",
       "uses_sdk": true,
+      "defaults": {
+        "sensor_model": "ir-absorbance"
+      },
       "conformance": {
         "command": "tcat-calibrate-ir",
         "checked": "2026-09-22"

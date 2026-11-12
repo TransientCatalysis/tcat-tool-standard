@@ -1,9 +1,8 @@
 {
   "contract_version": "0.10.0",
   "name": "tcat-provenance",
-  "prefix": "prov",
   "summary": "Print an artifact's provenance chain back to raw, or list what a revision would invalidate.",
-  "description": "Infrastructure, not science, and implemented in the hub for the same reason `tcat-validate` lives in the data hub: it reads the contract's own records and every institution needs the same answer from it.\n\nDeliberately does NOT obey the full tool contract -- it produces no artifact. Making it emit one for the sake of consistency would mean every `--format tree` call wrote to the store, which is worse than the inconsistency. `prefix` is declared for completeness and unused.\n\n`--reverse` is the staleness query. Section 4 of the design spec promises that content addressing tells you which downstream fits are stale after a calibration revision; without this, that promise is architectural rather than usable.",
+  "description": "Infrastructure, not science, and implemented in the hub for the same reason `tcat-validate` lives in the data hub: it reads the contract's own records and every institution needs the same answer from it.\n\nDeliberately does NOT obey the full tool contract -- it produces no artifact. Making it emit one for the sake of consistency would mean every `--format tree` call wrote to the store, which is worse than the inconsistency. A non-minting utility (`utility: true`): it has no prefix, no hashed parameter and no dry run.\n\n`--reverse` is the staleness query. Section 4 of the design spec promises that content addressing tells you which downstream fits are stale after a calibration revision; without this, that promise is architectural rather than usable.",
   "inputs": {
     "min": 1,
     "max": 1,
@@ -57,6 +56,7 @@
     "cost": "instant"
   },
   "status": "conforming",
+  "utility": true,
   "implementations": [
     {
       "spoke": "tcat-tool-standard",
@@ -68,6 +68,5 @@
       "notes": "Hub infrastructure. Lives here because every institution needs the same answer from it."
     }
   ],
-  "durability_default": "ephemeral",
   "resumable": false
 }

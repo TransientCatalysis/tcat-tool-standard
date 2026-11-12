@@ -41,7 +41,7 @@ def _list_tools(args) -> int:
         where = conforming[0]["spoke"] if conforming else (
             impls[0]["spoke"] + " (" + impls[0]["status"] + ")" if impls else "--"
         )
-        rows.append((name, doc["status"], doc["prefix"], where, doc["summary"]))
+        rows.append((name, doc["status"], doc.get("prefix") or "(utility)", where, doc["summary"]))
 
     width = max(len(r[0]) for r in rows)
     for name, status, prefix, where, summary in rows:
@@ -119,8 +119,11 @@ def _show_tool(args) -> int:
         if agent.get("runs_before"):
             print(f"    runs before: {', '.join(agent['runs_before'])}")
 
-    print(f"\n  durability default: {doc['durability_default']}"
-          f"{'   resumable' if doc.get('resumable') else ''}")
+    if doc.get("utility"):
+        print("\n  non-minting utility: commits no artifact, hashes nothing")
+    else:
+        print(f"\n  durability default: {doc['durability_default']}"
+              f"{'   resumable' if doc.get('resumable') else ''}")
 
     if doc.get("implementations"):
         print("\n  IMPLEMENTATIONS")
