@@ -273,7 +273,7 @@
         {
           "name": "laplace covariance",
           "module": "tcat_fit/fit.py",
-          "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars. On a run that holds the anchor's fitted scale, identifiability is read with that estimate's variance propagated, and a constant narrow only at the held value is recorded in `conditional_on`, not counted. The ensemble is drawn inside the parameters' boxes, with every parameter that is held, at a bound, refused, or beyond the linearisation fixed at its estimate and marked unsampled.",
+          "summary": "Full covariance from the Jacobian at the optimum -- the correlation structure design needs, not just error bars. On a run that holds the anchor's fitted scale, identifiability is read with that estimate's variance propagated, and a constant narrow only at the held value is recorded in `conditional_on`, not counted, with its sensitivity to the held value (`held_scale.scale_sensitivity`), which names the combination the data fixes. The ensemble is drawn inside the parameters' boxes, with every parameter that is held, at a bound, refused, or beyond the linearisation fixed at its estimate and marked unsampled.",
           "hashed_choices": [
             "method"
           ]
