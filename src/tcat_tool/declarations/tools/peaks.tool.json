@@ -162,7 +162,7 @@
       "type": "string",
       "default": "auto",
       "hashed": true,
-      "description": "Which gas-phase species to consider as whole rovibrational envelopes rather than as pairs of bands: `auto` (a species is a candidate when a picked anchor sits within 8 cm-1 of one of its P or R branch maxima anywhere in 300-600 K), `none`, or a comma list from the library's species. Position only nominates: the decision is a BIC comparison on sampled frames under the noise model between the template alone, the template plus a band at each candidate anchor, and the bands alone -- so a surface band that happens to sit under a branch maximum keeps its band, and a species with no envelope is not declared. An absorbed anchor leaves the band list for `extensions.gas_species`; every test is recorded in `extensions.gas_absorption_tests`. Hashed: it changes what the spec declares."
+      "description": "Which gas-phase species to consider as whole rovibrational envelopes rather than as pairs of bands: `auto` (a species is a candidate when a picked anchor sits within 8 cm-1 of one of its P or R branch maxima anywhere in 300-600 K), `none`, or a comma list from the library's species. Position only nominates: the decision is a BIC comparison on sampled frames under the noise model between the template alone, the template plus a band at each candidate anchor, and the bands alone, fitted on the wavenumbers the species' envelope can reach and the anchors inside them (recorded as `window_cm1`) -- so a surface band that happens to sit under a branch maximum keeps its band, and a species with no envelope is not declared. An absorbed anchor leaves the band list for `extensions.gas_species`; every test is recorded in `extensions.gas_absorption_tests`. Hashed: it changes what the spec declares."
     },
     {
       "name": "count",
@@ -173,7 +173,7 @@
       ],
       "default": "bic",
       "hashed": true,
-      "description": "How the band COUNT is decided. `bic` (the default since contract 0.10.0) fits the k most salient anchors, k = 1..n, plus any gas templates to 24 frames spread over the run under the absorbance's noise model, and keeps the k that minimises the Bayesian information criterion -- a model comparison rather than a heuristic. `prominence` keeps every anchor the prominence floor admits (the source walkthrough's rule, the default before 0.10.0); on a sparse spectrum it returns every ripple. Hashed: the two can return different lists, and a call that names neither now hashes `bic`."
+      "description": "How the band COUNT is decided. `bic` (the default since contract 0.10.0) fits the k most salient anchors, k = 1, 2, ..., plus any gas templates to 24 frames spread over the run under the absorbance's noise model, and keeps the k that minimises the Bayesian information criterion -- a model comparison rather than a heuristic. The sweep stops once the criterion has risen at a declared number of consecutive k past its best (the implementation's patience, recorded with the table), since candidates enter in saliency order and past the minimum each further band is mostly noise. `prominence` keeps every anchor the prominence floor admits (the source walkthrough's rule, the default before 0.10.0); on a sparse spectrum it returns every ripple. Hashed: the two can return different lists, and a call that names neither now hashes `bic`."
     },
     {
       "name": "segments",

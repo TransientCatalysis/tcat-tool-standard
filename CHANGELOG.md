@@ -160,6 +160,10 @@ contract versions: `tcat-design` 0.3.0, `tcat-fit` 0.2.0, `tcat-kinetics` 0.2.0,
   synthetic data with a shoulder near a fifth of the main band's height and a weak band under
   a tenth, it missed both).
 - **(breaking for a default call)** `count` defaults to `bic` (was `prominence`).
+  The sweep over the count stops once BIC has risen at a declared number of consecutive k
+  past its best (recorded as `extensions.band_count.sweep`), and each gas comparison fits only
+  the wavenumbers that species' envelope can reach (recorded per test as `window_cm1`): on a
+  noisy 27-anchor movie the two together took discovery from about 10 minutes to under 2.
 - **(breaking)** A band far from every neighbour takes the lone-band WIDTH box: the fwhm
   ceiling is `fwhm_ceiling` times min(spacing, the lone-band spacing), recorded as
   `extensions.bounds_rule.width_spacing` and per band as `width_spacing_cm1`. A lone anchor's
