@@ -1,5 +1,7 @@
 # tcat-tool-standard
 
+**tcat** stands for **Traceable Campaigns, Artifacts and Tools** (born from transient catalysis). This is its standard for tools: what a valid tool is.
+
 > ### New here?
 >
 > **Never seen this before?** Start with
