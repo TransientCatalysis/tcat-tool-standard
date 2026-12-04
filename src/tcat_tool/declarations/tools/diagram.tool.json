@@ -1,9 +1,8 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-diagram",
-  "prefix": "diag",
   "summary": "Draw a study -- or one artifact's lineage, or the declared pipeline -- from the records themselves, and audit the drawing against them.",
-  "description": "THE DIAGRAM IS DERIVED, NEVER DRAWN, and its first job is to render a CAMPAIGN: `--campaign campaign.json --store <store>` walks every artifact the study names, unions their lineages into one picture, badges each member with the role the record gives it, and draws the record's pinned tool identities beside it. That is a study made visible from the same records that prove it, which is what a campaign is for (tcat-campaign-standard/CAMPAIGN.md). Two narrower modes exist and are not campaign-specific: `--in <artifact>` draws one artifact's cone back to raw, and `--schema` draws the declared pipeline from the tool declarations alone, with no store.\\n\\nAn instance diagram is generated from an artifact's provenance chain, with every block carrying the full machine-readable record (id, tool, version, git sha, hashed parameters, durability) as draw.io object attributes. That makes the .drawio file a specification rather than an illustration: --check verifies it still matches the store, field by field; --replay reconstructs the exact command sequence it encodes; --execute runs that sequence and verifies every minted artifact id equals the id drawn. Content addressing is what makes the verification exact. A schema diagram, generated from these declarations, shows the generic pipeline the same way.\n\nBoundary and manual artifacts (path-input tools, conforming:false deposits) are replay PREREQUISITES, not steps -- provenance records ids, not the files they came from -- and are verified present by id.\n\nLike tcat-provenance, this tool deliberately does NOT obey the full tool contract: it produces no store artifact. It writes the file you asked for by name. `prefix` is declared for completeness and unused.\n\nA CAMPAIGN diagram (--campaign, from a campaign record) is the zoomed-out view a single artifact's cone cannot give: competing fits visibly sharing their inputs, the designed next experiment hanging off the posterior that proposed it. --check and --replay work on campaign diagrams unchanged, since their blocks are ordinary provenance-backed blocks.",
+  "description": "THE DIAGRAM IS DERIVED, NEVER DRAWN, and its first job is to render a CAMPAIGN: `--campaign campaign.json --store <store>` walks every artifact the study names, unions their lineages into one picture, badges each member with the role the record gives it, and draws the record's pinned tool identities beside it. That is a study made visible from the same records that prove it, which is what a campaign is for (tcat-campaign-standard/CAMPAIGN.md). Two narrower modes exist and are not campaign-specific: `--in <artifact>` draws one artifact's cone back to raw, and `--schema` draws the declared pipeline from the tool declarations alone, with no store.\n\nAn instance diagram is generated from an artifact's provenance chain, with every block carrying the full machine-readable record (id, tool, version, git sha, hashed parameters, durability) as draw.io object attributes. That makes the .drawio file a specification rather than an illustration: --check verifies it still matches the store, field by field; --replay reconstructs the exact command sequence it encodes; --execute runs that sequence and verifies every minted artifact id equals the id drawn. Content addressing is what makes the verification exact. A schema diagram, generated from these declarations, shows the generic pipeline the same way.\n\nBoundary and manual artifacts (path-input tools, conforming:false deposits) are replay PREREQUISITES, not steps -- provenance records ids, not the files they came from -- and are verified present by id.\n\nLike tcat-provenance, this tool deliberately does NOT obey the full tool contract: it produces no store artifact. It writes the file you asked for by name. A non-minting utility (`utility: true`): it has no prefix, no hashed parameter and no dry run.\n\nA CAMPAIGN diagram (--campaign, from a campaign record) is the zoomed-out view a single artifact's cone cannot give: competing fits visibly sharing their inputs, the designed next experiment hanging off the posterior that proposed it. --check and --replay work on campaign diagrams unchanged, since their blocks are ordinary provenance-backed blocks.",
   "inputs": {
     "min": 0,
     "max": 1,
@@ -71,7 +70,7 @@
       "default": null,
       "hashed": false,
       "hashed_exception_reason": "No artifact is committed.",
-      "description": "DECLARED=COMMAND binding for replay (repeatable), e.g. tcat-fit=tcat-fit-coox -- provenance records declared tool names, installed commands are spoke-suffixed."
+      "description": "DECLARED=COMMAND binding for replay (repeatable), e.g. tcat-calibrate=tcat-calibrate-ms -- provenance records declared tool names, and an installed command may be named differently."
     }
   ],
   "agent": {
@@ -80,6 +79,7 @@
     "cost": "instant"
   },
   "status": "conforming",
+  "utility": true,
   "implementations": [
     {
       "spoke": "tcat-tool-standard",
@@ -91,6 +91,5 @@
       "notes": "Hub infrastructure, stdlib-only. Lives here because every institution needs the same picture from it."
     }
   ],
-  "durability_default": "ephemeral",
   "resumable": false
 }

@@ -1,9 +1,9 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-ingest",
   "prefix": "canon",
   "summary": "Convert an instrument-native file into a canonical-layer artifact, validating against the data standard.",
-  "description": "The raw boundary, and the only tool that legitimately takes a path rather than an artifact id -- everything before it is outside the store's world.\n\nEmits RAW QUANTITIES. An MS ingest produces ion currents, not concentrations. A converter that returned concentrations would have folded a calibration into ingestion, and the day someone finds an m/z 44 artifact eighteen months later there would be no calibration id to swap and no way to know which fits went stale. Ion currents in, ion currents out; tcat-calibrate is what changes the quantity.\n\nRefuses to emit when the result does not validate. That refusal matters more than it looks: an invalid canonical artifact sitting under a valid id is worse than no artifact, because every downstream consumer reads it and content addressing insists it is exactly what it claims to be.",
+  "description": "The raw boundary, and the only tool that legitimately takes a path rather than an artifact id -- everything before it is outside the store's world.\n\nEmits RAW QUANTITIES. An MS ingest produces ion currents, not concentrations. A converter that returned concentrations would have folded a calibration into ingestion, and the day someone finds an m/z 44 artifact eighteen months later there would be no calibration id to swap and no way to know which fits went stale. Ion currents in, ion currents out; tcat-calibrate is what changes the quantity.\n\nRefuses to emit when the result does not validate. That refusal matters more than it looks: an invalid canonical artifact sitting under a valid id is worse than no artifact, because every downstream consumer reads it and content addressing insists it is exactly what it claims to be.\n\nThe id covers the manifest's CONTENT. The tool writes the manifest into the artifact as `dataset.json`, so every field of it is output: a change to the protocol, the channels, the provenance or any other field mints a new id, and with it a new id for everything downstream. Two things are left out, each for a stated reason. The free-text `notes` (and a file entry's `notes`) describe the record to a reader and no tool computes from them, so a typo fixed there does not re-mint a campaign; the price is that the artifact carries the notes of the first ingest, and the data spoke's own record is the authority for prose. And a file entry's LOCATION (`path`, `url`, `lfs_oid`, `uri`) says where the bytes are, not what they are -- the checksum says that -- so a file moved from a repository to a host is the same dataset under the same id; the name the file takes inside the artifact follows from the location and is hashed in its place.",
   "inputs": {
     "min": 0,
     "max": 0,
@@ -28,24 +28,30 @@
       "type": "enum",
       "capability": "converters",
       "hashed": true,
-      "description": "Which converter to use. Absent means sniff the file. Hashed because two converters reading the same bytes can disagree, and the artifact should say which one ran."
+      "description": "REQUIRED, passed as --converter; there is no default. One of the registry values this implementation accepts (`ms-csv`, `csv`, `ir-spectra`). Hashed because two converters reading the same bytes can disagree, and because each makes a different check before copying, so the artifact should say which one ran. A default made an ingest that named nothing claim to be a mass-spectrometer export whatever the file was. `--param converter=...` is refused: it would be hashed in place of the flag while the run read the flag."
     },
     {
       "name": "dataset_id",
       "type": "string",
       "hashed": true,
-      "description": "Derived from the manifest rather than passed. Listed because it enters the hash: the manifest's dataset_id and its files' checksums determine the output, while the manifest's own path, mtime, and JSON formatting must not -- or the same file ingested from two working directories yields two ids and the cross-site cache never hits."
+      "description": "Derived from the manifest rather than passed. Contained in `manifest` as well, and kept beside it because it is what a reader of a provenance record looks for first. The manifest's own path, mtime, and JSON formatting must not enter the hash -- or the same file ingested from two working directories yields two ids and the cross-site cache never hits."
     },
     {
       "name": "source_sha256",
       "type": "array",
       "hashed": true,
-      "description": "Checksums of the input files, from the manifest. Also derived, also hashed, same reason."
+      "description": "Checksums of the input files, from the manifest. Also derived, also contained in `manifest`, kept for the same reason."
+    },
+    {
+      "name": "manifest",
+      "type": "object",
+      "hashed": true,
+      "description": "Derived from the manifest rather than passed: the dataset document itself, minus what is deliberately not hashed. A DENY-list, so a field the data standard adds later is hashed by default. Left out at the top level: `notes` only (free-text narrative). Left out of each `files` entry: its location (`path`, `url`, `lfs_oid`, `uri`) and its `notes`; a `filename` key is added in their place, the name the file takes inside the artifact. Everything else -- protocol, channels, provenance, status, sample and batch ids, access status, license, extensions -- enters the id, because the document is written into the artifact and a consumer reads it there. Canonicalised by the shared rule in tcat_data.ids, so key order and whitespace do not matter."
     }
   ],
   "agent": {
     "when_to_use": "First step for any new measurement. Run it once per raw file; the result is immutable and cached.",
-    "when_not_to_use": "Not for data already in the store -- check with --dry-run first, since an unchanged manifest returns the existing id and costs nothing. Not for applying a calibration: that is tcat-calibrate.",
+    "when_not_to_use": "Not for data already in the store -- check with --dry-run first, since an unchanged manifest returns the existing id and costs nothing. An EDITED manifest is a new record: it mints a new id and everything computed from the old one is stale by construction, which is the point; only an edit to the free-text `notes` or to where a file sits leaves the id alone. Not for applying a calibration: that is tcat-calibrate.",
     "cost": "seconds",
     "runs_before": [
       "tcat-calibrate"
@@ -64,7 +70,7 @@
         "command": "tcat-ingest",
         "checked": "2026-09-09"
       },
-      "notes": "Ingests the PSU CO-oxidation MS workbook export: validates the manifest against the standard, verifies the file's sha256 before copying, and commits the canonical CSV with its dataset document. Handles one file per dataset and path-located files only. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Three converters, each a verified copy: validates the manifest against the standard, verifies the file's sha256, makes the converter's own check, and commits the file with its dataset document. `ms-csv` is a checksum-verified copy of one mass-spectrometer export layout (a CSV with a time column per species) and checks nothing beyond the checksum; `csv` checks that the header carries every channel the dataset declares; `ir-spectra` checks a spectral container (one Zarr format-3 group in one ZIP file, the layout tcat-spectra writes) without the Zarr reader -- the ZIP's CRCs, the group and array metadata, that the spectra, their axis and the frame index agree in shape, that every declared channel is an array, and that the declared shape and quantity are the container's; it does not decode the chunk payloads. Every converter copies a file that is already canonical, so a manifest whose `layer` is not `canonical` is refused by field: the document is written into the artifact as it is, and the artifact is declared canonical. Handles one file per dataset. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2). Depends on the tool standard alone: no tcat-* library enters its identity.",
       "stages": [
         {
           "name": "checksum gate",
@@ -72,16 +78,208 @@
           "summary": "Every file's sha256 verified against the manifest before anything is read; a truncated export fails here, loudly."
         },
         {
-          "name": "convert",
+          "name": "converter check",
           "module": "tcat_ingest/cli.py",
-          "summary": "Instrument export to the canonical layer (raw ion counts + chamber pressure), one artifact per run.",
+          "summary": "What the named converter can verify about the file against the dataset document: header columns for `csv`, container structure, shape and quantity for `ir-spectra`. A refusal names the field and nothing is committed.",
           "hashed_choices": [
             "converter"
+          ]
+        },
+        {
+          "name": "commit",
+          "module": "tcat_ingest/cli.py",
+          "summary": "The verified file and its dataset document, one artifact per run, under an id that covers the document's content.",
+          "hashed_choices": [
+            "manifest"
           ]
         }
       ]
     }
   ],
   "durability_default": "durable",
-  "resumable": false
+  "resumable": false,
+  "conformance": {
+    "fixture": {
+      "argv": [
+        "--manifest",
+        "{fixture}/manifests/run.json",
+        "--converter",
+        "csv"
+      ],
+      "files": {
+        ".standard-version": "0.9.0\n",
+        "raw/run.csv": "time_s,m28,m28_sigma,m32,m32_sigma,m44,m44_sigma\n0.0,1,0.1,2,0.1,3,0.1\n0.5,1,0.1,2,0.1,3,0.1\n",
+        "manifests/run.json": {
+          "schema_version": "0.9.0",
+          "maturity": {
+            "rung": "sandbox",
+            "entered_at": "2026-09-01",
+            "notes": "Synthetic. Generated by examples/make_examples.py to exercise the schema end to end, and not a measurement of anything. Nothing downstream should treat it as data."
+          },
+          "dataset_id": "prbs-co-ox-synthetic-001",
+          "batch_id": "synthetic-batch-a",
+          "lineage_id": "synthetic-co-ox-lineage",
+          "layer": "canonical",
+          "status": "ok",
+          "autonomy_level": "A1",
+          "measurement_type": "prbs_kinetics",
+          "sample_id": "SYNTH-CATALYST-001",
+          "instrument": {
+            "model": "Synthetic quadrupole MS on synthetic PRBS reactor",
+            "identifier": "MS-Q1-SYNTH",
+            "site": "gt"
+          },
+          "channels": {
+            "time_s": {
+              "units": "s",
+              "quantity": "time",
+              "uncertainty": {
+                "kind": "constant_sigma",
+                "value": 0.001,
+                "noise_model": {
+                  "family": "calibrated_estimate",
+                  "notes": "Sampling jitter."
+                }
+              }
+            },
+            "m28": {
+              "units": "A",
+              "quantity": "ion_current",
+              "uncertainty": {
+                "kind": "sigma_column",
+                "column": "m28_sigma",
+                "noise_model": {
+                  "family": "gaussian_heteroscedastic",
+                  "notes": "Synthetic: relative detector noise plus a constant floor."
+                }
+              },
+              "mz": 28,
+              "species": "CO"
+            },
+            "m32": {
+              "units": "A",
+              "quantity": "ion_current",
+              "uncertainty": {
+                "kind": "sigma_column",
+                "column": "m32_sigma",
+                "noise_model": {
+                  "family": "gaussian_heteroscedastic",
+                  "notes": "Synthetic: relative detector noise plus a constant floor."
+                }
+              },
+              "mz": 32,
+              "species": "O2"
+            },
+            "m44": {
+              "units": "A",
+              "quantity": "ion_current",
+              "uncertainty": {
+                "kind": "sigma_column",
+                "column": "m44_sigma",
+                "noise_model": {
+                  "family": "gaussian_heteroscedastic",
+                  "notes": "Synthetic: relative detector noise plus a constant floor."
+                }
+              },
+              "mz": 44,
+              "species": "CO2"
+            }
+          },
+          "files": [
+            {
+              "sha256": "26951aa51d0fdaeb423973644abc42de552cd9599455618c2ac779c91a7869b5",
+              "size_bytes": 93,
+              "format": "csv",
+              "path": "raw/run.csv",
+              "rows": 2
+            }
+          ],
+          "protocol": {
+            "protocol": "prbs",
+            "parameters": {
+              "species": "CO",
+              "low_mol_frac": 0.005,
+              "high_mol_frac": 0.02,
+              "waveform": {
+                "form": "lfsr",
+                "register_length": 7,
+                "taps": [
+                  7,
+                  6
+                ],
+                "seed": 1,
+                "bit_period_s": 2.0,
+                "n_bits": 127
+              }
+            },
+            "base_conditions": {
+              "temperature_K": 473.0,
+              "pressure_kPa": 101.3,
+              "total_flow_sccm": 100.0,
+              "carrier": "He",
+              "feed_mol_frac": {
+                "O2": 0.05,
+                "He": 0.93
+              },
+              "catalyst_mass_g": 0.0502,
+              "bed": {
+                "length_mm": 10.0,
+                "diameter_mm": 4.0,
+                "void_fraction": 0.6,
+                "particle_diameter_um": 100.0,
+                "catalyst_density_kg_per_m3": 2000.0,
+                "site_density_umol_per_g": 6.0,
+                "source": "SYNTHETIC, chosen to be plausible for a lab microreactor.",
+                "notes": "Present so the axial reactor model has something to run against in the examples. A real record must state where each number was measured -- for the CO-oxidation campaigns they existed only inside analysis code, which is the gap this block closes."
+              }
+            },
+            "time_base": {
+              "t0": "2026-09-01T14:03:00Z",
+              "dt_s": 0.05,
+              "n_samples": 5080
+            },
+            "notes": "SYNTHETIC. Maximal-length LFSR, one full 127-bit period, declared under the lfsr waveform form: register length, taps, and seed are recorded so the waveform can be regenerated exactly rather than re-measured from the trace. Real legacy runs often cannot do this -- see the recorded and reconstructed forms."
+          },
+          "time_base": {
+            "t0": "2026-09-01T14:03:00Z",
+            "dt_s": 0.05,
+            "n_samples": 5080
+          },
+          "access_status": "public",
+          "license": "CC-BY-4.0",
+          "provenance": {
+            "artifact_id": "canon-prbs-co-ox-synthetic-2026-09-01-8cf5d3",
+            "tool": {
+              "name": "tcat-ingest",
+              "version": "0.1.0",
+              "git_sha": "unknown"
+            },
+            "inputs": [],
+            "parameters": {
+              "converter": "ms-csv",
+              "source": "examples/make_examples.py"
+            },
+            "data_schema_version": "0.9.0",
+            "autonomy_level": "A1",
+            "durability": "durable",
+            "created_at": "2026-09-01T14:20:11Z",
+            "host": "example-generator",
+            "notes": "Generated by examples/make_examples.py, not by a real tool run."
+          },
+          "calibration_ref": "art://cal-msq1-synthetic-2026-09-01-dd9265",
+          "reaction_system": "CO oxidation",
+          "catalyst_family": "synthetic",
+          "funding": [
+            {
+              "funder": "US Department of Energy",
+              "award": "DE-SC0026638",
+              "program": "Genesis Mission"
+            }
+          ],
+          "notes": "A conformance fixture: two rows of invented counts."
+        }
+      },
+      "notes": "A one-file data spoke: the synthetic example dataset record pointing at a two-row CSV of invented values."
+    }
+  }
 }

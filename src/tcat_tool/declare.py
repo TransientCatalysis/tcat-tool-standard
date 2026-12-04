@@ -122,6 +122,15 @@ def hashed_parameters(tool_name: str) -> list[str]:
     return [p["name"] for p in tool(tool_name).get("parameters", []) if p["hashed"]]
 
 
+def parameter_names(tool_name: str) -> frozenset[str]:
+    """Every parameter the hub declaration of ``tool_name`` names, hashed or not.
+
+    What a tool passes as ``Tool(known_parameters=...)`` to refuse a ``--param``
+    key its declaration does not know (see ``CONTRACT.md``, unknown parameters).
+    """
+    return frozenset(p["name"] for p in tool(tool_name).get("parameters", []))
+
+
 # ------------------------------------------------------------- validation
 
 
@@ -191,6 +200,8 @@ def check_all() -> list[str]:
     # illegible, which is the only thing the prefix is for.
     prefixes: dict[str, str] = {}
     for name, doc in tools().items():
+        if is_utility(doc):
+            continue           # a non-minting utility has no prefix to collide
         prefix = doc.get("prefix")
         if prefix in prefixes:
             problems.append(
@@ -217,6 +228,14 @@ def check_all() -> list[str]:
                 )
 
     return problems
+
+
+def is_utility(document: dict[str, Any]) -> bool:
+    """Whether a declaration is a NON-MINTING UTILITY (`utility: true`): a command
+    that reads the contract's records and commits no artifact, so the artifact half
+    of the contract -- an id on stdout, a dry run, hashed parameters, a prefix --
+    does not apply to it."""
+    return document.get("utility") is True
 
 
 def output_kind(tool_name: str) -> str | None:

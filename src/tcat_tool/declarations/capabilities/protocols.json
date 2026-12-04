@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "registry": "protocols",
   "description": "Named perturbation protocols. A candidate or executed experiment is a named protocol plus its parameters -- never a raw time series.\n\nTransient experiments make the design space a function space rather than a vector, since one of the tunable knobs is when transients fire. The saving grace is that the general case is almost never needed: real transient experiments are parameterised, so the parameterisation is the representation. Each protocol declares its own parameter space, enforced by the data standard's protocol schema.",
   "hashed": true,
@@ -9,14 +9,20 @@
       "name": "prbs",
       "description": "Pseudo-random binary sequence modulation of one inlet species. The project's primary transient method.",
       "status": "available",
-      "notes": "The data standard's prbs protocol now takes a waveform in one of three forms -- lfsr (register_length, taps, seed, bit_period_s, n_bits), recorded (the executed switch_times_s), or reconstructed (recovered from an inert tracer, with the reason no better record exists). The third form exists because the first real dataset needed it: PSU's sequence is a randomised-dwell binary train, not an LFSR, and its valve schedule was never logged. A design tool emitting a candidate protocol should emit lfsr or recorded; only ingestion of legacy data should ever produce reconstructed.",
+      "notes": "The data standard's prbs protocol now takes a waveform in one of three forms -- lfsr (register_length, taps, seed, bit_period_s, n_bits), recorded (the executed switch_times_s), or reconstructed (recovered from an inert tracer, with the reason no better record exists). The third form exists because the first real dataset needed it: its sequence is a randomised-dwell binary train, not an LFSR, and its valve schedule was never logged. A design tool emitting a candidate protocol should emit lfsr or recorded; only ingestion of legacy data should ever produce reconstructed.",
       "implementations": [
         {
-          "spoke": "tcat-tool-standard",
-          "install": "pip install tcat-tool-standard",
+          "spoke": "tcat-data-standard",
+          "install": "pip install tcat-data-standard",
           "license": "MIT",
           "status": "conforming",
-          "notes": "Candidate construction and grid enumeration in tcat_tool.sdk.protocols."
+          "notes": "Stored and validated as data by the data standard's protocol schema, which defines this protocol's parameter space."
+        },
+        {
+          "spoke": "tcat-design",
+          "license": "MIT",
+          "status": "conforming",
+          "notes": "Emits candidate protocols in the lfsr waveform form and ranks them."
         }
       ]
     },
@@ -27,10 +33,11 @@
       "notes": "A held-out prediction target for chemical-looping studies.",
       "implementations": [
         {
-          "spoke": "tcat-tool-standard",
-          "install": "pip install tcat-tool-standard",
+          "spoke": "tcat-data-standard",
+          "install": "pip install tcat-data-standard",
           "license": "MIT",
-          "status": "conforming"
+          "status": "conforming",
+          "notes": "Stored and validated as data by the data standard's protocol schema, which defines this protocol's parameter space."
         }
       ]
     },
@@ -40,10 +47,11 @@
       "status": "available",
       "implementations": [
         {
-          "spoke": "tcat-tool-standard",
-          "install": "pip install tcat-tool-standard",
+          "spoke": "tcat-data-standard",
+          "install": "pip install tcat-data-standard",
           "license": "MIT",
-          "status": "conforming"
+          "status": "conforming",
+          "notes": "Stored and validated as data by the data standard's protocol schema, which defines this protocol's parameter space."
         }
       ]
     },
@@ -53,10 +61,11 @@
       "status": "available",
       "implementations": [
         {
-          "spoke": "tcat-tool-standard",
-          "install": "pip install tcat-tool-standard",
+          "spoke": "tcat-data-standard",
+          "install": "pip install tcat-data-standard",
           "license": "MIT",
-          "status": "conforming"
+          "status": "conforming",
+          "notes": "Stored and validated as data by the data standard's protocol schema, which defines this protocol's parameter space."
         }
       ]
     },
@@ -66,10 +75,11 @@
       "status": "available",
       "implementations": [
         {
-          "spoke": "tcat-tool-standard",
-          "install": "pip install tcat-tool-standard",
+          "spoke": "tcat-data-standard",
+          "install": "pip install tcat-data-standard",
           "license": "MIT",
-          "status": "conforming"
+          "status": "conforming",
+          "notes": "Stored and validated as data by the data standard's protocol schema, which defines this protocol's parameter space."
         }
       ]
     },
@@ -79,10 +89,11 @@
       "status": "available",
       "implementations": [
         {
-          "spoke": "tcat-tool-standard",
-          "install": "pip install tcat-tool-standard",
+          "spoke": "tcat-data-standard",
+          "install": "pip install tcat-data-standard",
           "license": "MIT",
-          "status": "conforming"
+          "status": "conforming",
+          "notes": "Stored and validated as data by the data standard's protocol schema, which defines this protocol's parameter space."
         }
       ]
     },
@@ -93,11 +104,11 @@
       "notes": "Data standard schema 0.8.0. The door for other domains: electrochemistry, crystallization, dosing. The registry name is the same for every custom protocol, so what distinguishes two of them in an artifact id is their parameters, which a design tool hashes anyway. A custom protocol that recurs across studies is a candidate for a name of its own.",
       "implementations": [
         {
-          "spoke": "tcat-tool-standard",
-          "install": "pip install tcat-tool-standard",
+          "spoke": "tcat-data-standard",
+          "install": "pip install tcat-data-standard",
           "license": "MIT",
           "status": "conforming",
-          "notes": "Candidate validation and schedule-segment design space in tcat_tool.sdk.protocols."
+          "notes": "Stored and validated as data by the data standard's protocol schema, which defines this protocol's parameter space."
         }
       ]
     }

@@ -237,8 +237,64 @@ def test_sweep_removes_abandoned_writes_but_not_artifacts(store):
     _stage(store, "canon-a-2026-08-20-aaaaaa")
     for _ in range(3):
         store._incoming().mkdir(parents=True)
-    assert store.sweep_incoming() == 3
+    report = store.sweep_incoming(min_age_s=0)
+    assert len(report.removed) == 3
     assert store.exists("canon-a-2026-08-20-aaaaaa")
+
+
+def test_sweep_never_removes_a_live_runs_staging_directory(store):
+    """The reproduced defect: a sweep during a run deleted its scratch, and the
+    run then failed at its commit. A live owner on this host keeps it, at any age."""
+    import time
+
+    with store.staging() as workdir:
+        (workdir / "partial.csv").write_text("x\n", encoding="utf-8")
+        report = store.sweep_incoming(min_age_s=0, now=time.time() + 10 * 365 * 86400)
+        assert workdir.is_dir(), "the live run's scratch survived the sweep"
+        assert report.removed == []
+        assert len(report.skipped) == 1 and "live" in report.skipped[0][1]
+    assert not any((store.root / ".incoming").iterdir()), "the owner record goes with the run"
+
+
+def test_sweep_removes_a_write_whose_owner_process_is_gone(store, monkeypatch):
+    import json
+    import socket
+
+    tmp = store._incoming()
+    tmp.mkdir(parents=True)
+    tmp.with_name(tmp.name + ".owner").write_text(json.dumps(
+        {"pid": 999999, "host": socket.gethostname(), "started": 0}), encoding="utf-8")
+    monkeypatch.setattr("tcat_tool.sdk.store.local._pid_alive", lambda pid: False)
+    report = store.sweep_incoming()
+    assert report.removed == [tmp.name]
+    assert not tmp.with_name(tmp.name + ".owner").exists()
+
+
+def test_sweep_skips_a_young_write_it_cannot_attribute(store):
+    import json
+
+    unowned = store._incoming()
+    unowned.mkdir(parents=True)
+    remote = store._incoming()
+    remote.mkdir(parents=True)
+    remote.with_name(remote.name + ".owner").write_text(json.dumps(
+        {"pid": 1, "host": "another-host.invalid", "started": __import__("time").time()}),
+        encoding="utf-8")
+    report = store.sweep_incoming()
+    assert report.removed == []
+    reasons = dict(report.skipped)
+    assert "no owner record" in reasons[unowned.name]
+    assert "another-host.invalid" in reasons[remote.name]
+
+
+def test_tcat_store_sweep_reports_what_it_skipped(store, capsys):
+    from tcat_tool.tools.store_cli import main
+
+    with store.staging():
+        assert main(["--store", str(store.root), "sweep", "--min-age-hours", "0"]) == 0
+    err = capsys.readouterr().err
+    assert "skipped" in err and "live" in err
+    assert "removed 0" in err
 
 
 def test_store_root_comes_from_the_environment(tmp_path, monkeypatch):

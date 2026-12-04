@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.9.0 -->
+<!-- VERSION: 0.10.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.9.0
+**Contract version:** 0.10.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---
@@ -66,6 +66,8 @@ The id is a hash of inputs, tool version, and parameters, so a tool whose id alr
 
 This only works if §5's atomic-commit guarantee holds. Without it the cache eventually serves a truncated result under an id that looks correct.
 
+**A hit is verified before it is served.** The store finds a hit by the id's prefix, name and short hash; the date segment is unhashed, so the same computation on a later day hits the id first minted. The short hash is 24 bits, so two different computations sharing one is likely across a few thousand artifacts of one tool and name. The hit's provenance (tool name, inputs, parameters, tool version and source digest) is therefore compared with the plan, and a mismatch is refused by name rather than served. A **durable** request never reuses an ephemeral hit or one made by uncommitted code: it recomputes under the hit's id. `--force` likewise recomputes under the hit's id, replacing it, so that later plain calls serve the forced payload.
+
 ---
 
 ## [FIXED] 2. Hashed parameters
@@ -77,7 +79,13 @@ A parameter that changes the output and is *not* hashed makes the cache serve a 
 The exceptions are narrow, and a declaration must state which applies:
 
 1. The parameter genuinely cannot affect the output — a verbosity flag.
-2. Two calls differing only in it are the **same computation**. `--resume-from` is the case: a fit resumed from hour six and one run straight through must land on the same id, or resuming silently forks the result space.
+2. Two calls differing only in it are the **same computation**. A wall-clock ceiling that makes a tool REFUSE rather than truncate is the case (`tcat-design`'s `design_budget_s`): a run either produces the whole result or nothing, so two budgets that both complete produce byte-identical output and must land on the same id. A resume-from-checkpoint pointer is the other classic case.
+
+**A tool refuses, by name, a `--param` key it does not read.** Accepted silently, a typo (`--param solvr=radau`) enters the hash, mints a new id for an unchanged computation, and runs the default it meant to change. The reference SDK implements the refusal as `Tool(known_parameters=...)`: a collection of names, or `"declaration"` for every parameter the tool's hub declaration lists (`tcat_tool.declare.parameter_names`).
+
+**A non-minting utility is declared as one** (`utility: true`). A command that reads the contract's records and commits no artifact -- `tcat-provenance`, `tcat-store`, `tcat-diagram` -- prints what it documents and never an artifact id, so it has no prefix, no durability default and no hashed parameter, and the artifact rules above do not apply to it. What does apply: it answers `--version` and `--help`, it exits non-zero with nothing on stdout when a flag or input is bad, and it never reads stdin unasked. `tcat-conform` checks exactly that.
+
+**A parameter read from a file is hashed by its content, never its path**: the path means something on one machine only, so one file at two paths must mint one id and an edited file must mint another.
 
 The tool's git sha is **recorded in provenance but not hashed**. Hashing it would mean every commit — including a docstring fix — invalidated every cached artifact, which makes the cache useless and pushes people to work around it. The version is the promise; the sha is the audit trail. `dirty` is a permitted value and is what disqualifies an artifact from promotion.
 
@@ -118,7 +126,7 @@ An implementation must write only into its working directory. Writing into the s
 
 Every tool writes a provenance record, in the shape the data hub defines, on every run — including runs in the spiking zone.
 
-Tools **stamp their own** version, git sha, and the data-schema version they validated against. Nothing is manually logged, because manual logging is the first thing to rot, and a record that is sometimes accurate is worse than none since it invites trust it has not earned.
+Tools **stamp their own** version, git sha, and the data-schema version they validated against. The `autonomy_level` (the TRACE-AI scale, A0-A5) is read from `TCAT_AUTONOMY_LEVEL`, which a supervising process sets; unset means A1, a value off the scale is refused, and it is never hashed: the same computation started by a person or an agent is one computation. Nothing is manually logged, because manual logging is the first thing to rot, and a record that is sometimes accurate is worse than none since it invites trust it has not earned.
 
 The record lives inside the artifact directory rather than beside it, so payload and record commit in one atomic rename. An artifact that exists without provenance is not a state this design permits.
 
@@ -155,7 +163,7 @@ So mechanisms are **`model-spec` artifacts**, content-addressed like any other, 
 
 That is the same call the data standard already made for calibrations, for the same reasons: revised independently, depended on by many results, and revision has to be able to say what went stale. If you are about to add a registry name, ask whether the thing is a method everyone shares or an object under study. The second one is an artifact.
 
-`--param model=lh-two-site` becomes part of an artifact's identity. If two spokes independently mint one name for different procedures, two computations collide on a single id and the store serves the wrong bytes with **no error anywhere**.
+`--param model=microkinetic` becomes part of an artifact's identity. If two spokes independently mint one name for different procedures, two computations collide on a single id and the store serves the wrong bytes with **no error anywhere**.
 
 Consequences:
 
@@ -173,6 +181,8 @@ tcat-conform my-tool --as tcat-fit
 ```
 
 The checker runs the command and inspects behaviour: exit codes, what lands on stdout versus stderr, whether two identical calls agree, whether a changed hashed parameter changes the id, whether `--dry-run` writes anything, whether a path is rejected where an id belongs.
+
+**Every** hashed parameter of a probeable type (string, integer, number, boolean, enum) is probed. A probe must either change the id or be refused with a message that names the parameter (an unimplemented value, or a key the tool derives itself); accepting the value and minting the same id fails. A tool that takes a PATH input cannot be given one the checker invents, so its declaration names a fixture under `conformance.fixture`: `argv` appended to every dry run, with `{fixture}` replaced by a directory holding the files, written from inline `files` or supplied by `tcat-conform --fixture-dir`. Without one, its dry-run checks are skipped and the report says so.
 
 **Black-box on purpose.** It never imports the tool, so a Rust, MATLAB, or Julia command is checked exactly like a Python one. The SDK is a convenience, not the contract.
 
@@ -267,8 +277,8 @@ Recommended, not required: put the actual work in a module that imports nothing 
 |---|---|---|
 | Declared tool | `tcat-<verb>` | `tcat-fit` |
 | Artifact prefix | short noun or verb, unique across tools | `fit`, `conc`, `canon` |
-| Spoke command | `<tool>-<spoke>` | `tcat-fit-cqbax` |
-| Capability entry | lowercase, hyphens or underscores | `lh-two-site`, `hold_constant` |
+| Spoke command | `<tool>-<spoke>` | `tcat-fit-circx` |
+| Capability entry | lowercase, hyphens or underscores | `microkinetic`, `hold_constant` |
 
 A spoke command should **not** claim the bare declared name. Two installed spokes would fight over it and which one won would depend on install order. `tcat-conform --as` is how a differently-named command says which declaration it implements.
 
@@ -278,10 +288,10 @@ A spoke command should **not** claim the bare declared name. Two installed spoke
 
 | Question | Who |
 |---|---|
-| Do PACE compute nodes have outbound network access? Decides whether artifacts can be pulled mid-job or must be staged in advance. | GT / PACE |
-| Should MBDoE be re-scoped from implementation to integration against `discopt-doe`? Its license needs declaring either way. | Medford / Kitchin |
-| Is `cqbax` or `cspax` canonical, and will it be public or DOI-archived? | Gusmão |
-| When both are in play, does the optimisation loop live in JAX over `cqbax` gradients, or in Rust with `pounce` driving `cqbax` as a function evaluator? | Medford / Kitchin / Gusmão |
+| Do each site's compute nodes have outbound network access? Decides whether artifacts can be pulled mid-job or must be staged in advance. | Each computing site |
+| Should MBDoE be re-scoped from implementation to integration against `discopt-doe`? Its license needs declaring either way. | Maintainer / discopt author |
+| Will `circx` be public or DOI-archived? | Solver author |
+| When both are in play, does the optimisation loop live in JAX over `circx` gradients, or in Rust with `pounce` driving `circx` as a function evaluator? | Maintainer / tool authors |
 
 That last one is a genuine architectural fork and is worth settling before either `tcat-fit` implementation is written. See [`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md).
 
@@ -291,10 +301,11 @@ That last one is a genuine architectural fork and is worth settling before eithe
 
 | Version | Date | Change |
 |---|---|---|
+| 0.10.0 | 2026-11-12 | **Breaking; every change since 0.9.0, folded into one version (PI, 2026-11-11/12).** Rules: an unread `--param` key is refused by name (every minting tool); a parameter read from a file is hashed by content; `utility: true` marks a non-minting utility (`tcat-provenance`, `tcat-store`, `tcat-diagram`: no prefix, no hashed parameter, conform checks only what applies); `conformance.fixture` and an implementation's `defaults` (`tcat-ingest`, `tcat-spec`, `tcat-report` carry fixtures). `tcat-design`: `bounds` is a content-hashed rig table with no default (the two built-in names refused), `dt` removed (the fit's forward model is used), identifiable combinations instead of pins. `tcat-fit`: `seed`, `resume_from` removed; `scale` added; `channels`, `dt`, `multistart`, `max_nfev`, `element_s`, `ncp`, `window_s`, `nlp_backend` declared; one gated start rule; a bed spec with no `outlet` gets `convective`; `linear-cn-damped`, `qss-gas-damped` refused (names reserved); per-run `observed_species`, `scale_policy`, `starts`. `tcat-ingest`: `--converter` required, `ir-spectra` accepted, `manifest` hashed. `tcat-calibrate`: IR default baseline `joint-spline`; MS `interpolation` read (`hold_constant`, one entry). `tcat-peaks`: `prominence_reference` added; `count` defaults to `bic`; a far band takes the lone-band width box. `tcat-profile`: `restarts` removed. `tcat-report`: `publication` hashed. `tcat-spec`: `extensions` hashed. Registries: `profile_likelihood` prototype; `hold_constant` prototype, `linear` declared; `kvaerno3-diffrax-rtol1e-3`, `collocation-simultaneous` prototype. Every tool's artifact ids change. Full list: CHANGELOG.md. |
 | 0.9.0 | 2026-10-17 | **Additive.** `solvers` gains `sdirk2-gated-20x40`: `sdirk2-damped-20x40` with each Newton phase stopped at convergence (exits at 1e-10 projected and 1e-14 polish, constants of the name; caps and retake rule unchanged). A new accepted value of `tcat-fit`'s hashed `solver`; the default is unchanged, so nothing minted under 0.8.0 changes identity. Decided by the PI 2026-10-17. |
 | 0.8.0 | 2026-10-12 | **Additive.** `tcat-fit` gains an optional `parent_seed` input: a `tcat-reduce` artifact whose rung stopped `parent-not-optimal` carries `parent-seed.json` (the parent pushed to the edge of its box along the limit, in the shape of a fit report's anchor, with `seed_of` naming the specification it seeds), and the fit starts there, so the parent refit's provenance cites the rung that found the point. `tcat-reduce`'s output declares the document. No hashed parameter changes; nothing minted under 0.7.0 changes identity. Decided by the PI 2026-10-12 (tcat-campaign-coox#28, route 1 of #37); the bump awaits approval. |
 | 0.7.0 | 2026-10-12 | **Additive.** What an id PROMISES is now declared: `output.determinism` (`deterministic`, the default, or `stochastic`) on every tool, recorded in provenance with the payload's `content_sha256`; a store refuses a deterministic id arriving with different bytes and keeps a stochastic one's realizations side by side (`LocalStore.put`). Provenance records `arch` and `tool.package_digest` and no longer records `host` (data standard schema 0.9.0; a VPN hostname had reached a synced record, and the tool's own digest is what the fingerprint index can trace). `git_sha: unknown` mints ephemeral, as `dirty` does. `tcat-fit` gains the hashed `jitter_probe` (k extra descents from the optimum; a change in rank, active bounds or a verdict marks the run stochastic; 0 by default, so nothing minted under 0.6.0 changes identity). `converters` gains `csv`, a pass-through implemented by `tcat-ingest`. The CPU architecture never enters an id, by PI rule: a cache keyed on the machine is a cache for one person. Decided by the PI 2026-10-11 (#16, #17, #18, #22); the bump awaits approval. |
-| 0.6.0 | 2026-10-09 | **Additive.** `protocols` gains `custom` (data standard schema 0.8.0: a perturbation no named protocol describes; its design space is each driven input's programmed schedule). `tcat-design` declares what it hashes: `bounds` (new accepted value `rioux-2026-10-08`), `seed`, `dt` and the new `rig_temperature_k`; `design_budget_s` is declared unhashed. Nothing minted under 0.5.0 changes identity. Approved by the PI 2026-10-08/09. |
+| 0.6.0 | 2026-10-09 | **Additive.** `protocols` gains `custom` (data standard schema 0.8.0: a perturbation no named protocol describes; its design space is each driven input's programmed schedule). `tcat-design` declares what it hashes: `bounds` (new accepted value `rioux-2026-10-08`, a rig envelope as its operators described it), `seed`, `dt` and the new `rig_temperature_k`; `design_budget_s` is declared unhashed. Nothing minted under 0.5.0 changes identity. Approved by the PI 2026-10-08/09. |
 | 0.5.0 | 2026-10-04 | **Additive.** `sensor-models` gains `ms-relative-closure` (an internal-standard MS chain for runs that log no analyser pressure), implemented by `tcat-calibrate-ms`. Approved by the PI 2026-10-04. |
 | 0.4.0 | 2026-09-30 | **Additive.** `solvers` gains `sdirk2-damped-20x40` (the gradientless default; `backward-euler-damped-20x20` stays by name) and `kvaerno3-diffrax-rtol1e-3`; `tcat-fit` gains the hashed `start_time`/`end_time` (a scored window on the record's clock); `reduction-methods` gains `limit-ladder`, implemented by `tcat-reduce`. An input role may be a `seed` (an initial guess: recorded, not audited against a lockfile); `tcat-fit`'s anchor is one. Nothing minted under 0.3.0 changes identity. Approved by the PI 2026-09-30. |
 | 0.3.0 | 2026-09-22 | **Additive.** The IR chain: `tcat-calibrate` gains an optional input role and eleven hashed parameters (canonicalised away where they do not apply, so an MS calibration hashes as under 0.2.0); `tcat-peaks` is declared. |

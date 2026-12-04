@@ -213,7 +213,7 @@ def test_replay_reconstructs_the_exact_commands(diamond):
     store, fit, cal, concs = diamond
     nodes = diagram.collect(chain(store, fit))
     prerequisites, commands = diagram.plan_replay(
-        nodes, command_map={"tcat-fit": "tcat-fit-coox"}, store_arg="/s")
+        nodes, command_map={"tcat-fit": "tcat-fit-local"}, store_arg="/s")
 
     assert cal in prerequisites, "a manual deposit cannot be replayed"
     assert all(aid.startswith(("cal-", "canon-")) for aid in prerequisites), (
@@ -222,7 +222,7 @@ def test_replay_reconstructs_the_exact_commands(diamond):
 
     by_id = dict(commands)
     fit_argv = by_id[fit]
-    assert fit_argv[0] == "tcat-fit-coox", "--map must bind the installed command"
+    assert fit_argv[0] == "tcat-fit-local", "--map must bind the installed command"
     assert fit_argv[1:1 + 2 * len(concs)] == [
         arg for c in concs for arg in ("--in", c)], "input order is hashed"
     assert "--param" in fit_argv and "rtol=1e-08" in fit_argv
@@ -490,19 +490,19 @@ def test_the_spoke_rides_on_every_block(store, tmp_path):
         record = prov.build_record(tool_version="0.0.0",
             artifact_id=aid, tool_name="tcat-calibrate", inputs=[],
             parameters={}, durability="durable", site=store.site,
-            spoke="tcat-campaign-coox")
+            spoke="tcat-campaign-example")
         prov.write_record(record, work)
         store.put(work, aid, durability="durable")
 
     nodes = diagram.collect(chain(store, aid))
-    assert nodes[aid].tool["spoke"] == "tcat-campaign-coox"
+    assert nodes[aid].tool["spoke"] == "tcat-campaign-example"
     xml = diagram.render_instance_drawio(nodes, aid)
-    assert 'spoke="tcat-campaign-coox"' in xml
-    assert "@ tcat-campaign-coox" in xml
+    assert 'spoke="tcat-campaign-example"' in xml
+    assert "@ tcat-campaign-example" in xml
     path = tmp_path / "run.drawio"
     path.write_text(xml, encoding="utf-8")
     assert diagram.check(path, store) == []
-    doctored = xml.replace('spoke="tcat-campaign-coox"', 'spoke="somewhere-else"')
+    doctored = xml.replace('spoke="tcat-campaign-example"', 'spoke="somewhere-else"')
     path.write_text(doctored, encoding="utf-8")
     assert any("spoke" in p for p in diagram.check(path, store))
 
@@ -696,7 +696,7 @@ def test_a_campaign_diagram_renders_its_lockfile_and_check_enforces_it(diamond, 
     aid, identity = _commit_identified(store, "fit", "locked", inputs=concs, parameters=FIT_PARAMS)
     by_name = [{"name": "tcat-calibrate", "kind": "tool"}, {"name": "tcat-ingest", "kind": "tool"}]
     good = [{"name": "tcat-fit", "kind": "tool", "version": __version__, "digest": DIGEST[:8]},
-            "tcat-data-psu-coox", *by_name]
+            "tcat-data-example", *by_name]
     path = tmp_path / "c.drawio"
     path.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], good), store), encoding="utf-8")
     _, _, meta = diagram.parse_drawio(path)
@@ -719,7 +719,7 @@ def test_a_campaign_diagram_renders_its_lockfile_and_check_enforces_it(diamond, 
     assert any("not pinned" in p for p in diagram.check(path3, store))
     # ...and no violation at all when the record predates lockfiles.
     path4 = tmp_path / "nopins.drawio"
-    path4.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], ["tcat-campaign-coox"]), store),
+    path4.write_text(diagram.render_campaign_drawio(_campaign(store, [aid], ["tcat-campaign-example"]), store),
                      encoding="utf-8")
     assert diagram.check(path4, store) == []
 
@@ -751,7 +751,7 @@ def _fake_tool(tmp_path, version_line, minted, passthrough=()):
 def test_replay_tells_a_changed_identity_from_a_hash_completeness_hole(diamond, tmp_path, capsys):
     """Same command, two installed identities. Under DIFFERENT code a moved hash
     is identity working and is rebased, not failed. Under the SAME code a
-    moved hash means something the tool reads is not hashed -- fragile 2 --
+    moved hash means something the tool reads is not hashed
     and that is a failure the replay must name as such."""
     from tcat_tool.version import __version__
     store, _fit, _cal, concs = diamond

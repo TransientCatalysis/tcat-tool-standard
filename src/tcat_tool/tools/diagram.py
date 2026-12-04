@@ -2,7 +2,7 @@
 
     tcat-diagram --in fit-campaign-2026-08-26-a8da17 --store /tmp/coox -o run.drawio
     tcat-diagram --check run.drawio --store /tmp/coox
-    tcat-diagram --replay run.drawio --map tcat-fit=tcat-fit-coox
+    tcat-diagram --replay run.drawio --map tcat-calibrate=tcat-calibrate-ms
     tcat-diagram --schema -o pipeline.drawio
 
 THE DIAGRAM IS DERIVED, NEVER DRAWN. Every block and edge comes from the
@@ -65,6 +65,7 @@ from typing import Any
 from tcat_data.ids import parse_artifact_id
 
 from .. import declare
+from ..sdk.identity import command_identity as _command_identity
 from ..sdk.provenance import chain, utc_now
 from ..sdk.store import LocalStore
 from ..version import __version__
@@ -1019,10 +1020,6 @@ def _identity(artifact_id: str) -> tuple[str, str, str]:
     return parsed.tool, parsed.name, parsed.short_hash
 
 
-# Moved to `tcat_tool.sdk.identity` (0.6.1): three callers want "ask a command
-# what it is", and the diagram tool was only the first. Re-exported so the
-# campaign standard's older import keeps working.
-from ..sdk.identity import command_identity  # noqa: E402
 
 def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]]],
                    store: LocalStore, nodes: dict[str, Node] | None = None) -> list[str]:
@@ -1035,7 +1032,7 @@ def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]
     hash moving is identity doing its job, reported and rebased, never a
     failure) or the code is the SAME and the hash still moved (something the
     tool reads is not hashed, or it is nondeterministic -- the worst failure
-    the contract knows, CLAUDE.md fragile 2, and the one this replay exists to
+    the contract knows, and the one this replay exists to
     catch).
     """
     problems = [f"prerequisite {aid} is not in the store at {store.root}"
@@ -1052,7 +1049,7 @@ def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]
                 continue
             cmd = argv[0]
             if cmd not in probed:
-                probed[cmd] = command_identity(cmd)
+                probed[cmd] = _command_identity(cmd)
             live = probed[cmd]
             if live and live != drawn:
                 changed_code.add(aid)
@@ -1105,7 +1102,7 @@ def execute_replay(prerequisites: list[str], commands: list[tuple[str, list[str]
                 f"{expected}" + (
                     " -- under the SAME code identity, so the id moved without the "
                     "code moving: something the tool reads is not hashed, or the "
-                    "tool is nondeterministic (fragile 2)"
+                    "tool is nondeterministic"
                     if nodes and "+" in _hashed_tool_version(nodes.get(expected, Node("")).tool)
                     else " -- the diagram no longer describes this pipeline"))
             break
@@ -1128,7 +1125,7 @@ def main(argv: list[str] | None = None) -> int:
             "Examples:\n"
             "  tcat-diagram --in fit-x-2026-09-01-abc123 -o run.drawio\n"
             "  tcat-diagram --check run.drawio\n"
-            "  tcat-diagram --replay run.drawio --map tcat-fit=tcat-fit-coox\n"
+            "  tcat-diagram --replay run.drawio --map tcat-calibrate=tcat-calibrate-ms\n"
             "  tcat-diagram --schema -o pipeline.drawio\n"
         ),
     )
@@ -1150,7 +1147,7 @@ def main(argv: list[str] | None = None) -> int:
                         "minted id equals the id drawn")
     p.add_argument("--map", action="append", default=[], metavar="DECLARED=CMD",
                    help="bind a declared tool name to an installed command, "
-                        "e.g. tcat-fit=tcat-fit-coox (repeatable)")
+                        "e.g. tcat-calibrate=tcat-calibrate-ms (repeatable)")
     p.add_argument("-o", "--out", metavar="FILE",
                    help="output path (default: stdout)")
     p.add_argument("--format", default="drawio", choices=["drawio", "svg"],
@@ -1174,7 +1171,7 @@ def main(argv: list[str] | None = None) -> int:
         declared_name, _, cmd = item.partition("=")
         # A command name, never a path. The documented use is pointing a
         # declared tool at a differently-named implementation
-        # (`--map tcat-fit=tcat-fit-coox`), and the replay runs whatever this
+        # (`--map tcat-calibrate=tcat-calibrate-ms`), and the replay runs whatever this
         # says -- so `--map tcat-calibrate=/bin/rm` was equally accepted. A
         # bare name still has to be found on PATH, which is the same trust
         # boundary every other command here sits behind.

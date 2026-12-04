@@ -20,8 +20,8 @@ from ..version import __version__
 def today_utc() -> date:
     """UTC date for the id's date segment.
 
-    UTC rather than local, so an id computed at Penn State at 8pm and one
-    computed at Georgia Tech at 9pm on the same run do not disagree about which
+    UTC rather than local, so an id computed at one institution at 8pm and one
+    computed at another at 9pm on the same run do not disagree about which
     day it is.
     """
     return datetime.now(timezone.utc).date()
@@ -68,3 +68,17 @@ def short_name_from(inputs: Sequence[str], fallback: str = "run") -> str:
         except ValueError:
             continue
     return fallback
+
+
+def short_name(text: str) -> str:
+    """A name segment for an artifact id: lowercase, hyphenated, no run of dashes.
+
+    The id grammar allows ``[a-z0-9]`` separated by single hyphens. Names usually
+    come from document ids (a dataset, a spec, a publication) that satisfy it
+    already; they are normalised anyway so an id is never rejected for a
+    character nobody chose deliberately. Cosmetic: the name segment is not
+    hashed. One public definition, so a tool does not import a library it does
+    not otherwise use just to borrow this, and so every tool names alike.
+    """
+    cleaned = "".join(ch if ch.isalnum() else "-" for ch in text.lower())
+    return "-".join(part for part in cleaned.split("-") if part) or "artifact"

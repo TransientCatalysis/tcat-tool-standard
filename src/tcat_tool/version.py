@@ -36,7 +36,11 @@ from pathlib import Path
 #                     identity asks about the tool's and its libraries' PACKAGE
 #                     directories -- uncommitted code makes an artifact ephemeral;
 #                     a modified notebook or README elsewhere in the repo does not.
-__version__ = "0.6.1"
+# 0.7.0 (2026-11-12): cache hits verified against the plan; --force and durable
+#                     requests recompute under the hit's id; owner records keep a
+#                     sweep off live runs; untracked modules count as dirty; wheels
+#                     carry a build record; dead SDK modules and StagedStore removed.
+__version__ = "0.7.0"
 
 
 @functools.lru_cache(maxsize=None)
@@ -49,8 +53,9 @@ def git_sha(repo: str | Path | None = None, paths: tuple[str, ...] = ()) -> str:
     which could not see the spoke at all. Cached per (repository, paths).
 
     ``paths`` narrows what counts as dirty. The sha is recorded so the CODE behind
-    a result can be recovered, so uncommitted code under the tool's package makes
-    the record ``dirty`` -- and a modified notebook, README or fixture elsewhere in
+    a result can be recovered, so uncommitted code under the tool's package --
+    a modified tracked file, or an untracked ``*.py`` file -- makes the record
+    ``dirty`` -- and a modified notebook, README or fixture elsewhere in
     the repository does not: it changes nothing the sha is there to recover. The
     first version counted the whole tree, and a notebook builder that wrote its own
     tracked exhibit then refused to build the next one.
@@ -82,9 +87,35 @@ def git_sha(repo: str | Path | None = None, paths: tuple[str, ...] = ()) -> str:
 
     sha = _git("rev-parse", "--short=7", "HEAD")
     if not sha:
-        return "unknown"
+        # Not a checkout: a wheel. Its build record, when the build wrote one,
+        # says which commit it was built from and whether that was clean.
+        from .sdk.identity import build_record
 
-    status = _git("status", "--porcelain", "--untracked-files=no", "--", *paths)
-    if status:
+        record = build_record(root) if root.is_dir() else None
+        if record is None:
+            return "unknown"
+        return "dirty" if record["dirty"] else record["commit"][:7]
+
+    status = _git("status", "--porcelain", "--untracked-files=all", "--", *paths)
+    if status is None:
+        return "unknown"
+    if any(is_dirty_status_line(line) for line in status.splitlines()):
         return "dirty"
     return sha
+
+
+def is_dirty_status_line(line: str) -> bool:
+    """Whether one ``git status --porcelain`` line makes the code unrecoverable.
+
+    Any change to a tracked file does. An UNTRACKED file does only when it is
+    Python source: a new module that the package imports is code the commit does
+    not contain, and it ran (a new ``helpers.py`` minted durable artifacts while
+    untracked status was not consulted at all). An untracked notebook, data file
+    or log changes nothing the sha is there to recover. Ignored files never
+    appear in the output, so ``__pycache__`` is not a concern.
+    """
+    if not line.strip():
+        return False
+    if line.startswith("??"):
+        return line[3:].strip().strip('"').endswith(".py")
+    return True

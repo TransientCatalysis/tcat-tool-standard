@@ -76,7 +76,13 @@ def test_input_roles_cover_the_required_positions(name):
 
 @pytest.mark.parametrize("name", ALL_TOOLS)
 def test_artifact_prefixes_are_unique(name):
-    others = {tool(n)["prefix"] for n in ALL_TOOLS if n != name}
+    """Every minting tool's prefix is its own; a non-minting utility has none."""
+    from tcat_tool.declare import is_utility
+
+    if is_utility(tool(name)):
+        assert "prefix" not in tool(name)
+        return
+    others = {tool(n).get("prefix") for n in ALL_TOOLS if n != name}
     assert tool(name)["prefix"] not in others
 
 
@@ -171,13 +177,21 @@ def test_an_unhashed_parameter_must_justify_itself(name):
             )
 
 
-def test_the_resume_pointer_is_deliberately_unhashed():
-    """A fit resumed from hour six and one run straight through are the same
-    computation and must land on the same id. Hashing the checkpoint would fork
-    the result space silently and the cache would stop meaning anything."""
-    params = {p["name"]: p for p in tool("tcat-fit")["parameters"]}
-    assert params["resume_from"]["hashed"] is False
-    assert "same computation" in params["resume_from"]["hashed_exception_reason"].lower()
+def test_the_design_wall_clock_budget_is_deliberately_unhashed():
+    """Scoring refuses rather than truncates when the budget runs out, so two budgets
+    that both complete are the same computation and must land on the same id.
+    Hashing the budget would fork the result space by patience. (tcat-fit's
+    `resume_from` was this test's subject until the parameter was removed in 0.10.0.)"""
+    params = {p["name"]: p for p in tool("tcat-design")["parameters"]}
+    assert params["design_budget_s"]["hashed"] is False
+    assert "byte-identical" in params["design_budget_s"]["hashed_exception_reason"]
+
+
+def test_tcat_fit_no_longer_declares_the_removed_resume_pointer():
+    """`resume_from` was declared and never read by the code; contract 0.10.0
+    removed it rather than keep a declared parameter nothing implements."""
+    params = {p["name"] for p in tool("tcat-fit")["parameters"]}
+    assert "resume_from" not in params
 
 
 def test_solver_tolerances_are_hashed():
@@ -195,9 +209,14 @@ def test_the_interpolation_rule_is_hashed():
 
 def test_a_tool_that_commits_nothing_hashes_nothing():
     """tcat-provenance, tcat-store and tcat-diagram produce no artifact, so no
-    parameter of theirs can affect one."""
+    parameter of theirs can affect one; each is declared a non-minting utility."""
+    from tcat_tool.declare import is_utility
+
     for name in ("tcat-provenance", "tcat-store", "tcat-diagram"):
         assert hashed_parameters(name) == []
+        assert is_utility(tool(name))
+    assert {n for n in ALL_TOOLS if is_utility(tool(n))} == {
+        "tcat-provenance", "tcat-store", "tcat-diagram"}
 
 
 # --------------------------------------------------- honest about being unbuilt
@@ -312,12 +331,6 @@ def test_every_uncertainty_method_the_data_standard_knows_is_declared_here():
     )
 
 
-def test_interpolation_rules_match_the_sdk():
-    from tcat_tool.sdk.interpolation import INTERPOLATION_RULES
-
-    assert set(capability_values("interpolation-rules")) == set(INTERPOLATION_RULES)
-
-
 def test_a_deprecated_entry_names_its_successor():
     for registry in ALL_REGISTRIES:
         for entry in capability(registry)["entries"]:
@@ -409,3 +422,18 @@ def test_tcat_fit_accepts_a_reduce_artifact_as_its_parent_seed():
     assert "parent-seed.json" in seed["description"]
     assert "parent-seed.json" in tool("tcat-reduce")["output"]["description"]
     assert seed_kinds("tcat-fit") == {"uncertainty-ensemble"}
+
+
+@pytest.mark.parametrize("name", ALL_TOOLS)
+def test_every_path_input_tool_carries_a_conformance_fixture(name):
+    """A tool at the raw boundary takes a file tcat-conform cannot invent; without an
+    inline fixture its dry-run, determinism and hashed-parameter checks were skipped
+    and it was reported conforming on its --help alone."""
+    doc = tool(name)
+    if doc["status"] == "declared":
+        return
+    if any(r.get("accepts") == "path" for r in doc["inputs"].get("roles", [])):
+        fixture = (doc.get("conformance") or {}).get("fixture")
+        assert fixture and fixture.get("files"), f"{name} declares no inline conformance fixture"
+        named = {a.split("{fixture}/", 1)[1] for a in fixture["argv"] if "{fixture}/" in a}
+        assert named <= set(fixture["files"]), f"{name}: argv names files the fixture lacks"

@@ -21,5 +21,5 @@ PER THE PROJECT DMSP
 
 THIRD-PARTY NOTE
   Affiliated back-end packages carry their own licenses and are NOT bundled here.
-  See AFFILIATED-TOOLS.md: pounce and discopt are EPL-2.0, cqbax is MIT, and
+  See AFFILIATED-TOOLS.md: pounce and discopt are EPL-2.0, circx is MIT, and
   discopt-doe currently declares none. None of them is a dependency in 0.1.0.

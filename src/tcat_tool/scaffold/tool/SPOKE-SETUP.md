@@ -17,8 +17,8 @@ Twenty minutes if you are conforming a tool. Two minutes if you are starting a s
 Anything. A spoke is discoverable through its hub declaration, not its name, and nothing joins on it.
 
 ```
-tcat-fit-cqbax          a wrapper around a specific back-end
-psu-prbs-analysis       a lab's analysis code
+tcat-fit-circx          a wrapper around a specific back-end
+prbs-analysis           a lab's analysis code
 jsmith-sindy            a student's work
 odh-mechanism-tools     a sub-project
 ```
@@ -49,7 +49,7 @@ The one mistake that matters.
 
 The hub's declaration lists which parameters are hashed and, for any exception, why. Match it. If you add a flag the declaration does not have, add it there too — in the same PR, so the two cannot drift.
 
-The legitimate exceptions are narrow: a parameter that genuinely cannot affect the output (verbosity), or one where two calls differing only in it are the *same computation* (`--resume-from`).
+The legitimate exceptions are narrow: a parameter that genuinely cannot affect the output (verbosity), or one where two calls differing only in it are the *same computation* (a resume-from-checkpoint pointer, or a wall-clock ceiling that refuses rather than truncates).
 
 ## 6. Check conformance
 
@@ -64,7 +64,7 @@ Read the failures; each says what breaks if the rule is not obeyed, not just tha
 
 ## 7. Turn on CI
 
-`.github/workflows/conform.yml` runs `tcat-conform` on every push. Make it a **required status check**, or "conforms to the contract" is a claim rather than a fact. The `TransientCatalysis` org is on the **Team plan**, so this works on private repositories.
+`.github/workflows/conform.yml` runs `tcat-conform` on every push. Make it a **required status check**, or "conforms to the contract" is a claim rather than a fact.
 
 ## 8. Declare yourself in the hub
 
@@ -89,7 +89,7 @@ Two spokes implementing the same tool is fine. The tool version is hashed, so th
 
 Model names, criterion names, interpolation rules, converter names — anything whose **value gets hashed into an artifact id** — belong to the hub, in `declarations/capabilities/`.
 
-Not bureaucracy. `--param model=lh-two-site` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
+Not bureaucracy. `--param model=microkinetic` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
 
 Add the entry with `status: declared` and a `blocked_on` line while you build, then flip it to `available`.
 

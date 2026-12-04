@@ -38,7 +38,7 @@ def loaded_packages() -> dict[str, str]:
 
     Recorded, never hashed. A tool's identity is a digest of its own source and the
     tcat-* libraries it declares, so a jax or scipy release can change a number
-    under an unchanged artifact id (fragile 2's failure, from outside the tree):
+    under an unchanged artifact id (the unhashed-input failure, from outside the tree):
     CI and a fresh install take the newest release, because nothing caps the
     floors. Hashing these versions would instead re-mint every artifact on every
     upgrade and break the cross-institution id match (two sites a patch release
@@ -107,8 +107,8 @@ def build_record(
             # A record written without a tool (a hand-seeded deposit) records the
             # sha of the SDK that wrote it, scoped to the SDK's own package: the
             # whole-tree default made a notebook builder's uncommitted file mark a
-            # seeded calibration `dirty` (tutorial 1, 2026-09-09) -- fragile 48c's
-            # wrong granularity, in the default itself.
+            # seeded calibration `dirty` (tutorial 1, 2026-09-09) -- the wrong
+            # granularity, in the default itself.
             "git_sha": git_sha_value if git_sha_value is not None else git_sha(
                 paths=(str(Path(__file__).resolve().parents[1]),)),
         },
@@ -218,3 +218,27 @@ def chain(store, artifact_id: str, *, _seen: set[str] | None = None) -> dict[str
         "created_at": record.get("created_at"),
         "inputs": [chain(store, dep, _seen=seen) for dep in record.get("inputs", [])],
     }
+
+
+def _flatten_chain(node: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    out = [node]
+    for child in node.get("inputs") or []:
+        out.extend(_flatten_chain(child))
+    return out
+
+
+def reverse_dependents(store, target: str) -> list[str]:
+    """Every artifact in ``store`` whose provenance chain includes ``target``.
+
+    The staleness query: what goes stale if ``target`` is revised. Answering it
+    walks the whole store, which is fine at this scale and is what the shared
+    index exists to make cheap later. ``store`` needs ``iter_ids`` beside the
+    four-method interface, as ``LocalStore`` provides.
+    """
+    stale = []
+    for aid in store.iter_ids():
+        if aid == target:
+            continue
+        if any(node["artifact_id"] == target for node in _flatten_chain(chain(store, aid))):
+            stale.append(aid)
+    return sorted(stale)

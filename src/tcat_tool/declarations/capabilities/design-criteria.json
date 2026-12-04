@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "registry": "design-criteria",
   "description": "Design criteria, as plug-ins. The design tool consumes an uncertainty ensemble plus a candidate space; the criterion is a named argument recorded in provenance. So swapping D-optimal for expected information gain is a new artifact rather than a code change, and designs from different criteria are comparable against the same posterior -- which is what makes it possible to find out which criterion is worth using rather than defending whichever one got implemented first.",
   "hashed": true,
@@ -12,21 +12,21 @@
       "needs_sampled_posterior": false,
       "implementations": [
         {
-          "spoke": "tcat-campaign-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
+          "spoke": "tcat-design",
+          "repository": "https://github.com/TransientCatalysis/tcat-design",
           "license": "MIT",
           "status": "conforming",
-          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
+          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the FIT'S own forward model (its solver, time step and observed species, read from its provenance and report). One posterior block per fitted temperature, read from the fit: its free set, with pinned, guard-refused and zero-variance parameters held and reported with the reason; two constants that are one degree of freedom (a two-constant flat direction, or |r| >= 0.95) are designed on as their identifiable combination, e.g. log10(k1/k_1), never by pinning one. The prior is the fit covariance on its determined subspace plus each parameter's box (the scale box the fit recorded). Candidates come from the rig table the campaign supplies (hashed by content), only at the fitted temperatures inside its temperature box, each scored against its own temperature's block; ranked by the criterion's own gain per dimension."
         }
       ],
-      "notes": "Minimize det(V). THE EMPIRICALLY VALIDATED DEFAULT: Yonge et al. compared predicted-vs-actual information for D, E, and A on TAP data and found the correlation strongest for D, focusing on it thereafter. Two lessons from that paper to build in rather than rediscover: (1) uncertainty reduction SATURATES -- after two designed experiments the all-parameter criterion starts favouring already-well-determined parameters, and some designed experiments then INCREASE uncertainty; the fix is ds-optimal (see that entry). (2) The validation protocol is predicted-vs-actual: plot the predicted determinant against the realized one after refitting on the new data, before trusting the criterion on anything real. Use slogdet, never det: the first real fit's information matrix is near-singular by seven-plus decades."
+      "notes": "Minimize det(V). THE EMPIRICALLY VALIDATED DEFAULT: Yonge et al. compared predicted-vs-actual information for D, E, and A on TAP data and found the correlation strongest for D, focusing on it thereafter. Two lessons from that paper to build in rather than rediscover: (1) uncertainty reduction SATURATES -- after two designed experiments the all-parameter criterion starts favouring already-well-determined parameters, and some designed experiments then INCREASE uncertainty; the fix is ds-optimal (see that entry). (2) The validation protocol is predicted-vs-actual: plot the predicted determinant against the realized one after refitting on the new data, before trusting the criterion on anything real. Use slogdet, never det: the first real fit's information matrix is near-singular by many decades."
     },
     {
       "name": "a-optimal",
       "description": "Minimise the trace of the covariance -- shrink average parameter variance. Differs from D-optimal when parameters are strongly correlated, which for kinetic parameters is the normal case rather than the exception.",
       "status": "declared",
       "needs_sampled_posterior": false,
-      "blocked_on": "nothing but a line of code: d-optimal and e-optimal are implemented in tcat-campaign-coox and A-optimality is the trace of the same posterior covariance. Left declared because nothing has asked for it, and an unused criterion is a criterion nobody has validated.",
+      "blocked_on": "nothing but a line of code: d-optimal and e-optimal are implemented in tcat-design and A-optimality is the trace of the same posterior covariance. Left declared because nothing has asked for it, and an unused criterion is a criterion nobody has validated.",
       "implementations": [
         {
           "spoke": "discopt-doe",
@@ -43,14 +43,14 @@
       "needs_sampled_posterior": false,
       "implementations": [
         {
-          "spoke": "tcat-campaign-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
+          "spoke": "tcat-design",
+          "repository": "https://github.com/TransientCatalysis/tcat-design",
           "license": "MIT",
           "status": "conforming",
-          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
+          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the FIT'S own forward model (its solver, time step and observed species, read from its provenance and report). One posterior block per fitted temperature, read from the fit: its free set, with pinned, guard-refused and zero-variance parameters held and reported with the reason; two constants that are one degree of freedom (a two-constant flat direction, or |r| >= 0.95) are designed on as their identifiable combination, e.g. log10(k1/k_1), never by pinning one. The prior is the fit covariance on its determined subspace plus each parameter's box (the scale box the fit recorded). Candidates come from the rig table the campaign supplies (hashed by content), only at the fitted temperatures inside its temperature box, each scored against its own temperature's block; ranked by the criterion's own gain per dimension."
         }
       ],
-      "notes": "Minimize the largest eigenvalue of V -- equivalently maximize the smallest eigenvalue of F, which is the criterion that targets the SLOPPY direction. On a ridge-dominated fit (the real CO-oxidation fit has a 0.999 parameter correlation) that is exactly the direction an experiment should attack, which makes this criterion attractive in principle. TEMPER THAT: Yonge et al. found E the WORST-correlated of the three between predicted and realized information gain on TAP data. Re-validate on this system rather than inheriting either the enthusiasm or the verdict."
+      "notes": "Minimize the largest eigenvalue of V -- equivalently maximize the smallest eigenvalue of F, which is the criterion that targets the SLOPPY direction. On a ridge-dominated fit (near-unit parameter correlations are common in microkinetic fits) that is exactly the direction an experiment should attack, which makes this criterion attractive in principle. TEMPER THAT: Yonge et al. found E the WORST-correlated of the three between predicted and realized information gain on TAP data. Re-validate on this system rather than inheriting either the enthusiasm or the verdict."
     },
     {
       "name": "eig",
@@ -65,11 +65,10 @@
       "description": "Maximise predicted divergence between competing MECHANISMS rather than shrinking parameters within one. The criterion that matches a mechanism objective, and the one least served by standard MBDoE tooling. Generalised to competing POSTERIORS: two mechanisms, or two basins of one mechanism -- each competitor is a fit artifact. Scores predicted divergence of every measurable outlet channel (not only the fitted one), which is what lets it propose a zero-O2 CO dose that CO2-scored criteria cannot see.",
       "status": "available",
       "needs_sampled_posterior": true,
-      "blocked_on": "BOTH blockers are satisfied: there is a working fit and there are two real candidate mechanisms, fitted and ranked on the same data. What remains is choosing the criterion -- the pipeline currently discriminates post hoc by BIC on data already collected, whereas this entry is about designing the experiment that would best SEPARATE two mechanisms. That needs a divergence between their predicted responses over candidate protocols, which the existing forward model can produce directly.",
       "implementations": [
         {
-          "spoke": "tcat-campaign-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
+          "spoke": "tcat-design",
+          "repository": "https://github.com/TransientCatalysis/tcat-design",
           "license": "MIT",
           "status": "conforming",
           "notes": "Two --in fits, both arrhenius-detailed-balance so every candidate temperature is predictable. Observables CO2 + CO outlet, scored as total z^2 at the effective sample count; the candidate grid is doubled with a zero-O2 copy, which is the family CO2-scored criteria cannot see."
@@ -84,17 +83,17 @@
       "needs_sampled_posterior": false,
       "implementations": [
         {
-          "spoke": "tcat-campaign-coox",
-          "repository": "https://github.com/TransientCatalysis/tcat-campaign-coox",
+          "spoke": "tcat-design",
+          "repository": "https://github.com/TransientCatalysis/tcat-design",
           "license": "MIT",
           "status": "conforming",
-          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the fitted forward model, with fix-and-design pinning read off the fitted covariance. Bounds are PROTOTYPE, derived from the measured campaign envelope and pending Rioux-lab sign-off."
+          "notes": "Bayesian-augmented information from exact jax.jacfwd sensitivities through the FIT'S own forward model (its solver, time step and observed species, read from its provenance and report). One posterior block per fitted temperature, read from the fit: its free set, with pinned, guard-refused and zero-variance parameters held and reported with the reason; two constants that are one degree of freedom (a two-constant flat direction, or |r| >= 0.95) are designed on as their identifiable combination, e.g. log10(k1/k_1), never by pinning one. The prior is the fit covariance on its determined subspace plus each parameter's box (the scale box the fit recorded). Candidates come from the rig table the campaign supplies (hashed by content), only at the fitted temperatures inside its temperature box, each scored against its own temperature's block; ranked by the criterion's own gain per dimension."
         }
       ],
       "references": [
         "10.1021/acs.iecr.3c03418"
       ],
-      "notes": "THE PROTOTYPE RECIPE (per AJM, from the Yonge paper's practice): when a parameter's sensitivity is too low, or it is linearly correlated with another, FIX ITS VALUE at the current estimate and design for the rest. The screen is free here: the fit already emits the full parameter covariance, so 'correlated with another' is any |r| above ~0.95 in that matrix, and the real fit's 0.999 pair names its own pinned parameter. Pinning shrinks the information matrix to the determined subspace, which is what makes it invertible without either Yonge's manual sensitivity pre-screen or a prior term -- and it composes with the Bayesian augmentation rather than replacing it. A first DoE campaign for the full-spec smoke test is then: fit -> read the covariance from the ensemble -> pin the degenerate partner(s) -> grid over the PRBS design space -> rank by Ds over the remaining parameters -> refit on the chosen candidate and score predicted-vs-actual.\n\nTWO FURTHER USES, NO NEW CRITERION (DRAFT 2026-08, axial-reworked): both are Ds over a different parameter subset of the SAME widened (theta, phi) information matrix that laplace_marginalized builds. (1) ROBUST DESIGN: Ds over the constants of interest with the nuisance set marginalized rather than pinned -- designs stop being confident in directions the calibration uncertainty already owns. (2) MEASUREMENT RANKING: Ds over the NUISANCE subset ranks which auxiliary measurement buys the most -- is another PRBS run worth more than measuring the void fraction, the fragmentation matrix, or a chemisorption? That is what turns the nuisance budget into a costed ask list for the experimentalists. Note tcat-design currently refuses axial posteriors (its candidate simulator is gradientless), so both land on the gradientless path first."
+      "notes": "WHAT tcat-design DOES: the targets are the worst-determined third of the fit's designable coordinates (its free parameters, with each pair that is one degree of freedom replaced by its identifiable combination), by marginal sd under the fit's covariance, restricted to directions the fit determined; everything else is nuisance. An earlier recipe (after Yonge et al.'s practice) PINNED the degenerate partner of a correlated pair and designed for the rest; it reported gains of millions on one member of a pair whose combination the data already held, the pin's gain rather than the experiment's, and was replaced by the combination. A first design loop is: fit -> design on the fit's posterior -> run the chosen candidate -> refit -> compare predicted with realised information.\n\nTWO FURTHER USES, NO NEW CRITERION (not implemented): both are Ds over a different parameter subset of the SAME widened (theta, phi) information matrix that laplace_marginalized would build (not publicly implemented). (1) ROBUST DESIGN: Ds over the constants of interest with the nuisance set marginalized rather than pinned -- designs stop being confident in directions the calibration uncertainty already owns. (2) MEASUREMENT RANKING: Ds over the NUISANCE subset ranks which auxiliary measurement buys the most -- is another PRBS run worth more than measuring the void fraction, the fragmentation matrix, or a chemisorption? That is what turns the nuisance budget into a costed ask list for the experimentalists. Note tcat-design currently refuses axial posteriors (its candidate simulator is gradientless), so both land on the gradientless path first."
     }
   ]
 }

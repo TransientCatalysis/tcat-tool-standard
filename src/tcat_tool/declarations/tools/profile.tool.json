@@ -1,9 +1,9 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-profile",
   "prefix": "prof",
   "summary": "Walk a profile likelihood for the constants of a fit and mint the bounds as an uncertainty ensemble, with the reference-moved finding as a first-class output.",
-  "description": "A profile walk is twenty minutes of compute and today it is not an artifact: `tcat-fit` mints the fit, `tcat-design` mints the design, and the sufficient check that sits between them -- does the residual actually rise when this constant is pinned away from its optimum, with every other constant free to compensate -- is an in-process function whose result lives in a pickle beside the store, without provenance. Every notebook re-execution re-walked it. This tool makes the walk an artifact with an id. It also makes the walk's most important finding consumable: a profile that finds a LOWER residual than the fit it was given (`reference_moved`) is the profile saying the fit is not at its optimum, and the response is a refit from `best_point` rather than a wider band -- a refit that can take this artifact as INPUT rather than an in-notebook `x0`. The threshold is the F-form with the effective sample size n/tau, not Delta-chi2 = 3.84; sigma is estimated here and residuals are autocorrelated, and without both corrections a profile reads about sqrt(tau) ~ 4.5x too tight, which looks like an improvement and is the opposite. Every re-optimisation in the walk is gated on the integrator's certificate exactly as a fit's multistarts are (an unconverged trajectory outfits any solution, and that law applies to every re-optimisation, not only a fit's).",
+  "description": "A profile walk is twenty minutes of compute and today it is not an artifact: `tcat-fit` mints the fit, `tcat-design` mints the design, and the sufficient check that sits between them -- does the residual actually rise when this constant is pinned away from its optimum, with every other constant free to compensate -- is an in-process function whose result lives in a pickle beside the store, without provenance. Every notebook re-execution re-walked it. This tool makes the walk an artifact with an id. It also makes the walk's most important finding consumable: a profile that finds a LOWER residual than the fit it was given (`reference_moved`) is the profile saying the fit is not at its optimum, and the response is a refit from `best_point` rather than a wider band -- a refit that can take this artifact as INPUT rather than an in-notebook `x0`. The threshold is the F-form with the effective sample size n/tau, not Delta-chi2 = 3.84; sigma is estimated here and residuals are autocorrelated, and without both corrections a profile reads about sqrt(tau) too tight, which looks like an improvement and is the opposite. Every re-optimisation in the walk is gated on the integrator's certificate exactly as a fit's multistarts are (an unconverged trajectory outfits any solution, and that law applies to every re-optimisation, not only a fit's).",
   "inputs": {
     "min": 1,
     "max": 1,
@@ -18,20 +18,20 @@
   "output": {
     "kind": "uncertainty-ensemble",
     "quantity_change": "none",
-    "description": "An uncertainty ensemble with `method_family: profile_likelihood` (already in the `uncertainty-methods` registry): per walked constant the lower and upper crossing or its absence -- a profile has THREE states, two-sided, one-sided, and walked-the-whole-range-without-crossing, and a table that drops the third is worse than no table -- plus `reference_moved`, `best_point`, the threshold used and how it was formed, and the certificate at every accepted re-optimisation."
+    "description": "An uncertainty ensemble with `method_family: profile_likelihood` (already in the `uncertainty-methods` registry): per walked constant the lower and upper crossing or its absence -- a profile has THREE states, two-sided, one-sided, and walked-the-whole-range-without-crossing, and a table that drops the third is worse than no table -- plus `reference_moved`, `best_point`, the threshold used and how it was formed, and the certificate at every accepted re-optimisation. Per walked constant and side, `ended_because` says why the side ended: crossed, crossed-at-bracket-edge (a bisection point could not be re-optimised, so the bound is the bracket's outer edge and can only be too wide), no-crossing, left-the-box, unintegrable, or early-break."
   },
   "parameters": [
     {
       "name": "constants",
       "type": "string",
       "hashed": true,
-      "description": "Which constants to walk, comma-separated by NAME; default all free. Hashed. Note the distinction this parameter must preserve: constants not walked stay FREE to re-optimise at each pin -- a walk that freezes them is a CONDITIONAL profile, never wider than the true one, and `profile(only=...)` did exactly that until 0.10.x (CLAUDE.md fragile 48d)."
+      "description": "Which constants to walk, comma-separated by NAME; default all free. Hashed. Note the distinction this parameter must preserve: constants not walked stay FREE to re-optimise at each pin -- a walk that freezes them is a CONDITIONAL profile, never wider than the true one, and `profile(only=...)` did exactly that until 0.10.x."
     },
     {
       "name": "run",
       "type": "string",
       "hashed": true,
-      "description": "Which run of the fit to walk, by label; required when the fit has more than one. A walk is per run: each run's residual is its own objective, and the shared scale is held on every run but the one it was fitted on."
+      "description": "Which run of the fit to walk, by label; required when the fit has more than one. A walk is per run: each run's residual is its own objective, and the shared scale is held on every run but the one it was fitted on. A constant the fit records in `conditional_on` (determined only through such a held value, which the fit did not identify) keeps its walk and bounds but is not counted identifiable."
     },
     {
       "name": "level",
@@ -46,18 +46,11 @@
       "default": 0.01,
       "hashed": true,
       "description": "Bisection resolution of each crossing, in decades. 0.05 quantises a 0.15-decade interval to +/-33% and printed two constants at the identical width; profiles compared against linearised widths of 0.1-0.2 decades must be refined to 0.01."
-    },
-    {
-      "name": "restarts",
-      "type": "integer",
-      "default": 2,
-      "hashed": true,
-      "description": "Re-optimisation attempts per pin. The optimum sits on a rough, saddle-carrying floor -- budgeted re-opts find RSS 5-15% lower a fraction of a decade away -- so a single local start is not enough."
     }
   ],
   "agent": {
-    "when_to_use": "Before quoting ANY interval from a fit whose covariance guard refused a column, or whose linearised half-widths are being compared across fits: the linearisation and the profile answer different questions and the disagreement changes sign with the subset (CLAUDE.md fragile 39). Also whenever two fits of the same data land far apart and one reports tight intervals.",
-    "when_not_to_use": "As a substitute for the fit's own estimability decision -- the walk inherits the held set, it does not choose it. On the full-fidelity axial bed at production settings: not affordable (401 minutes for six constants was measured); scope it to the coarse rung and label it.",
+    "when_to_use": "Before quoting ANY interval from a fit whose covariance guard refused a column, or whose linearised half-widths are being compared across fits: the linearisation and the profile answer different questions and the disagreement changes sign with the subset. Also whenever two fits of the same data land far apart and one reports tight intervals.",
+    "when_not_to_use": "As a substitute for the fit's own estimability decision -- the walk inherits the held set, it does not choose it. On the full-fidelity axial bed at production settings: not affordable (hours for a handful of constants was measured); scope it to the coarse rung and label it.",
     "cost": "minutes",
     "runs_after": [
       "tcat-fit"
@@ -71,8 +64,15 @@
     {
       "spoke": "tcat-profile",
       "repository": "https://github.com/TransientCatalysis/tcat-profile",
+      "language": "python",
+      "install": "pip install -e .",
       "status": "conforming",
-      "notes": "Gradientless per-temperature fits. Rebuilds the fit's residual from its provenance (window, dt, censoring, solver) and refuses unless it reproduces the reported RSS; holds the fit's `pinned` set; gates every re-optimisation on the integrator certificate; `restarts` other than 2 is refused (the walk's best-of-two is built in). Writes ensemble.json (method profile_likelihood, approximation profiled, bounds and the three-state classification under identifiability), profile-report.json (the walk), and report.json in tcat-fit's anchor shape carrying the best point, so a moved reference is answered by `tcat-fit --in <profile>`. Refuses joint and axial fits by name."
+      "uses_sdk": true,
+      "conformance": {
+        "command": "tcat-profile",
+        "checked": "2026-11-12"
+      },
+      "notes": "Gradientless per-temperature fits. Rebuilds the fit's residual from its provenance (window, dt, censoring, solver) and refuses unless it reproduces the reported RSS; inputs after the specification are sorted as the fitter sorted them, so a fit anchor, a profile's best point or a reduction rung's parent seed is skipped, a seed missing from the store is skipped, and missing data is refused by name. Holds the fit's `pinned` set; gates every re-optimisation on the integrator certificate; bisects each crossing from the walk's own starts. The walk's re-optimisation is best-of-two (warm chain and optimum), built in, so there is no `restarts` parameter; any --param other than the four declared is refused. Writes ensemble.json (method profile_likelihood, approximation profiled, bounds, the three-state classification and `ended_because` under identifiability), profile-report.json (the walk), and report.json in tcat-fit's anchor shape carrying the best point, so a moved reference is answered by `tcat-fit --in <profile>`. Refuses joint and axial fits by name."
     }
   ],
   "durability_default": "durable",

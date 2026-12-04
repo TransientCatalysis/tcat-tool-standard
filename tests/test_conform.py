@@ -183,7 +183,16 @@ def test_the_raw_boundary_tool_is_skipped_rather_than_failed(tmp_path):
         encoding="utf-8",
     )
     command.chmod(0o755)
-    report = conform(str(command), declared_as="tcat-ingest")
+    # The hub's own tcat-ingest declaration carries a fixture since 0.10.0, so the
+    # case is a local path-input declaration that carries none.
+    import copy
+
+    from tcat_tool.declare import tool
+
+    doc = copy.deepcopy(tool("tcat-ingest"))
+    doc["name"] = "tcat-local-ingest"
+    doc.pop("conformance", None)
+    report = conform(str(command), declaration=doc)
     skipped = [c for c in report.checks if "skipped" in c.rule]
     assert skipped and not skipped[0].required
 
@@ -272,3 +281,223 @@ def test_the_cli_reads_a_local_declaration_from_a_file(tmp_path):
     from tcat_tool.cli import conform_main
 
     assert conform_main([_as_command(tmp_path, "conforming_tool.py"), "--declaration", str(path)]) == 0
+
+
+# ---- every hashed parameter is probed; a path-input tool runs on a fixture ----
+
+def _script_tool(tmp_path: Path, name: str, body: str) -> str:
+    """An SDK tool written to disk and wrapped as a command, from a body that
+    defines `hashed(args, params)` and optionally `arguments(p)`."""
+    script = tmp_path / f"{name}.py"
+    script.write_text(
+        "import sys\n"
+        "from tcat_tool.sdk.contract import Tool, ToolError\n"
+        + body +
+        "\nTOOL = Tool(spoke='tcat-conform-fixture', version='0.1.0', name='tcat-fit',\n"
+        "            prefix=PREFIX, help='fixture', run=None, stub_reason='a fixture',\n"
+        "            hashed_parameters=hashed, add_arguments=globals().get('arguments'),\n"
+        "            artifact_name=globals().get('artifact_name'),\n"
+        "            min_inputs=MIN_INPUTS)\n"
+        "sys.exit(TOOL.main())\n",
+        encoding="utf-8",
+    )
+    command = tmp_path / "bin" / name
+    command.parent.mkdir(parents=True, exist_ok=True)
+    command.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+    command.chmod(0o755)
+    return str(command)
+
+
+def test_a_tool_that_hashes_only_its_first_parameter_does_not_conform(tmp_path):
+    """The checker used to probe the FIRST hashed parameter only, so a tool that
+    hashed it and dropped every other one conformed."""
+    command = _script_tool(tmp_path, "tcat-fit", (
+        "PREFIX, MIN_INPUTS = 'fit', 2\n"
+        "def hashed(args, params):\n"
+        "    return {k: v for k, v in params.items() if k == 'model'}\n"))
+    report = conform(command, declared_as="tcat-fit")
+    assert not report.ok
+    assert _find(report, "(model)").passed
+    assert not _find(report, "(method)").passed
+
+
+def test_a_parameter_refused_by_name_is_not_a_failure(tmp_path):
+    command = _script_tool(tmp_path, "tcat-fit", (
+        "PREFIX, MIN_INPUTS = 'fit', 2\n"
+        "def hashed(args, params):\n"
+        "    if 'solver' in params:\n"
+        "        raise ToolError(f\"solver={params['solver']!r} is not implemented here\")\n"
+        "    return dict(params)\n"))
+    report = conform(command, declared_as="tcat-fit")
+    assert report.ok, report.render()
+    assert "refused by name" in _find(report, "(solver)").rule
+
+
+def test_a_refusal_that_does_not_name_the_parameter_fails(tmp_path):
+    command = _script_tool(tmp_path, "tcat-fit", (
+        "PREFIX, MIN_INPUTS = 'fit', 2\n"
+        "def hashed(args, params):\n"
+        "    if 'solver' in params:\n"
+        "        raise ToolError('no')\n"
+        "    return dict(params)\n"))
+    report = conform(command, declared_as="tcat-fit")
+    assert not _find(report, "(solver)").passed
+
+
+def _path_declaration(**fixture) -> dict:
+    doc = _local_declaration("tcat-echo-ingest")
+    doc["prefix"] = "echo"
+    doc["inputs"] = {"min": 0, "max": 0, "roles": [
+        {"role": "document", "accepts": "path", "description": "the document to ingest"}]}
+    doc["parameters"] = [{"name": "level", "type": "integer", "hashed": True, "default": 1,
+                          "description": "a hashed integer the fixture tool folds in"}]
+    if fixture:
+        doc["conformance"] = {"fixture": fixture}
+    return doc
+
+
+_PATH_TOOL = (
+    "PREFIX, MIN_INPUTS = 'echo', 0\n"
+    "import json\n"
+    "def arguments(p):\n"
+    "    p.add_argument('--document', required=True)\n"
+    "def hashed(args, params):\n"
+    "    out = dict(params)\n"
+    "    out['document'] = json.load(open(args.document))\n"
+    "    return out\n"
+    "def artifact_name(args, inputs):\n"
+    "    return 'doc'\n")
+
+
+def test_a_path_input_tool_is_checked_on_its_declared_inline_fixture(tmp_path):
+    """A raw-boundary tool used to be skipped outright, which is how an unhashed
+    manifest passed. A declared fixture lets every dry-run check run."""
+    command = _script_tool(tmp_path, "tcat-echo-ingest", _PATH_TOOL)
+    doc = _path_declaration(argv=["--document", "{fixture}/doc.json"],
+                            files={"doc.json": {"id": "x"}})
+    report = conform(command, declaration=doc)
+    assert report.ok, report.render()
+    assert _find(report, "deterministic").passed
+    assert _find(report, "(level)").passed
+    assert not [c for c in report.checks if "skipped" in c.rule]
+
+
+def test_a_path_input_fixture_can_come_from_the_spokes_checkout(tmp_path):
+    from tcat_tool.cli import conform_main
+
+    command = _script_tool(tmp_path, "tcat-echo-ingest", _PATH_TOOL)
+    fixtures = tmp_path / "fixtures"
+    fixtures.mkdir()
+    (fixtures / "doc.json").write_text('{"id": "y"}', encoding="utf-8")
+    path = tmp_path / "echo.tool.json"
+    path.write_text(json.dumps(_path_declaration(argv=["--document", "{fixture}/doc.json"])),
+                    encoding="utf-8")
+    assert conform_main([command, "--declaration", str(path),
+                         "--fixture-dir", str(fixtures)]) == 0
+
+
+def test_a_path_input_tool_without_a_fixture_is_still_skipped_not_failed(tmp_path):
+    command = _script_tool(tmp_path, "tcat-echo-ingest", _PATH_TOOL)
+    report = conform(command, declaration=_path_declaration())
+    skipped = [c for c in report.checks if "skipped" in c.rule]
+    assert skipped and not skipped[0].required and report.ok
+
+
+def test_an_enum_option_the_tool_treats_as_its_default_is_not_a_failure(tmp_path):
+    """With no declared default, the first other option may be the implementation's
+    own default, which a tool canonicalises away (same computation, same id). The
+    checker tries the next option rather than failing the tool for it."""
+    from tcat_tool.declare import capability_values, tool
+
+    method = next(p for p in tool("tcat-fit")["parameters"] if p["name"] == "method")
+    first_method = [o for o in capability_values("uncertainty-methods")
+                    if o != method.get("default")][0]
+    command = _script_tool(tmp_path, "tcat-fit", (
+        "PREFIX, MIN_INPUTS = 'fit', 2\n"
+        "def hashed(args, params):\n"
+        "    out = dict(params)\n"
+        f"    if out.get('method') == {first_method!r}:\n"
+        "        del out['method']\n"
+        "    return out\n"))
+    report = conform(command, declared_as="tcat-fit")
+    assert _find(report, "(method)").passed, report.render()
+
+
+# ------------------------------------------- an implementation's own defaults
+
+
+def _own_default_declaration(defaults):
+    doc = _local_declaration("tcat-own-default")
+    doc["parameters"] = [{"name": "rtol", "type": "number", "default": 1.0, "hashed": True,
+                          "description": "A relative tolerance, hashed."}]
+    doc["implementations"] = [{"spoke": "tcat-analysis-fixture", "status": "conforming",
+                               "conformance": {"command": "tcat-fit"},
+                               **({"defaults": defaults} if defaults else {})}]
+    return doc
+
+
+def test_a_probe_equal_to_the_implementations_own_default_is_not_read_as_ignored(tmp_path):
+    """The probe value from the declaration's default (1.0 * 3 + 1 = 4.0) IS this
+    implementation's default, so passing it is the unparameterised call and lands
+    on the same id. Stated in the implementation's `defaults`, the checker probes
+    from the implementation's own default instead."""
+    command = _as_command(tmp_path, "own_default_tool.py")
+    report = conform(command, declaration=_own_default_declaration({"rtol": 4.0}))
+    assert report.ok, report.render()
+    assert _find(report, "(rtol)").passed
+
+
+def test_without_the_implementations_defaults_the_same_tool_is_failed(tmp_path):
+    """The false failure the `defaults` field exists to remove, kept visible: a
+    checker that probes the implementation's own default cannot tell it from a
+    parameter that is hashed and ignored."""
+    command = _as_command(tmp_path, "own_default_tool.py")
+    report = conform(command, declaration=_own_default_declaration(None))
+    assert not _find(report, "(rtol)").passed
+
+
+# ------------------------------------------------- non-minting utilities
+
+
+def test_a_non_minting_utility_is_checked_only_on_what_applies_to_it():
+    """tcat-store commits no artifact: it has no id, no dry run and no hashed
+    parameter, and checking it as a tool failed it on all three."""
+    report = conform("tcat-store")
+    assert report.ok, report.render()
+    rules = [c.rule for c in report.checks]
+    assert not any("dry-run" in r for r in rules)
+    assert any("unknown flag exits non-zero" in r for r in rules)
+
+
+def test_a_utility_that_prints_on_failure_is_failed(tmp_path):
+    """A utility's failure must not print on stdout: a caller capturing stdout would
+    take the error text for output."""
+    target = tmp_path / "bin" / "tcat-noisy"
+    target.parent.mkdir(parents=True)
+    target.write_text("#!/bin/sh\ncase \"$1\" in --version|--help) echo 'tcat-noisy 0.1 --store DIR'; "
+                      "exit 0;; esac\necho 'error: bad flag'\nexit 2\n", encoding="utf-8")
+    target.chmod(0o755)
+    doc = _local_declaration("tcat-noisy")
+    doc.update(utility=True, inputs={"min": 0, "max": 0, "roles": []}, parameters=[])
+    doc.pop("prefix"); doc.pop("durability_default")
+    report = conform(str(target), declaration=doc)
+    assert not _find(report, "unknown flag exits non-zero").passed
+
+
+def test_a_utility_declaration_needs_no_prefix_and_a_tool_declaration_does():
+    from tcat_tool.declare import tool, validate_declaration
+
+    utility = tool("tcat-store")
+    assert "prefix" not in utility and not validate_declaration(utility)
+    as_tool = {k: v for k, v in utility.items() if k != "utility"}
+    assert any("prefix" in e for e in validate_declaration(as_tool))
+
+
+def test_a_utility_may_not_hash_a_parameter():
+    import copy
+
+    from tcat_tool.declare import tool, validate_declaration
+
+    doc = copy.deepcopy(tool("tcat-store"))
+    doc["parameters"][0]["hashed"] = True
+    assert validate_declaration(doc)

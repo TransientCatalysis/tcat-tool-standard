@@ -1,5 +1,7 @@
 # tcat-tool-standard
 
+**tcat** stands for **Traceable Campaigns, Artifacts and Tools** (born from transient catalysis). This is its standard for tools: what a valid tool is.
+
 > ### New here?
 >
 > **Never seen this before?** Start with
@@ -70,7 +72,7 @@ tcat-conform my-fitter --as tcat-fit
 ```
 
 ```
-DOES NOT CONFORM  ./my-fitter  (contract 0.1.0, declared as tcat-fit)
+DOES NOT CONFORM  ./my-fitter  (contract 0.10.0, declared as tcat-fit)
   PASS  --dry-run exits 0
   FAIL  stdout carries exactly one line
           got 2 line(s): ['starting up, reading inputs...', 'fit-x-2026-01-01-769c69']
@@ -91,17 +93,27 @@ The rule worth reading twice: **every parameter that affects the output must ent
 
 ## The tools
 
-| Tool | Status | Consumes → emits |
-|---|---|---|
-| `tcat-ingest` | declared | manifest path → canonical dataset. Refuses to emit if it does not validate. |
-| `tcat-calibrate` | declared | canonical signal + calibration → derived trace, citing both |
-| `tcat-fit` | declared | concentrations + model → uncertainty ensemble |
-| `tcat-design` | declared | ensemble + candidate space → ranked protocols |
-| `tcat-report` | declared | publication → TRACE-AI checklist |
-| `tcat-provenance` | **conforming** | an id → its chain back to raw; `--reverse` for what a revision makes stale |
-| `tcat-store` | **conforming** | list, stat, path, sweep, `gc --ephemeral` |
+| Tool | Status | Implemented in | Consumes → emits |
+|---|---|---|---|
+| `tcat-ingest` | conforming | `tcat-ingest` | manifest path → canonical dataset; refuses to emit if it does not validate |
+| `tcat-calibrate` | conforming | `tcat-calibrate-ms`, `tcat-calibrate-ir` | canonical signal + calibration → derived trace, citing both |
+| `tcat-peaks` | conforming | `tcat-peaks-ir` | spectra → the bands they can support |
+| `tcat-spec` | conforming | `tcat-spec` | a model specification file → a `model-spec` artifact |
+| `tcat-fit` | conforming | `tcat-fit` | model-spec + concentrations → uncertainty ensemble |
+| `tcat-profile` | prototype | `tcat-profile` | a fit → profile-likelihood bounds |
+| `tcat-reduce` | prototype | `tcat-reduce` | model-spec + fit → the reduced mechanism the data supports |
+| `tcat-design` | conforming | `tcat-design` | ensemble + rig table → ranked candidate protocols |
+| `tcat-report` | prototype | `tcat-report` | publication → TRACE-AI checklist |
+| `tcat-solve` | declared | -- | model-spec + driving channels → a trajectory at fixed parameters |
+| `tcat-provenance` | conforming | here | an id → its chain back to raw; `--reverse` for what a revision makes stale |
+| `tcat-store` | conforming | here | list, stat, path, `sweep`, `gc --ephemeral` |
+| `tcat-diagram` | conforming | here | a study or an artifact's lineage → a draw.io diagram derived from the records |
 
-The last two are implemented here because they are infrastructure rather than science — they read the contract's own records, and every institution needs the same answer from them. The other five are declared here and implemented in spokes, and are deliberately **not** entry points of this package: installing the hub must not shadow a spoke's real implementation with a stub that always fails.
+`tcat-tools list --long` prints this table from the declarations, which are the source of truth.
+The last three are implemented here because they are infrastructure rather than science -- they
+read the contract's own records, and every institution needs the same answer from them. The rest
+are declared here and implemented in spokes, and are deliberately **not** entry points of this
+package: installing the hub must not shadow a spoke's real implementation.
 
 ## Writing a spoke
 
@@ -125,7 +137,7 @@ Start with `tcat-spoke init --kind tool <new-dir>` (the skeleton ships with this
 | `src/tcat_tool/conform.py` | the conformance checker |
 | `src/tcat_tool/sdk/` | **optional** reference implementation: `Tool`, the store, provenance, ids, the ensemble container, calibration interpolation |
 | **[`PROMOTION.md`](PROMOTION.md)** | how a spoke gets connected. One gate, and a free playground. |
-| **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `cqbax` — candidate spokes |
+| **[`AFFILIATED-TOOLS.md`](AFFILIATED-TOOLS.md)** | `pounce`, `discopt`, `circx` — candidate spokes |
 
 ## See it work
 
@@ -152,7 +164,7 @@ Runs the whole pipeline on synthetic data using the **real** contract, store, pr
 | Variable | |
 |---|---|
 | `TCAT_STORE` | artifact store root (default `~/.tcat/store`). One variable points a whole pipeline at scratch. |
-| `TCAT_SITE` | site name recorded in provenance, e.g. `gt-pace`, `psu-rioux`, `bnl` |
+| `TCAT_SITE` | site name recorded in provenance, e.g. `my-cluster`, `my-lab` |
 
 ## Licensing
 
@@ -160,4 +172,4 @@ MIT for the Python source ([`LICENSE`](LICENSE)); CC-BY-4.0 for documentation, t
 
 ## Acknowledgment
 
-DOE Genesis Mission, DE-FOA-0003612, *Transient Kinetics and Spectroscopy for Agentic Digital Twins to Upgrade Domestic Alkane Feedstocks into Value-Added Chemicals* (Phase I).
+Supported by the U.S. Department of Energy, Genesis Mission, award DE-SC0026638.

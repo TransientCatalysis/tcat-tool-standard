@@ -1,6 +1,6 @@
 # [SPOKE NAME] — a tcat analysis spoke
 
-> **This is a template.** Create your repository from it, work through [`SPOKE-SETUP.md`](SPOKE-SETUP.md), and replace this file.
+> Written by `tcat-spoke init`. Work through [`SPOKE-SETUP.md`](SPOKE-SETUP.md), then make this README describe your tool.
 
 **An analysis spoke is where code actually gets developed.** The [analysis hub](https://github.com/TransientCatalysis/tcat-tool-standard) declares what a tool must do; a spoke does it.
 
@@ -14,7 +14,7 @@ You do not have to start from a conforming CLI. Most useful code does not.
 
 ### 1. Sandbox — code that is not connected yet
 
-Write whatever you want, however you want. No CLI, no contract, no review. `sandbox/` in this template is exactly that, and it stays useful indefinitely: a notebook that reveals a method works is worth more than a conforming tool that does the wrong thing.
+Write whatever you want, however you want. No CLI, no contract, no review. `sandbox/` in this skeleton is exactly that, and it stays useful indefinitely: a notebook that reveals a method works is worth more than a conforming tool that does the wrong thing.
 
 Declare it in the hub as `status: sandbox` so it is discoverable, and connect it when the interface is obvious rather than guessing early.
 
@@ -26,7 +26,7 @@ tcat-tools capabilities models    # see what is declared and what implements it
 
 You have a working CLI, library, or MATLAB script. Write a thin adapter that presents the declared interface and delegates. `src/tcat_spoke_example/wrap.py` shows the shape.
 
-This is usually the fastest route to something the pipeline can use, and it is how `pounce`, `discopt`, and `cqbax` are expected to arrive. The wrapper carries the contract obligations — one artifact id on stdout, deterministic ids, atomic commit — and the wrapped tool carries the science.
+This is usually the fastest route to something the pipeline can use, and it is how `pounce`, `discopt`, and `circx` are expected to arrive. The wrapper carries the contract obligations — one artifact id on stdout, deterministic ids, atomic commit — and the wrapped tool carries the science.
 
 ### 3. Greenfield — built to the shape from the start
 
@@ -46,7 +46,7 @@ tcat-conform my-tool --as tcat-fit
 
 The checker is black-box. It runs your command and inspects behaviour — exit codes, stdout versus stderr, whether two identical calls agree. It never imports your code, so **a Rust or MATLAB implementation is checked exactly like a Python one.** The SDK is a convenience, not the contract.
 
-## What is in this template
+## What is in this skeleton
 
 ```
 src/tcat_spoke_example/
@@ -83,7 +83,7 @@ A spoke is discoverable only if the hub knows about it. Open a PR against [`tcat
 
 ## What the hub owns, and why you cannot just pick a name
 
-Anything whose **value gets hashed into an artifact id** belongs to the hub: model names, criterion names, interpolation rules, converter names. `--param model=lh-two-site` becomes part of an artifact's identity, so if two spokes independently mint one name for different procedures, two computations collide on a single id and the store starts serving the wrong bytes with **no error anywhere**.
+Anything whose **value gets hashed into an artifact id** belongs to the hub: model names, criterion names, interpolation rules, converter names. `--param model=microkinetic` becomes part of an artifact's identity, so if two spokes independently mint one name for different procedures, two computations collide on a single id and the store starts serving the wrong bytes with **no error anywhere**.
 
 So adding a name is a PR against the hub's `declarations/capabilities/`. It is a small PR, and it is the one piece of process here that is not optional.
 

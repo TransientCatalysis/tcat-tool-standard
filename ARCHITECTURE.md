@@ -15,12 +15,12 @@ do science — and identity belongs to the tool.**
 | kind | holds | identity | example |
 |---|---|---|---|
 | **hub** (2) | the data schemas; the tool contract and declarations | its own semver | `tcat-data-standard`, `tcat-tool-standard` |
-| **data spoke** | data, manifests, instrument converters | per record (checksums) | `tcat-data-psu-coox` |
+| **data spoke** | data, manifests, instrument converters | per record (checksums) | `tcat-data-synth-coox` |
 | **tool spoke** | *one* CLI, one importable package, one owner | `<name>@<semver>+<digest>` | `tcat-fit`, `tcat-calibrate-ms` |
 | **library** | code several tools import; mints nothing | `<name>@<semver>+<digest>`, folded into each tool's digest | `tcat-kinetics` |
-| **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `tcat-campaign-coox` |
+| **campaign** | a study: data spokes × tool spokes → artifacts. Specs, pipelines, notebooks, the campaign record, the store's registry entries. **No tool implementations.** | pins the identities it ran with | `tcat-campaign-synth-coox` |
 
-A **spoke is a CLI.** The earlier design put six tools in one spoke (`tcat-campaign-coox`) with one
+A **spoke is a CLI.** The earlier design put six tools in one spoke (the original CO-oxidation campaign) with one
 version, and a fix to the fitter re-hashed every calibration artifact in every store because the
 spoke's number moved. A fitting CLI is used across projects and has to be one thing with one
 version; a calibration chain is one instrument's and belongs to that instrument's lab. Neither
@@ -71,7 +71,7 @@ Worked against the cases that prompted this (PI, 2026-09-09):
 |---|---|---|
 | IR calibration | **2** — `tcat-calibrate-ir` | Same interface: instrument signal + sensor model → concentrations. Different bench, different owner. |
 | Another lab's MS chain | **2** if that lab reviews it; **1** (`sensor_model=`) if we do | Ownership decides, not the chemistry. |
-| A discrimination design | **1** — `criterion=max-discrimination` | Already in the registry, and notebook 4 mints it beside a Ds design from the same CLI. |
+| A discrimination design | **1** — `criterion=max-discrimination` | Already in the registry, and a campaign notebook mints it beside a Ds design from the same CLI. |
 | …that needs a second posterior | **1**, still | `tcat-design` declares an optional `competitor` input: the interface anticipated it, and 1–3 inputs is within range. |
 | A criterion consuming a mechanism rather than a posterior | **4** | Different input KIND. That is an interface change, and pretending otherwise makes the declaration lie. |
 | Six criteria at 600 lines each | **3** | The tool is not the problem; the maths having nowhere to live is. |
@@ -85,12 +85,11 @@ DRIFTS bench each emitting their own state quantity is therefore an implementati
 declaration each. Lever 4 is for a different artifact KIND — a tool that emits a `model` where
 this one emits a `dataset`.
 
-One place the framework IS closed, and it is worth knowing before a new modality arrives:
-`dataset.measurement_type` is an enum of eight (`prbs_kinetics`, `ms`, `ir_gas`, `ir_transient`,
-`xas_mes`, `steady_state`, `characterization`, `computational`) with no escape hatch, so `raman`,
-`drifts` and `tpd` are refused at validation. `calibration.kind` has the same shape but does carry
-`other`. Relaxing it is a schema change and therefore the PI's call (`COLLABORATION.md` section 5);
-it is recorded as an open item rather than assumed.
+No modality is closed off by name. `dataset.measurement_type` was an enum of eight through
+schema 0.3.0, which refused `raman`, `drifts` or `tpd` at validation; it is now an open
+lowercase-with-underscores string with a list of known values (`prbs_kinetics`, `ms`, `ir_gas`,
+`ir_transient`, `xas_mes`, `steady_state`, `characterization`, `computational`), and an unknown
+value validates with an advisory warning. `calibration.kind` carries `other` for the same reason.
 
 The reason declarations stay few is that they are what three institutions build against. The
 reason implementations may be many is that a bench, a lab and a student are different owners.
@@ -185,8 +184,9 @@ the *source* rather than of a human's memory dissolves all three.
 A campaign is where science happens and where nothing is implemented. Its record (the
 `campaign` document kind) pins the exact tool identities the study ran with — a lockfile — so
 "which code produced this study" is answerable without walking every artifact. The five
-CO-oxidation notebooks, the PSU reproduction chain, the model-specs and the pipelines are a
-campaign; what remains of `tcat-campaign-coox` after its tools are extracted is the first one.
+CO-oxidation notebooks, the reference-reproduction chain, the model-specs and the pipelines are a
+campaign; what remained of the original CO-oxidation repository after its tools were extracted
+was the first one. `tcat-campaign-synth-coox` is the public example of one.
 
 **Diagrams are the lockfile's audit.** `tcat-diagram --campaign <record>` draws the study's
 whole lineage from provenance and draws the pins beside it; `--check` fails, by artifact and by
@@ -199,7 +199,7 @@ without opening a record.
 
 ## Staging
 
-1. **Done 2026-09-08 in place** (`tcat-tool-standard` 0.4.0 / contract 0.2.0, schema 0.3.0, `tcat-campaign-coox` from 2cb3f6a): packages laid out under their future names inside one
+1. **Done 2026-09-08 in place** (`tcat-tool-standard` 0.4.0 / contract 0.2.0, schema 0.3.0): packages laid out under their future names inside one
    distribution; `tools.py` cut by call graph into one `cli.py` per tool; `campaign.py` cut into
    its model, fit and design halves; the kinetics↔fitter couplings broken; per-tool identity
    with automatic digests; spec bodies hashed minus a prose allowlist; `solvers.json`;
@@ -210,7 +210,7 @@ without opening a record.
    CODEOWNERS, CITATION and the bare command name. A second, smaller re-hash came with it,
    because each tool now stamps its own repository as its spoke and that literal is in
    the AST. Fifteen repositories where there were eight.
-3. **Done 2026-09-09.** The residue is `tcat-campaign-coox`; its `campaign.json` is its
+3. **Done 2026-09-09.** The residue is the original CO-oxidation campaign; its `campaign.json` is its
    manifest and lockfile (seven identities pinned, `tcat-campaign check` in CI);
    `tcat-campaign-standard` (`CAMPAIGN.md`, the notebook kit, the claim register, the check)
    was seeded from the campaign's kit; the campaign skeleton ships in the campaign standard (`tcat-campaign init`). Later the same
@@ -226,7 +226,7 @@ Three hubs, one per kind of thing that has a standard, named the same way:
 |---|---|---|---|
 | `tcat-data-standard` | `tcat-data-standard` | `tcat_data` → `tcat_data` | what a valid **record** is (every document kind, `campaign` included) |
 | `tcat-tool-standard` | `tcat-tool-standard` | `tcat_tool` → `tcat_tool` | what a valid **tool** is: contract, declarations, SDK, `tcat-conform` |
-| — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (today `tcat-campaign-coox/examples/_notebook_kit.py` + `tcat_coox.notebook.Session`), a `tcat-campaign check` |
+| — | `tcat-campaign-standard` | `tcat_campaign` | what a valid **study** is: layout, the lockfile rule, the notebook kit and claim register (seeded from the first campaign's own kit), a `tcat-campaign check` |
 
 "Analysis" was ambiguous — it named a hub that implements no analysis — and the data/tool/campaign
 triple reads without explanation. `tcat-index` stays as the DMSP's research database (the
@@ -323,7 +323,7 @@ flowchart LR
     CS["tcat-campaign-standard<br/>what a valid study is"]
   end
   subgraph D [data spokes]
-    d1["tcat-data-psu-coox"]
+    d1["tcat-data-synth-coox"]
   end
   subgraph L [libraries]
     k["tcat-kinetics"]
@@ -332,7 +332,7 @@ flowchart LR
     t1["tcat-fit"]; t2["tcat-design"]; t3["tcat-calibrate-ms"]; t4["tcat-spec · tcat-ingest · tcat-report"]
   end
   subgraph C [campaigns — data × tools → science]
-    c1["tcat-campaign-coox<br/>specs · pipelines · notebooks · lockfile"]
+    c1["tcat-campaign-synth-coox<br/>specs · pipelines · notebooks · lockfile"]
   end
   DS -. governs .-> D
   TS -. governs .-> T

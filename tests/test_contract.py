@@ -324,7 +324,7 @@ def test_stdin_is_read_when_asked_explicitly(tmp_path):
 
 
 def test_a_stub_fails_loudly_and_names_what_it_needs(capsys, tmp_path):
-    code = _stub(stub_reason="real MS exports from the Rioux lab").main(
+    code = _stub(stub_reason="real MS exports from the instrument's owner").main(
         ["--store", str(tmp_path)]
     )
     err = capsys.readouterr().err

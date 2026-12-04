@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-calibrate",
   "prefix": "conc",
   "summary": "Apply a sensor model to a canonical signal, emitting a derived trace in physical units.",
@@ -12,7 +12,7 @@
         "role": "signal",
         "accepts": "dataset",
         "layer": "canonical",
-        "description": "The raw-quantity trace. Position 0."
+        "description": "The raw-quantity trace. Position 0. CANONICAL layer: raw counts, ion currents or single-beam intensities in a tidy container with units and uncertainty declared per channel -- what tcat-ingest emits. The data standard's layers name the state of the container, not of the quantity, so `raw counts` live in the canonical layer. An implementation must REFUSE a raw-layer record (an instrument file that has not passed the canonical gate) and a derived one (a sensor model has already been applied), naming the field. One declared exception: a sensor model that is the SECOND stage of a chain reads the first stage's derived output -- `ir-band-area` reads the absorbance dataset `ir-absorbance` emits -- and is guarded by `corrections_applied` instead."
       },
       {
         "role": "calibration",
@@ -32,7 +32,7 @@
     "layer": "derived",
     "quantity_change": "quantity",
     "validates_against": "dataset",
-    "description": "A derived trace whose channels declare the NEW quantity, with calibration_ref citing the sensor model. Calibration uncertainty, where the sensor model states one, travels as the cited calibration's per-coefficient sigmas -- a rank-q systematic, not a per-point sigma column; see the description for why the folded-in shape was wrong."
+    "description": "A derived trace whose channels declare the NEW quantity, with calibration_ref citing the sensor model. Calibration uncertainty, where the sensor model states one, travels as the cited calibration's per-coefficient sigmas -- a rank-q systematic, not a per-point sigma column; see the description for why the folded-in shape was wrong. The record's `provenance` is the artifact's own id: the record the SDK commits beside the document is the provenance, stamped from the code that ran, so the document repeats neither a tool version nor a timestamp and two runs of one computation write the same bytes. It inherits from its input what is true of the output (sample, protocol, instrument, access terms, status) and not what describes the input record (its review, its stewards, its free-text notes, its provenance); `files` lists the table or container beside it, checksummed."
   },
   "parameters": [
     {
@@ -41,21 +41,21 @@
       "capability": "interpolation-rules",
       "default": "hold_constant",
       "hashed": true,
-      "description": "How to interpolate between time-indexed calibration entries. Hashed and recorded in provenance, which is what makes hold_constant versus linear an auditable decision producing distinct artifacts rather than a default nobody can find later."
+      "description": "How to interpolate between time-indexed calibration entries. Hashed and recorded in provenance, which is what makes hold_constant versus linear an auditable decision producing distinct artifacts rather than a default nobody can find later. An implementation that does not interpolate must say so and REFUSE: tcat-calibrate-ms accepts hold_constant only, on calibrations with exactly one entry, and refuses anything else; tcat-calibrate-ir accepts hold_constant only."
     },
     {
       "name": "sensor_model",
       "type": "enum",
       "capability": "sensor-models",
       "hashed": true,
-      "description": "Which sensor model maps signal to state variable. Absent means infer from the calibration's `kind`."
+      "description": "Which sensor model maps signal to state variable. Absent means the IMPLEMENTATION's default, which differs between the two: `ms-deconvolved-linear` for tcat-calibrate-ms (`--sensor-model`), `ir-absorbance` for tcat-calibrate-ir. Nothing is inferred from the calibration's `kind`; an explicit value equal to an implementation's default is the same computation and mints the same id there."
     },
     {
       "name": "floor_policy",
       "type": "enum",
       "default": "apply",
       "hashed": true,
-      "description": "What to do at a floor the calibration declares. `apply` clamps, reproducing the source export, which is what makes a published result reproducible at all. `preserve` keeps the pre-clamp value -- not physical point by point, but unbiased, and the information a clamp destroys is only recoverable while the raw layer is upstream. MUST be hashed: on the PSU CO-oxidation corpus the two settings differ on 18.4% of the CO2 points, so an unhashed policy would let a clamped and an unclamped trace collide on one artifact id. The censoring flag is identical under both, because it records where the floor WOULD bind rather than what was done about it.",
+      "description": "What to do at a floor the calibration declares. `apply` clamps, reproducing the source export, which is what makes a published result reproducible at all. `preserve` keeps the pre-clamp value -- not physical point by point, but unbiased, and the information a clamp destroys is only recoverable while the raw layer is upstream. MUST be hashed: on a real CO-oxidation corpus the two settings differ on a substantial fraction of the CO2 points, so an unhashed policy would let a clamped and an unclamped trace collide on one artifact id. The censoring flag is identical under both, because it records where the floor WOULD bind rather than what was done about it.",
       "enum": [
         "apply",
         "preserve"
@@ -70,9 +70,9 @@
         "asls",
         "joint-spline"
       ],
-      "default": "rubberband",
+      "default": "joint-spline",
       "hashed": true,
-      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands, so its coefficients sit in the covariance (the principled choice where the spline and the bands are jointly identifiable, which on broad bands they may not be -- an implementation should say what it measured before making it a default); none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
+      "description": "IR (sensor_model=ir-band-area): how the smooth non-chemical offset under the bands is separated from them before, or with, the band fit. rubberband = the lower piecewise-linear envelope (clamps A>=0; removes a Lorentzian band's wings with the baseline, so reads its area low; the default before 0.10.0); asls = asymmetric least squares (does not clamp; differentiable in its hyperparameters); joint-spline = a low-order B-spline fitted WITH the bands, so its coefficients sit in the covariance and a band's wings are not removed as baseline (THE DEFAULT since contract 0.10.0, PI 2026-11-11; on broad bands the spline and a band may not be jointly identifiable, which the implementation's certificates and derivative audit report); none = fit the absorbance as is. Each gives different areas, so the choice is hashed. Not applicable to ir-absorbance, which emits the unbaselined absorbance -- an implementation canonicalises it away there and refuses an explicit value, so the assumption lives exactly where it is made."
     },
     {
       "name": "baseline_lambda",
@@ -111,7 +111,7 @@
       ],
       "default": "trf-jax",
       "hashed": true,
-      "description": "IR (ir-band-area): which bounded least-squares solver fits each frame. trf-jax = scipy's trust-region-reflective solver driven by an automatically differentiated Jacobian, the default and the only one whose optimum carries sensitivities; slsqp-reference = the walkthrough's SLSQP algorithm verbatim, kept to reproduce the frozen notebook outputs. Different computations, so hashed (fragile 16); measured to disagree on overlapped-band areas by tens of per cent where the SLSQP stops early on a flat valley."
+      "description": "IR (ir-band-area): which bounded least-squares solver fits each frame. trf-jax = scipy's trust-region-reflective solver driven by an automatically differentiated Jacobian, the default and the only one whose optimum carries sensitivities; slsqp-reference = the walkthrough's SLSQP algorithm verbatim, kept to reproduce the frozen notebook outputs. Different computations, so hashed; measured to disagree on overlapped-band areas by tens of per cent where the SLSQP stops early on a flat valley."
     },
     {
       "name": "warm_start",
@@ -122,7 +122,7 @@
       ],
       "default": "none",
       "hashed": true,
-      "description": "IR (ir-band-area): none = every frame starts from the anchors and frames are independent; previous = frame i starts from frame i-1's optimum. The second makes a frame's fit depend on the frames before it, so it is hashed. Measured 2026-09-22 on the 2054 export: no change in total residual, so none is the default."
+      "description": "IR (ir-band-area): none = every frame starts from the anchors and frames are independent; previous = frame i starts from frame i-1's optimum. The second makes a frame's fit depend on the frames before it, so it is hashed. Measured on a real export: no change in total residual, so none is the default."
     },
     {
       "name": "stride",
@@ -170,7 +170,7 @@
       "type": "string",
       "default": "resolved",
       "hashed": true,
-      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature AND ONE instrument line width for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at 800 K while CO2 read 395 K). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area. The line width is held with the temperature: it is the spectrometer's, not the species'."
+      "description": "IR (ir-band-area), when the spec declares gas-phase species: how the rotational temperature of their envelopes is set. `resolved` (default) estimates ONE temperature AND ONE instrument line width for the run from the species most isolated from the surface bands, jointly over sampled frames, and holds it for every species in every frame -- the gas has one temperature, and a buried envelope left free per frame runs to its bound and becomes a pedestal (measured: CO at its temperature ceiling while CO2 read a physical value). `fit` estimates one temperature per frame, shared by the species. A number holds it at that value in kelvin. Hashed: it changes every gas area. The line width is held with the temperature: it is the spectrometer's, not the species'."
     },
     {
       "name": "lineshape",
@@ -219,16 +219,19 @@
       "install": "pip install -e \".[fit]\"",
       "status": "conforming",
       "uses_sdk": true,
+      "defaults": {
+        "sensor_model": "ms-deconvolved-linear"
+      },
       "conformance": {
         "command": "tcat-calibrate-ms",
         "checked": "2026-09-09"
       },
-      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across all 26 runs: 130,537 of 130,560 values bit-identical, 23 within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Extracted from tcat-campaign-coox into its own repository on 2026-09-09 (Stage 2); the campaign that exercises it stays there.",
+      "notes": "Applies the full MS chain to raw ion counts: cracking deconvolution (ordered -- CO before the O2 channel consumes it), analyser-pressure normalisation, a CO-tracking baseline, a clamp at zero, and a per-channel linear sensitivity. Takes the sensitivity and fragmentation calibrations as two inputs and refuses a partial pair.\n\nVerified by reproducing the source instrument's own computed mole fractions from raw counts across every run: bit-identical in all but a handful of values, those within one ULP, none worse. The one row per run that differs is the workbook's own inconsistency -- its O2 column references a parameter cell on the first data row and a hard-coded literal on the rest -- and substituting the declared value reproduces that row exactly.\n\nStill refuses to double-correct: a dataset recording either calibration under corrections_applied is rejected rather than processed. Consumes the canonical layer only: a raw-layer or derived signal is refused by name. Extracted from a private campaign repository into its own repository on 2026-09-09 (Stage 2). Applies one calibration entry, held constant: any other interpolation rule, and a calibration with more than one entry, is refused until time-indexed interpolation is wired. A failure inside the chain is a refusal naming the cause.",
       "stages": [
         {
-          "name": "verify-or-apply",
+          "name": "verify-or-refuse",
           "module": "tcat_calibrate_ms/calibrate.py",
-          "summary": "Pre-calibrated inputs are CHECKED against corrections_applied and passed through; raw counts proceed to the chain. Refuses to double-correct."
+          "summary": "The signal must be the canonical layer; a dataset that records either calibration, a fragmentation split or a linear calibration under corrections_applied is REFUSED rather than passed through or corrected twice. Raw counts proceed to the chain."
         },
         {
           "name": "cracking deconvolution",
@@ -269,14 +272,17 @@
       "spoke": "tcat-calibrate-ir",
       "repository": "https://github.com/TransientCatalysis/tcat-calibrate-ir",
       "language": "python",
-      "install": "pip install -e \".[fit]\"",
+      "install": "pip install -e .",
       "status": "conforming",
       "uses_sdk": true,
+      "defaults": {
+        "sensor_model": "ir-absorbance"
+      },
       "conformance": {
         "command": "tcat-calibrate-ir",
         "checked": "2026-09-22"
       },
-      "notes": "The transient-IR chain, in two sensor models on one CLI. ir-absorbance: a canonical single-beam dataset (the 2-D Zarr container) plus an ir_reference calibration -> a derived 2-D absorbance dataset, -log10(I/I0), no baseline, so the reference spectrum is a cited artifact and swappable. ir-band-area: that absorbance dataset plus a band model-spec (from tcat-peaks-ir, or hand-registered) -> a derived tidy CSV of per-band integrated areas, FWHMs, centres and Gunnar Sly's geometric resolution score per frame, with the baseline, solver and stride hashed and the frame's convergence certificate recorded. The report carries d(area)/d(eta), d(area)/d(reference spectrum), d(area)/d(baseline hyperparameters) per frame and band, computed by the implicit function theorem at the fitted optimum and audited against finite-difference refits -- the analytic version of the data-side nuisance column marginalize.py obtains by differences through the MS chain.\n\nAll numerics live in the library tcat-spectra (declared in Tool.libraries). Ported from Gunnar L. Sly's (PSU) walkthrough; the discovery stage reproduces his five components and seven anchors to printed precision, the slsqp-reference solver reproduces his frozen per-frame fits to the solver's own tolerance (residual within 0.8 %), and the default trf-jax solver reaches a lower residual on 1944 of 1999 frames.",
+      "notes": "The transient-IR chain, in two sensor models on one CLI. ir-absorbance: a canonical single-beam dataset (the 2-D Zarr container) plus an ir_reference calibration -> a derived 2-D absorbance dataset, -log10(I/I0), no baseline, so the reference spectrum is a cited artifact and swappable. ir-band-area: that absorbance dataset plus a band model-spec (from tcat-peaks-ir, or hand-registered) -> a derived tidy CSV of per-band integrated areas, FWHMs, centres and Gunnar Sly's geometric resolution score per frame, with the baseline, solver and stride hashed and the frame's convergence certificate recorded. The report carries d(area)/d(eta), d(area)/d(reference spectrum), d(area)/d(baseline hyperparameters) per frame and band, computed by the implicit function theorem at the fitted optimum and audited against finite-difference refits -- the analytic version of the data-side nuisance column a study otherwise obtains by finite differences through the MS chain.\n\nAll numerics live in the library tcat-spectra (declared in Tool.libraries). Ported from Gunnar L. Sly's (Penn State) walkthrough; the discovery stage reproduces its components and anchors to printed precision, the slsqp-reference solver reproduces its frozen per-frame fits to the solver's own tolerance, and the default trf-jax solver reaches a lower residual on nearly every frame. Since contract 0.10.0: the default baseline is joint-spline; the ir_reference calibration must record the reference's sha256 (refused otherwise); a band specification is read by NAME (mu_/h_/w_<tag>, tag = the anchor to the nearest cm-1; missing, stray or colliding names refused); a height's bounds are optional, and when stated the upper is a cap and the lower must be 0; scipy, jax and zarr are hard dependencies.",
       "stages": [
         {
           "name": "verify-or-refuse",
@@ -286,7 +292,7 @@
         {
           "name": "absorbance",
           "module": "tcat_spectra/beer_lambert.py",
-          "summary": "-log10(I/I0) against the reference spectrum the ir_reference calibration cites. No baseline here: the baseline is a modelling assumption and is applied where the model is fitted."
+          "summary": "-log10(I/I0) against the reference spectrum the ir_reference calibration cites. No baseline here: the baseline is a modelling assumption and is applied where the model is fitted. The calibration must carry the reference's sha256, and the container's reference must hash to it; otherwise refused."
         },
         {
           "name": "noise model",
@@ -311,7 +317,7 @@
         {
           "name": "band fit",
           "module": "tcat_spectra/bandfit.py",
-          "summary": "Bounded least squares per frame with the model-spec's bounds; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error. The profile family (fixed eta, free eta, split asymmetric) is a hashed choice.",
+          "summary": "Bounded least squares per frame with the model-spec's bounds, each of which must have lower < upper: an empty or inverted box is refused by name (the specification, the parameter, the band, the bounds) before any frame is fitted; the ordering constraints of the source notebook are redundant under those bounds and are not imposed. Projected-gradient certificate per frame; inert bands and bound-pinned parameters flagged. Gas-phase CO and CO2 declared by the spec are fitted as whole rovibrational envelopes (one amplitude and width each, one rotational temperature for the run by default -- see gas_temperature), not as pairs of bands. Under weighting=noise the residual is AR(1)-whitened and each area carries a conditional standard error. The profile family (fixed eta, free eta, split asymmetric) is a hashed choice.",
           "hashed_choices": [
             "solver",
             "warm_start",

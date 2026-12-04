@@ -41,7 +41,7 @@ Four levels, and you should be at 0 or 1 far longer than feels natural:
 `ephemeral` artifacts. The tool says so and carries on:
 
 ```
-tcat-fit-coox: working tree is dirty, so this artifact is EPHEMERAL rather than durable.
+tcat-fit: working tree is dirty, so this artifact is EPHEMERAL rather than durable.
   Its provenance would record git_sha 'dirty' -- the code behind it could not be
   recovered -- so it must not enter a registry or sync between institutions.
   It is still written and still cached; commit and re-run to mint a durable one.
@@ -58,10 +58,15 @@ developing; blocking that breaks the loop this exists to protect. You keep the
 artifact and the caching. What you lose is the ability to register or promote it,
 which you should not have wanted yet.
 
-A package without git metadata reports `unknown` rather than `dirty` and, since
-contract 0.7.0, is downgraded too: a tree installed non-editable without its
-repository, or a dirty tree built into a wheel, is as unrecoverable as a dirty
-checkout. A release wheel built from a tag passes its sha through `git_sha_value`.
+Uncommitted code includes a NEW module: an untracked `*.py` file under the
+package counts as dirty, because it ran and the commit does not contain it.
+
+A package without git metadata reads the commit its install recorded: a
+`git+https://...@<sha>` install records it under PEP 610, and a wheel built by the
+`setup.py` build hook carries `_tcat_build.json` (the commit, and whether the
+package was dirty when it was built). With neither it reports `unknown` and, since
+contract 0.7.0, is downgraded like `dirty`: code whose commit cannot be named is as
+unrecoverable as uncommitted code.
 
 ### Level 2 is per SESSION, not per tree
 
@@ -78,8 +83,8 @@ same version number, because nothing compares two consecutive builds.
 So take a worktree, one per session, and name the store after it:
 
 ```bash
-git worktree add ../wt/psu-chain <commit>      # pinned; your source cannot move
-export TCAT_STORE=~/tcat-stores/coox-psu-chain # and neither can your store
+git worktree add ../wt/my-chain <commit>       # pinned; your source cannot move
+export TCAT_STORE=~/tcat-stores/my-chain       # and neither can your store
 ```
 
 That is the only measure here that PREVENTS the fork. Everything else detects
@@ -181,7 +186,7 @@ A connected contribution is a **declaration in the hub plus a spoke that passes 
 
 Model names, criterion names, interpolation rules, converter names — anything whose **value is hashed into an artifact id** — must be added to `declarations/capabilities/` before a spoke uses it.
 
-Not bureaucracy. `--param model=lh-two-site` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
+Not bureaucracy. `--param model=microkinetic` becomes part of an artifact's identity, so two spokes independently minting one name for different procedures makes two computations collide on a single id, and the store serves the wrong bytes with **no error anywhere**. A small PR prevents an unfixable class of bug.
 
 Add the entry with `status: declared` and a `blocked_on` line while you build; flip it to `available` when it works.
 
@@ -193,7 +198,7 @@ Add the entry with `status: declared` and a `blocked_on` line while you build; f
 
 Everything downstream depends on calibration code, so it gets a tighter gate than a fitting tool.
 
-1. **Reviewed by whoever owns the instrument.** Not by whoever is available. The MS sensor model is the Rioux lab's to approve; the XAS model is Frenkel's. The spoke manifest's `contacts` block exists so the reviewer is identifiable.
+1. **Reviewed by whoever owns the instrument.** Not by whoever is available. The MS sensor model is the mass spectrometer's owners' to approve; the XAS model is the beamline group's. The spoke manifest's `contacts` block exists so the reviewer is identifiable.
 2. **Never silently applied to existing artifacts.** A calibration change produces new artifacts with new ids; it does not mutate old ones. The data standard enforces a content-addressed `calibration_id` so a hand-written label cannot be edited in place.
 3. **Calibration uncertainty must propagate.** Dropping it makes every derived trace look more certain than it is, and the loss is invisible downstream.
 4. **Background subtraction and reference selection stay separate**, each with its own cited artifact. Fold either into the sensor model and a later revision cannot be traced to the traces it affected.

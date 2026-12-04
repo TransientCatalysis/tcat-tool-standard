@@ -9,6 +9,7 @@ Layout::
                                                       artifact (contract 0.7.0), each with its
                                                       own provenance.json; get() returns the first
       .incoming/<uuid>/                  in-flight writes, never visible as an artifact
+      .incoming/<uuid>.owner             who is writing it (pid, host, start time)
 
 Sharded by the id's tool prefix so a listing stays browsable -- ``ls fit/`` shows
 the fits. The prefix carries no authority; it is for humans.
@@ -31,8 +32,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import socket
+import time
 import uuid
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
@@ -64,6 +68,41 @@ def payload_digest(directory: str | Path) -> str:
         h.update(f.read_bytes()); h.update(b"\0")
     return h.hexdigest()
 INCOMING = ".incoming"
+
+#: Suffix of the owner record written beside each staging directory. Beside it,
+#: never inside: whatever is inside is committed as the artifact's payload.
+OWNER_SUFFIX = ".owner"
+
+#: How old an in-flight write with no live owner must be before a sweep removes
+#: it. A staging directory with an owner record is judged by that record (a live
+#: process on this host keeps it); this threshold decides only the cases the
+#: record cannot -- no record (a write by an older SDK, or a crash between mkdir
+#: and the record), or an owner on ANOTHER host sharing the store, whose process
+#: this host cannot see. A run can legitimately stage for many hours, so the
+#: threshold is a week rather than a day: sweeping a live multi-day run destroys
+#: it, whereas leaving an abandoned directory a few more days costs only disk.
+SWEEP_MIN_AGE_S = 7 * 24 * 3600
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+@dataclass
+class SweepReport:
+    """What a sweep removed and what it left, with the reason for each skip."""
+
+    removed: list[str] = field(default_factory=list)
+    skipped: list[tuple[str, str]] = field(default_factory=list)
+
 
 #: Environment variable naming the store root, so tools do not each invent a flag.
 STORE_ENV = "TCAT_STORE"
@@ -201,12 +240,10 @@ class LocalStore:
                 # Different filesystem: copy into a sibling staging dir, then
                 # rename, so the commit is still atomic even though the
                 # transfer is not.
-                staging = self._incoming()
-                staging.mkdir(parents=True, exist_ok=True)
-                tmp = staging / target.name
-                shutil.copytree(source, tmp)
-                os.rename(tmp, target)
-                shutil.rmtree(staging, ignore_errors=True)
+                with self.staging() as staging:
+                    tmp = staging / target.name
+                    shutil.copytree(source, tmp)
+                    os.rename(tmp, target)
         except BaseException:
             if retired is not None and not target.exists():
                 os.rename(retired, target)
@@ -245,15 +282,21 @@ class LocalStore:
 
         Lives under the store root so the final commit is a same-filesystem
         rename. Removed on failure, so a killed run leaves scratch behind at
-        worst -- never an artifact.
+        worst -- never an artifact. An owner record (pid, host, start time) is
+        written BESIDE it for its lifetime, so ``sweep_incoming`` can tell a live
+        run's scratch from an abandoned one.
         """
         tmp = self._incoming()
         tmp.mkdir(parents=True, exist_ok=True)
+        owner = tmp.with_name(tmp.name + OWNER_SUFFIX)
+        owner.write_text(json.dumps({"pid": os.getpid(), "host": socket.gethostname(),
+                                     "started": time.time()}), encoding="utf-8")
         try:
             yield tmp
         finally:
             if tmp.exists():
                 shutil.rmtree(tmp, ignore_errors=True)
+            owner.unlink(missing_ok=True)
 
     def iter_ids(self, prefix: str | None = None) -> Iterator[str]:
         """Every committed artifact id, optionally filtered by tool prefix."""
@@ -273,16 +316,56 @@ class LocalStore:
             (self.get(artifact_id) / PROVENANCE_FILENAME).read_text(encoding="utf-8")
         )
 
-    def sweep_incoming(self) -> int:
-        """Remove abandoned in-flight writes. Returns how many were removed.
+    def sweep_incoming(self, *, min_age_s: float = SWEEP_MIN_AGE_S,
+                       now: float | None = None) -> SweepReport:
+        """Remove abandoned in-flight writes; never a live one.
 
-        Safe at any time: nothing under ``.incoming/`` is ever an artifact.
+        Nothing under ``.incoming/`` is an artifact, but a directory there may be
+        a run still writing its payload: removing it makes that run fail at its
+        commit after hours of work. So a directory is removed only when its
+        owner record names a process on THIS host that no longer exists, or when
+        it is older than ``min_age_s`` and no live owner on this host claims it
+        (no owner record, or an owner on another host). Everything else is
+        skipped and reported with its reason.
         """
+        report = SweepReport()
         base = self.root / INCOMING
         if not base.is_dir():
-            return 0
-        n = 0
-        for entry in list(base.iterdir()):
-            shutil.rmtree(entry, ignore_errors=True)
-            n += 1
-        return n
+            return report
+        now = time.time() if now is None else now
+        host = socket.gethostname()
+        for entry in sorted(base.iterdir()):
+            if entry.name.endswith(OWNER_SUFFIX):
+                if not entry.with_name(entry.name[: -len(OWNER_SUFFIX)]).exists():
+                    entry.unlink(missing_ok=True)  # the run finished between listings
+                continue
+            owner_path = entry.with_name(entry.name + OWNER_SUFFIX)
+            owner = None
+            if owner_path.is_file():
+                try:
+                    owner = json.loads(owner_path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    owner = None
+            started = (owner or {}).get("started")
+            try:
+                age = now - (float(started) if started is not None else entry.stat().st_mtime)
+            except (OSError, TypeError, ValueError):
+                age = 0.0
+            reason = None
+            if owner and owner.get("host") == host and isinstance(owner.get("pid"), int):
+                if _pid_alive(owner["pid"]):
+                    reason = f"live: process {owner['pid']} on this host is still running"
+            elif age < min_age_s:
+                who = (f"owned by host {owner.get('host')!r}, whose processes this host "
+                       "cannot see" if owner else "no owner record")
+                reason = f"{who}; {age / 3600:.1f} h old, under the {min_age_s / 3600:.0f} h threshold"
+            if reason:
+                report.skipped.append((entry.name, reason))
+                continue
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+            else:
+                entry.unlink(missing_ok=True)
+            owner_path.unlink(missing_ok=True)
+            report.removed.append(entry.name)
+        return report

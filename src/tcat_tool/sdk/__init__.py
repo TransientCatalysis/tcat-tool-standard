@@ -17,50 +17,37 @@ What is here
 ``ids``            artifact ids, delegating the hash rule to the data standard
 ``provenance``     records built, validated, written; chain walking
 ``store``          the four-method store interface and a local implementation
-``interpolation``  the ``hold_constant`` / ``linear`` rules, applied to a
-                   time-indexed calibration
 ``ensemble``       the sample-not-summary uncertainty container
-``protocols``      candidate experiments, validated against the data standard
-``sensors``        the ``SensorModel`` protocol -- the shape, not any physics
+``identity``       a tool's identity, derived from its source
 
-Nothing here implements science. ``sensors`` gives the protocol a sensor model
-must satisfy; the models themselves are spoke code, named in the hub's
-``sensor-models`` capability registry.
+Nothing here implements science. Sensor models, interpolation rules and
+candidate protocols are spoke code, named in the hub's capability registries.
 """
 
 from .contract import RunContext, Tool, ToolError, entry_point, parse_param
 from .ensemble import METHOD_FAMILIES, Ensemble, EnsembleError
-from .ids import artifact_id, short_name_from, today_utc
-from .interpolation import INTERPOLATION_RULES, InterpolationError, apply_rule
-from .protocols import DESIGN_SPACE, Candidate, enumerate_grid
-from .provenance import build_record, chain, read_record, write_record
-from .sensors import SensorModel, SensorResult
+from .ids import artifact_id, short_name, short_name_from, today_utc
+from .provenance import build_record, chain, read_record, reverse_dependents, write_record
 from .store import ArtifactMeta, ArtifactStore, LocalStore
 
 __all__ = [
-    "DESIGN_SPACE",
-    "INTERPOLATION_RULES",
     "METHOD_FAMILIES",
     "ArtifactMeta",
     "ArtifactStore",
-    "Candidate",
     "Ensemble",
     "EnsembleError",
-    "InterpolationError",
     "LocalStore",
     "RunContext",
-    "SensorModel",
-    "SensorResult",
     "Tool",
     "ToolError",
-    "apply_rule",
     "artifact_id",
     "build_record",
     "chain",
     "entry_point",
-    "enumerate_grid",
     "parse_param",
     "read_record",
+    "reverse_dependents",
+    "short_name",
     "short_name_from",
     "today_utc",
     "write_record",

@@ -1,9 +1,8 @@
 {
-  "contract_version": "0.9.0",
+  "contract_version": "0.10.0",
   "name": "tcat-store",
-  "prefix": "store",
   "summary": "Inspect and maintain the local artifact store: list, stat, path, sweep, and garbage-collect ephemeral artifacts.",
-  "description": "Infrastructure. Exists because a content-addressed store is opaque by design -- ids are hashes, so without a tool the only way to see what is in one is to read directory names and guess.\n\n`gc --ephemeral` is what makes durability marking do work rather than merely be recorded. It deliberately has no way to delete durable artifacts: deciding a fitted result is disposable is not a decision a maintenance tool should be able to make.\n\nLike tcat-provenance, produces no artifact and so does not obey the full contract.",
+  "description": "Infrastructure. Exists because a content-addressed store is opaque by design -- ids are hashes, so without a tool the only way to see what is in one is to read directory names and guess.\n\n`gc --ephemeral` is what makes durability marking do work rather than merely be recorded. It deliberately has no way to delete durable artifacts: deciding a fitted result is disposable is not a decision a maintenance tool should be able to make.\n\nLike tcat-provenance, a non-minting utility (`utility: true`): it produces no artifact, so the artifact half of the contract (an id on stdout, a dry run, hashed parameters) does not apply.",
   "inputs": {
     "min": 0,
     "max": 0,
@@ -36,6 +35,7 @@
     "cost": "instant"
   },
   "status": "conforming",
+  "utility": true,
   "implementations": [
     {
       "spoke": "tcat-tool-standard",
@@ -47,6 +47,5 @@
       "notes": "Hub infrastructure."
     }
   ],
-  "durability_default": "ephemeral",
   "resumable": false
 }

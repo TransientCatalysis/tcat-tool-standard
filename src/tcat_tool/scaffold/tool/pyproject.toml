@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "REPLACE -- what this spoke implements, in one line."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 # Placeholders that are still VALID, so the template installs and `tcat-conform`
 # runs before anyone has edited anything. A template you have to fix before you
 # can try it is a template people abandon at step one.
@@ -18,7 +18,7 @@ authors = [{ name = "REPLACE ME", email = "replace-me@example.com" }]
 # WITHOUT the SDK -- a Rust binary, a MATLAB wrapper -- does not need this at all,
 # and tcat-conform cannot tell the difference. The SDK is a convenience.
 dependencies = [
-    "tcat-tool-standard>=0.1",
+    "tcat-tool-standard>=0.7,<1",
 ]
 
 [project.optional-dependencies]
@@ -47,6 +47,14 @@ Homepage = "https://github.com/TransientCatalysis/REPLACE"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+# `setup.py` writes `_tcat_build.json` (the commit a wheel was built from) into
+# each package, so a wheel install records its commit and can mint durable
+# artifacts. It must be listed here to be shipped; rename the key if you rename
+# the package.
+[tool.setuptools.package-data]
+tcat_spoke_example = ["_tcat_build.json"]
+
 # `sandbox/` is deliberately outside src/ and therefore never packaged. A
 # half-finished idea must not become an installed dependency of something that
 # ships.
