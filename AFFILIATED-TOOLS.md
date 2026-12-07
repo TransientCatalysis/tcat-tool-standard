@@ -84,9 +84,9 @@ Two things to carry forward from it regardless of who wraps what:
 
 ### `circx`, the Gusmão differentiable-DAE solver — Gabriel Gusmão
 
-**Naming:** the package is `circx`. It is private, so nothing here binds a
-dependency or an import to it yet; the occurrences of the name are prose and
-registry notes, no code. A spoke wrapping it should be named for what it does
+**Naming:** the package is `circx`. No tcat tool imports or depends on it yet;
+the identifiability campaign uses it only as an independent forward cross-check
+and pins its release (below). A spoke wrapping it should be named for what it does
 (`tcat-fit-dae` or similar), not for the package.
 
 Differentiable solver for stiff DAE-constrained ODEs `ẋ = M f(x)` with a fast algebraic pseudo-steady-state block, in JAX. Re-solves the algebraic constraint inside the right-hand side ("PSSH-on-RHS"), with an SVD-conditioned Newton inner solve, and provides exact forward- and reverse-mode gradients through the constrained manifold via the implicit function theorem.
@@ -94,9 +94,11 @@ Differentiable solver for stiff DAE-constrained ODEs `ẋ = M f(x)` with a fast 
 | | |
 |---|---|
 | Language | Python / JAX (`jax`, `diffrax`, `equinox`) |
-| License | MIT, declared in `pyproject.toml` |
-| Visibility | **Private.** |
-| Note | Repository is `circx`. Its visibility and DOI plans are open questions for its author. |
+| License | MIT (`LICENSE`; portions adapted from RxnLab, same author) |
+| Visibility | Public: [github.com/gusmaogabriels/circx](https://github.com/gusmaogabriels/circx) |
+| Release | v0.1.0, commit `ed4f5ff` (2026-12-07); version DOI [10.5281/zenodo.24916796](https://doi.org/10.5281/zenodo.24916796) |
+| Agent access | Public MCP server (schema, examples, input validation; simulations run locally), listed in the MCP Registry as `io.github.gusmaogabriels/circx` |
+| Pinned by | `tcat-campaign-identifiability`: its `frozen/circx*` reference outputs match `examples/validation/paper-reference-sha256.txt` at v0.1.0 (17 files) |
 
 **Where it fits:** the stiff-integration core of `tcat-fit`, and `models/microkinetic.py`. This is the closest match of the three to the specific numerical problem in front of us — its stated primary application is heterogeneous catalysis microkinetic modeling, where surface intermediates equilibrate ~10^18 times faster than the gas phase.
 
@@ -136,9 +138,9 @@ And nothing in the contract has to change to accommodate any of them. Which back
 
 The spoke framing answers most of what used to be a list of hesitations: a spoke carries its own dependencies, its own license, and its own CI, so JAX's stack and EPL-2.0's terms stay inside the spoke that chose them.
 
-One of the three blockers cleared: **`discopt-mkm` is public and MIT**, so it can be depended on by a spoke today. Two remain before the others become spokes anyone else can install:
+Two of the three blockers have cleared: **`discopt-mkm` is public and MIT**, so it can be depended on by a spoke today, and `circx` is now public with a DOI. The list below keeps the cleared item for the record:
 
-1. **`circx` is private.** A spoke nobody can `pip install` cannot be a dependency of a reproducible pipeline, and it cannot be cited in a publication until it is public or archived with a DOI. Ask its author about visibility and a Zenodo deposit.
+1. ~~**`circx` is private.**~~ Cleared 2026-12-07: public, MIT, v0.1.0 with a Zenodo DOI (see its entry above).
 2. **`discopt-doe` declares no license.** No license means no permission to use, strictly read. `discopt` and `pounce` are EPL-2.0, so this is likely an oversight and a one-line fix upstream — but it needs asking before anything depends on the plugin. The DMSP names third-party license incompatibility as a legitimate reason to deviate from open release, so it is much better found now than at submission.
 
 On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through published APIs, in a spoke that is not part of the hub. That does not change the license of anything else, and both packages ship on PyPI expressly to be used that way. Worth a line in the release checklist rather than a discovery at submission, and worth a real answer from the institution's side rather than mine.
@@ -147,7 +149,6 @@ On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through publi
 
 | Question | Ask |
 |---|---|
-| Will `circx` be public or DOI-archived? | Solver author |
 | Can `discopt-doe` get a license declared? `discopt-mkm` shipped with MIT, so the plugin convention exists — this looks more like an oversight than a decision. | discopt author |
 | Will `discopt-mkm` be released on PyPI and archived with a DOI? A `git+https` install pin is workable for development but is not a citable dependency for a publication. | discopt author |
 | Does `TransientRun` want to grow a fitted `scale` and a mesh strategy for measured (non-square-wave) inlets, or is the custom-integrator path the intended one for data like ours? | discopt author / maintainer |
