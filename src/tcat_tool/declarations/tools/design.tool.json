@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.10.0",
+  "contract_version": "0.11.0",
   "name": "tcat-design",
   "prefix": "design",
   "summary": "Score and rank candidate experiments against a fit's posterior using a named criterion.",

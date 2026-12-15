@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.10.0",
+  "contract_version": "0.11.0",
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
@@ -22,7 +22,7 @@
       {
         "role": "anchor",
         "accepts": "uncertainty-ensemble",
-        "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains. A SEED: the anchor is recorded in provenance and must be retrievable, but it is an initial guess, not evidence, so a lockfile audit does not require it, or anything upstream of it, to be reproducible on the pinned toolchain (PI, 2026-10-01).",
+        "description": "OPTIONAL: a prior fit artifact whose optimum seeds the warm start. Routed by document kind, not position. For a joint (arrhenius-detailed-balance) fit, the mid-campaign optimum anchors the physical parameters. For a joint transition-state (tst-detailed-balance) BED fit, a joint fit in the same parameterisation -- typically the catalyst's differential joint fit -- seeds it by parameter NAME (contract 0.11.0): activation and adsorption (dH, dS) are per-site energies whose meaning does not depend on the reactor model, so one catalyst's energies carry across temperatures and reactor models; its log10_scale is not carried, a parameter it lacks keeps the default start, and the seed is clipped into the box, passed `bounds` included. For a per-temperature fit, every run is seeded from the anchor's optimum by constant NAME, with constants the anchor lacks at their lower bound -- the embedding point, which is what makes a nesting mechanism never report a worse fit than the mechanism it contains. A SEED: the anchor is recorded in provenance and must be retrievable, but it is an initial guess, not evidence, so a lockfile audit does not require it, or anything upstream of it, to be reproducible on the pinned toolchain (PI, 2026-10-01).",
         "seed": true,
         "optional": true
       },
@@ -166,6 +166,12 @@
       "type": "number",
       "hashed": true,
       "description": "The last scored time, in seconds of the record's clock; the integration ends there. Absent = the record's end. Refused under collocation-simultaneous."
+    },
+    {
+      "name": "bounds",
+      "type": "string",
+      "hashed": true,
+      "description": "Joint paths only (contract 0.11.0): a physical prior passed at fit time, so a box one study needs (an atomic-O binding range on one metal, say) is not written into a shared specification. A JSON object mapping a parameter NAME of the joint model to [lower, upper], e.g. {\"dH_O*\": [-250, -120]}. It may only NARROW the specification's box -- the specification's bounds carry the parameterisation's own physics, so widening is a change to the specification, made there -- and is refused, naming the field, when it names no parameter of the model, names log10_scale (whose box is the `scale` policy's), is not finite, or has lower >= upper. Not a hold: an estimability hold is removal from the optimisation vector, never a narrowed box. Hashed in one spelling (names sorted, numbers as floats), absent by default; the report records each passed box beside the specification's in `bounds_passed`. Refused on the per-run paths."
     },
     {
       "name": "jitter_probe",
