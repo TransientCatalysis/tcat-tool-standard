@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.11.0",
+  "contract_version": "0.12.0",
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
@@ -63,7 +63,7 @@
       "name": "solver",
       "type": "string",
       "hashed": true,
-      "description": "The integrator (or, for `collocation-simultaneous`, the estimation method) that evaluates the forward model inside the objective, from the `solvers` registry. Hashed because for a stiff problem the solver is not incidental to the answer. NO DEFAULT IS DECLARED because the default differs by reactor treatment: `sdirk2-damped-20x40` without a reactor block, `backward-euler-damped` with one; the tool canonicalises the unstated default away so stating it and omitting it are one id per path. `kvaerno5-diffrax` is the bed solver for numbers to quote. EXPERIMENTAL: `kvaerno3-diffrax-rtol1e-3` and `collocation-simultaneous`. Refused by name: `backward-euler-damped-6x6` (retired, kept in the library for reproducibility) and the reserved bed names `linear-cn-damped` and `qss-gas-damped`.",
+      "description": "The integrator (or, for `collocation-simultaneous`, the estimation method) that evaluates the forward model inside the objective, from the `solvers` registry. Hashed because for a stiff problem the solver is not incidental to the answer. NO DEFAULT IS DECLARED because the default differs by reactor treatment: `sdirk2-damped-20x40` without a reactor block, `backward-euler-damped` with one; the tool canonicalises the unstated default away so stating it and omitting it are one id per path. `kvaerno5-diffrax` is the bed solver for numbers to quote. EXPERIMENTAL: `kvaerno3-diffrax-rtol1e-3` and `collocation-simultaneous`. EXTERNAL (bed paths, contract 0.12.0): `plugin:<name>` selects a solver an installed package declares in the entry-point group `tcat_fit.axial_solvers`; such names are outside the `solvers` registry by design (the `plugin:` prefix keeps the namespaces apart, so a plugin never shadows a registered solver). The value is hashed and reported in its pinned spelling `plugin:<name>@<version>+<digest8>`, the digest being the tool identity's normalised-source digest over the plugin's package and the import packages it declares, so different plugin code is a different artifact; a pinned spelling that no longer matches the installed code is refused. Refused by name: `backward-euler-damped-6x6` (retired, kept in the library for reproducibility) and the reserved bed names `linear-cn-damped` and `qss-gas-damped`.",
       "capability": "solvers"
     },
     {
