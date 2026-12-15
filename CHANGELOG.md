@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.0 — contract, 2026-12-15
+
+Decided by the PI 2026-12-15 (the coox-axial PR #1 review). Minor: one new hashed parameter,
+absent by default, and one more anchor the joint bed fit accepts. Nothing minted under 0.10.0
+changes identity.
+
+**`tcat-fit` `bounds`.** Joint paths only. A JSON object mapping a parameter name of the joint
+model to `[lower, upper]`, e.g. `{"dH_O*": [-250, -120]}`: a physical prior passed at fit time
+instead of written into a shared specification (PI: energy bounds are passed, not hard-coded).
+It may only NARROW the specification's box, and is refused by name when it widens it, names no
+parameter, names `log10_scale`, or is not a finite lower < upper. Hashed in one spelling; the
+report records each passed box beside the specification's (`bounds_passed`). Measured reason:
+a catalyst's differential joint TST fit leaves atomic-O binding undetermined (Pd: dH_O* drifted
+to -19 kJ/mol, k_-3 ~ 1e16 /s), and no bed step size certifies a trajectory there.
+
+**`tcat-fit` joint bed anchor.** A joint TST bed fit accepts a joint TST fit report as its
+anchor and copies the energies by NAME (it refused one through 0.10.0), so one catalyst's
+differential joint fit seeds its bed fit across temperatures.
+
 ## Package 0.7.0 — SDK and checker, 2026-11-12
 
 The package that ships contract 0.10.0 (`declarations/VERSION`); the contract-visible items
