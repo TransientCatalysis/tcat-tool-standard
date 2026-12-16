@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.0 — contract, 2026-12-15
+
+Decided by the PI 2026-12-15 (review of TransientCatalysis/examples#1, the circx axial
+example). Minor: one new family of accepted `solver` values on the bed paths. Nothing minted
+under 0.11.0 changes identity.
+
+**`tcat-fit` `solver=plugin:<name>`.** A bed solver from an installed package, declared in the
+entry-point group `tcat_fit.axial_solvers` with the built-in compiler signature. Until now the
+only way in was writing into `tcat_fit.axial_fit.AXIAL_SOLVERS`, an internal table, which
+minted under a bare name that said nothing about the code behind it (two installs of
+different code, one artifact id: fragile 2). The value is hashed and reported as
+`plugin:<name>@<version>+<digest8>`, the tool identity's source digest over the plugin package
+and its declared libraries; a pinned value refuses on code it does not match. Plugin names
+stay out of the `solvers` registry (fragile 12); the `plugin:` prefix keeps the namespaces
+apart.
+
 ## 0.11.0 — contract, 2026-12-15
 
 Decided by the PI 2026-12-15 (the coox-axial PR #1 review). Minor: one new hashed parameter,
