@@ -34,3 +34,18 @@ def test_the_tool_skeleton_tells_nobody_to_make_it_private_or_find_a_token():
             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
             if banned.search(line)]
     assert hits == []
+
+
+def test_the_tool_skeletons_declaration_claims_the_current_contract():
+    """A new spoke's declaration is copied from the skeleton and kept, so a stale value here
+    is inherited by every spoke made after it: the XAS tools were born claiming 0.6.0 and
+    conformed against 0.12.0 for weeks. A contract bump moves this value in the same commit."""
+    import json
+
+    from tcat_tool import declare
+
+    decl = json.loads((scaffold_dir() / "declarations" / "tcat-fit-example.tool.json").read_text())
+    current = (declare.CONTRACT_ROOT / "VERSION").read_text().strip()
+    assert decl["contract_version"] == current, (
+        f"scaffold declaration says contract {decl['contract_version']}, the contract is "
+        f"{current}: set it in src/tcat_tool/scaffold/tool/declarations/tcat-fit-example.tool.json")

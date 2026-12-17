@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — scaffold only, 2026-12-17
+
+The tool skeleton's declaration said `contract_version` 0.6.0 through six contract versions, and
+every spoke made from it inherited the stale value (the four XAS tools claimed 0.6.0 while CI conformed
+them against 0.12.0). It now says the current contract, and
+`test_the_tool_skeletons_declaration_claims_the_current_contract` fails until a contract bump moves it
+too. No contract change and no artifact identity changes.
+
 ## 0.12.0 — contract, 2026-12-15
 
 Decided by the PI 2026-12-15 (review of TransientCatalysis/examples#1, the circx axial
