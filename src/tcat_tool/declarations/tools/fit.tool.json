@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.14.0",
+  "contract_version": "0.15.0",
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
@@ -123,11 +123,11 @@
       "type": "enum",
       "enum": [
         "clean",
-        "feed"
+        "carrier"
       ],
       "default": "clean",
       "hashed": true,
-      "description": "Bed specifications only: what the bed holds when the integration begins. `clean` is an empty tube and a bare surface with the inlet then switched on, the reference implementation's convention and what every bed fit before contract 0.14.0 computed. `feed` is the first inlet row at every node over the steady surface under it (the run's own surface equations, held from the clean surface until steady): the state a reactor that has run on its feed opens a recording from. The start's residual, over one transit of the bed, joins the integrator's certificate, so a first row that reacts makes every start inadmissible rather than starting from a state that is not steady; choose a window whose buffer opens on an unreactive feed. Implemented by the marching bed (`backward-euler-damped`) only; refused under the error-controlled bed, the simultaneous transcription and plugin solvers, and on the gradientless paths. Hashed when passed, `clean` canonicalised away."
+      "description": "Bed specifications only: what the bed holds when the integration begins. `clean` is an empty tube and a bare surface with the inlet then switched on, the reference implementation's convention and what every bed fit before contract 0.14.0 computed. `carrier` is the run's DECLARED carrier stream (`carrier_mol_frac`: the reactor fed with the injector shut, never read off the reconstructed inlet) at every node over the equilibrium surface under it -- the Boltzmann coverages of the reversible steps under the carrier's gases (exact when the carrier drives no net reaction; species the carrier cannot form start at zero), polished by a projected backward-Euler hold that cannot leave the simplex: the state a reactor that has run on its carrier opens a recording from. The start's residual over one transit of the bed, and any distance of the coverages outside the simplex, join the integrator's certificate, so a carrier that reacts is refused rather than started from. Implemented by the marching bed (`backward-euler-damped`) only; refused under the error-controlled bed, the simultaneous transcription and plugin solvers, and on the gradientless paths. Hashed when passed, `clean` canonicalised away. Refused by name: `feed` (contract 0.14.0, withdrawn in 0.15.0, name reserved), which started from the first RECONSTRUCTED inlet row: on measured runs that row carries trace CO from the tracer shift, under which uniform gas is not a steady state, and its hold could reach a root outside the simplex."
     },
     {
       "name": "scale",
