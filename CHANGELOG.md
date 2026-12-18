@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0 — contract, 2026-12-18
+
+Decided by the PI 2026-12-18. Minor: one new hashed parameter whose default is what every bed fit
+already computed. Nothing minted under 0.13.0 changes identity.
+
+**`tcat-fit` `bed_start`** (`clean` | `feed`, bed paths only). `clean`, the default, starts the
+bed empty with a bare surface and switches the inlet on. `feed` starts from the first inlet row at
+every node over the steady surface under it, the state a reactor that has been running on its
+feed opens a recording from; the start's residual joins the certificate, so a reactive first row
+is refused. Why: on tcat-kinetics#7's sweep of 19 measured Pd and Ru traces at a 0.75 ms step,
+the clean start's first front into an empty tube was where the bed's certificate failures and
+negative states lived; started from the feed, all 38 cases (two stencils) certified under the
+default surface step and under the gated one. Implemented in tcat-kinetics 0.4.0
+(`compile_axial_integrator(bed_start=)`) and tcat-fit 0.5.0; refused under the error-controlled
+bed, the simultaneous transcription and plugin solvers.
+
 ## 0.13.0 — contract, 2026-12-18
 
 Decided by the PI 2026-12-18. Minor: one new hashed parameter, absent by default. Nothing minted

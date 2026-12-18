@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.13.0 -->
+<!-- VERSION: 0.14.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.13.0
+**Contract version:** 0.14.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---
@@ -301,6 +301,7 @@ That last one is a genuine architectural fork and is worth settling before eithe
 
 | Version | Date | Change |
 |---|---|---|
+| 0.14.0 | 2026-12-18 | Minor. `tcat-fit`: `bed_start` (`clean` default, `feed`) on the bed paths: start the integration from the first inlet row over its steady surface instead of an empty bed. Hashed when passed, `clean` canonicalised away, so no existing id changes. |
 | 0.13.0 | 2026-12-18 | Minor. `tcat-reduce`: `max_candidates` (integer, hashed, at least 1): how many proposed limits each `limit-ladder` rung refits, least sensitive first. Absent means 4, the value the method used as a constant, and is not hashed, so no existing id changes. |
 | 0.12.0 | 2026-12-15 | Minor. `tcat-fit`: `solver=plugin:<name>` on the bed paths (an installed package's solver via the `tcat_fit.axial_solvers` entry-point group), hashed and reported pinned to the plugin's version and source digest. No existing id changes. |
 | 0.11.0 | 2026-12-15 | Minor. `tcat-fit`: `bounds` (joint paths; a name-keyed box that may only narrow the specification's, hashed, reported as `bounds_passed`); the joint TST bed fit takes a joint TST fit as its anchor, copied by name. No existing id changes. |

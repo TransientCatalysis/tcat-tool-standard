@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.13.0",
+  "contract_version": "0.14.0",
   "name": "tcat-fit",
   "prefix": "fit",
   "summary": "Fit a specified model to concentration traces, emitting an uncertainty ensemble.",
@@ -117,6 +117,17 @@
       "default": "co2",
       "hashed": true,
       "description": "Bed specifications only: the outlet channels scored, the product alone or the reactant and the product (range-weighted). Hashed when passed, the default spelling canonicalised away; refused on the gradientless paths, which score the observed product channel only."
+    },
+    {
+      "name": "bed_start",
+      "type": "enum",
+      "enum": [
+        "clean",
+        "feed"
+      ],
+      "default": "clean",
+      "hashed": true,
+      "description": "Bed specifications only: what the bed holds when the integration begins. `clean` is an empty tube and a bare surface with the inlet then switched on, the reference implementation's convention and what every bed fit before contract 0.14.0 computed. `feed` is the first inlet row at every node over the steady surface under it (the run's own surface equations, held from the clean surface until steady): the state a reactor that has run on its feed opens a recording from. The start's residual, over one transit of the bed, joins the integrator's certificate, so a first row that reacts makes every start inadmissible rather than starting from a state that is not steady; choose a window whose buffer opens on an unreactive feed. Implemented by the marching bed (`backward-euler-damped`) only; refused under the error-controlled bed, the simultaneous transcription and plugin solvers, and on the gradientless paths. Hashed when passed, `clean` canonicalised away."
     },
     {
       "name": "scale",
@@ -299,6 +310,7 @@
           "summary": "Method of lines with a Strang split: Crank-Nicolson on the linear transport operator, backward Euler on the stiff surface, node-local and vmapped; or the same semi-discrete equations under Kvaerno5 with error control (`kvaerno5-diffrax`, the solver for numbers to quote). Every start is gated on the certificate and the guards of the gradientless path run at the optimum. A specification that names no outlet closure gets the conservative `convective` one; `psu` reproduces the reference discretisation of Penn State's MATLAB reactor model, which this is a port of. The expansion correction is explicit and so carries a Courant condition -- REFINING the grid at fixed dt can destabilise it, and the implementation refuses rather than returning NaN. The reactor block composes with the thermodynamics block: both present is the JOINT bed fit, with no fitted scale because the bed's measured site density supplies the coupling. `channels` selects the scored outlet set.",
           "module": "tcat_kinetics/axial.py",
           "hashed_choices": [
+            "bed_start",
             "channels",
             "dt",
             "reactor.convection",
