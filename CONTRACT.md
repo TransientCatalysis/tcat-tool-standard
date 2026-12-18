@@ -1,6 +1,6 @@
 # tcat Tool Contract
 
-<!-- VERSION: 0.12.0 -->
+<!-- VERSION: 0.13.0 -->
 <!-- MAINTAINER: A. J. Medford (Georgia Tech) -->
 <!-- LAST_REVIEWED: 2026-08-20 -->
 <!--
@@ -15,7 +15,7 @@
   To propose a change: open a PR. See CONTRIBUTING.md.
 -->
 
-**Contract version:** 0.12.0
+**Contract version:** 0.13.0
 **Status:** draft for team review. No tool has been implemented against it yet, which is the moment it is cheapest to argue about.
 
 ---
@@ -301,6 +301,7 @@ That last one is a genuine architectural fork and is worth settling before eithe
 
 | Version | Date | Change |
 |---|---|---|
+| 0.13.0 | 2026-12-18 | Minor. `tcat-reduce`: `max_candidates` (integer, hashed, at least 1): how many proposed limits each `limit-ladder` rung refits, least sensitive first. Absent means 4, the value the method used as a constant, and is not hashed, so no existing id changes. |
 | 0.12.0 | 2026-12-15 | Minor. `tcat-fit`: `solver=plugin:<name>` on the bed paths (an installed package's solver via the `tcat_fit.axial_solvers` entry-point group), hashed and reported pinned to the plugin's version and source digest. No existing id changes. |
 | 0.11.0 | 2026-12-15 | Minor. `tcat-fit`: `bounds` (joint paths; a name-keyed box that may only narrow the specification's, hashed, reported as `bounds_passed`); the joint TST bed fit takes a joint TST fit as its anchor, copied by name. No existing id changes. |
 | 0.10.0 | 2026-11-12 | **Breaking; every change since 0.9.0, folded into one version (PI, 2026-11-11/12).** Rules: an unread `--param` key is refused by name (every minting tool); a parameter read from a file is hashed by content; `utility: true` marks a non-minting utility (`tcat-provenance`, `tcat-store`, `tcat-diagram`: no prefix, no hashed parameter, conform checks only what applies); `conformance.fixture` and an implementation's `defaults` (`tcat-ingest`, `tcat-spec`, `tcat-report` carry fixtures). `tcat-design`: `bounds` is a content-hashed rig table with no default (the two built-in names refused), `dt` removed (the fit's forward model is used), identifiable combinations instead of pins. `tcat-fit`: `seed`, `resume_from` removed; `scale` added; `channels`, `dt`, `multistart`, `max_nfev`, `element_s`, `ncp`, `window_s`, `nlp_backend` declared; one gated start rule; a bed spec with no `outlet` gets `convective`; `linear-cn-damped`, `qss-gas-damped` refused (names reserved); per-run `observed_species`, `scale_policy`, `starts`. `tcat-ingest`: `--converter` required, `ir-spectra` accepted, `manifest` hashed. `tcat-calibrate`: IR default baseline `joint-spline`; MS `interpolation` read (`hold_constant`, one entry). `tcat-peaks`: `prominence_reference` added; `count` defaults to `bic`; a far band takes the lone-band width box. `tcat-profile`: `restarts` removed. `tcat-report`: `publication` hashed. `tcat-spec`: `extensions` hashed. Registries: `profile_likelihood` prototype; `hold_constant` prototype, `linear` declared; `kvaerno3-diffrax-rtol1e-3`, `collocation-simultaneous` prototype. Every tool's artifact ids change. Full list: CHANGELOG.md. |

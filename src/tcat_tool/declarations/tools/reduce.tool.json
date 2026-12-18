@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.12.0",
+  "contract_version": "0.13.0",
   "name": "tcat-reduce",
   "prefix": "red",
   "summary": "Reduce a mechanism to the parameters its data can support, emitting the reduced mechanism as a new model-spec with its derivation recorded.",
@@ -45,6 +45,12 @@
       "default": 0.001,
       "hashed": true,
       "description": "Geodesic integration tolerance, read by `mbam` alone. Hashed: it changes where the boundary is found, and therefore which parameter combination is removed. A method that does not integrate a geodesic REFUSES it rather than hashing a value it ignores."
+    },
+    {
+      "name": "max_candidates",
+      "type": "integer",
+      "hashed": true,
+      "description": "How many proposed limits each `limit-ladder` rung refits, least sensitive first; at least 1. Hashed, because it decides which limits are TESTED and therefore which child can win: a limit ranked below the cap is never refitted, whatever its cost would have been. Absent means 4, the value the method carried as a constant until contract 0.13.0, and is not hashed, so every reduction minted before it keeps its id. Raised from a constant to a parameter by the PI (2026-12-18) after a ladder ranked a quasi-equilibrium of interest seventh of nine proposed moves and never tried it."
     }
   ],
   "agent": {
@@ -84,7 +90,8 @@
           "module": "tcat_reduce/propose.py",
           "summary": "Flat directions (per run, or the joint fit's one geometry read into the step and adsorbate vocabulary) and marginal non-identifiability read into equilibrate / qss / merge / lump candidates; unsupported limits -- a lone reverse (irreversibility breaks closure), a lone forward on a reversible step, an opposite-sign pair -- recorded, never acted on.",
           "hashed_choices": [
-            "method"
+            "method",
+            "max_candidates"
           ]
         },
         {

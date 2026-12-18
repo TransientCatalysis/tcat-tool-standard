@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0 — contract, 2026-12-18
+
+Decided by the PI 2026-12-18. Minor: one new hashed parameter, absent by default. Nothing minted
+under 0.12.0 changes identity.
+
+**`tcat-reduce` `max_candidates`.** How many proposed limits each `limit-ladder` rung refits,
+least sensitive first. It was a constant of the method (4), so a limit ranked fifth or below was
+never refitted: on a Pd/SiO2 CO-oxidation ladder `equilibrate(3)`, the quasi-equilibrium under
+discussion with circx (TransientCatalysis/examples#1), ranked seventh of nine proposed moves and
+was never tried. Hashed, because it decides which limits are tested; absent means 4 and is not
+hashed. A value below 1 or not a whole number is refused.
+
 ## Unreleased — scaffold only, 2026-12-17
 
 The tool skeleton's declaration said `contract_version` 0.6.0 through six contract versions, and
