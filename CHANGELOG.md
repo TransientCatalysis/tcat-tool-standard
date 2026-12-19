@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.15.0 — contract, 2026-12-18
+
+Decided by the PI 2026-12-18. Breaking for one value only: `bed_start=feed`, published hours
+earlier in 0.14.0, is withdrawn and its name reserved (refused by name). `clean`, the default, is
+unchanged, so nothing minted without `bed_start` changes identity.
+
+**`tcat-fit` `bed_start=carrier`** replaces `feed`. The bed starts from the run's DECLARED carrier
+stream (`carrier_mol_frac`, the reactor fed with the injector shut) at every node, over the
+equilibrium surface under it: the Boltzmann coverages of the reversible steps under the carrier's
+gases (CatMAP's standard initial guess; exact when the carrier drives no net reaction, as O2 in He
+does for CO oxidation), polished by a projected backward-Euler hold that cannot leave the simplex.
+The start's residual over one transit, and any distance outside the simplex, join the certificate.
+Why `feed` was withdrawn: it read the first RECONSTRUCTED inlet row. On five of seven measured Pd
+temperatures that row carries 16-122 ppm CO from the tracer shift, under which a uniform bed is no
+steady state, and its unprojected hold could converge to a root outside the simplex (O2* -7e-6,
+O* 1.000008). Found by Gabriel Gusmão's independent replay (TransientCatalysis/examples#1).
+Implemented in tcat-kinetics 0.5.0 (`boltzmann.equilibrium_guess`,
+`build_operators(carrier_mol_frac=)`) and tcat-fit 0.6.0.
+
 ## 0.14.0 — contract, 2026-12-18
 
 Decided by the PI 2026-12-18. Minor: one new hashed parameter whose default is what every bed fit
@@ -11,8 +30,9 @@ every node over the steady surface under it, the state a reactor that has been r
 feed opens a recording from; the start's residual joins the certificate, so a reactive first row
 is refused. Why: on tcat-kinetics#7's sweep of 19 measured Pd and Ru traces at a 0.75 ms step,
 the clean start's first front into an empty tube was where the bed's certificate failures and
-negative states lived; started from the feed, all 38 cases (two stencils) certified under the
-default surface step and under the gated one. Implemented in tcat-kinetics 0.4.0
+negative states lived. **Correction (0.15.0):** the claim that all 38 cases (two stencils)
+certified from the feed came from a prototype whose start certificate omitted the gas-source term;
+on the code as merged, 11 of 19 traces certified. `feed` is withdrawn in 0.15.0. Implemented in tcat-kinetics 0.4.0
 (`compile_axial_integrator(bed_start=)`) and tcat-fit 0.5.0; refused under the error-controlled
 bed, the simultaneous transcription and plugin solvers.
 
