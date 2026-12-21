@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.16.0 — contract, 2026-12-21
+
+Decided by the PI 2026-12-21. Minor: one new accepted `solver` value on the bed paths. Nothing
+minted under 0.15.0 changes identity by this contract; the tcat-fit code change below re-hashes
+tcat-fit through its source digest, as every code change does.
+
+**`tcat-fit` `solver=backward-euler-gated-20x20`** (bed paths). The marching bed with its node-local
+surface Newton solve stopped at convergence (at most 20 projected + 20 polish iterations, exit
+tolerances 1e-10 / 1e-14) instead of a fixed 6 + 6. tcat-kinetics has carried the step since 0.4.0
+(`axial.SURFACE_STEPS`, tcat-kinetics#7); tcat-fit could not select it. `bed_start=carrier` is
+implemented under it. NOT the default.
+
+**Every trial step of a bed fit is gated on the certificate** (tcat-fit; behaviour, not surface).
+The bed fitters gated only each start's endpoint. On the 2026-12-19 Pd seven-temperature joint bed
+fit the search walked from a start whose every run certified at 1e-8 into a region where the three
+hottest runs' surface solves had not converged (certificates ~1e6): those trajectories fit about 3%
+better than any solution there (fragile 35), and the only start was refused at its endpoint after
+3 h. A trial point whose trajectory fails the certificate now returns a non-finite residual, which
+the trust region treats as a failed step -- the rule the gradientless joint fitter has applied since
+2026-09-30. At the failing point both `backward-euler-gated-20x20` (worst 8.5e-8, about 3x per run)
+and `backward-euler-damped` at half the step (about 2x) certified all seven runs.
+
 ## 0.15.0 — contract, 2026-12-18
 
 Decided by the PI 2026-12-18. Breaking for one value only: `bed_start=feed`, published hours
