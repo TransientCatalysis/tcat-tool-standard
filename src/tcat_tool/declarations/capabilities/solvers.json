@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.15.0",
+  "contract_version": "0.16.0",
   "registry": "solvers",
   "description": "The accepted values of a fitting tool's hashed `solver` parameter: the integrator that evaluates the forward model inside the objective, and -- for one entry -- an estimation method that replaces marching altogether. Every name here is hashed into artifact ids, which is why it is registry data: two spokes minting one name for different procedures would collide on a single id with no error anywhere (PROMOTION.md, capability names). Until 2026-09-08 these names were validated in code against a dictionary in the spoke and appeared in no registry.",
   "hashed": true,
@@ -29,6 +29,14 @@
       "family": "integrator",
       "stiff": true,
       "notes": "Certificate: worst per-step Newton residual, admissible below 1e-6; every start of a fit is GATED on it and the winner is the minimum over admissible starts. First order in time, with a non-solution region an optimiser finds at coarse dt: the tool's default for the fit's inner loop, where thousands of trajectories are needed, and kvaerno5-diffrax is the solver for numbers to quote."
+    },
+    {
+      "name": "backward-euler-gated-20x20",
+      "description": "The axially-dispersed bed's marching scheme (backward-euler-damped's Strang split and transport) with the node-local surface Newton solve stopped at convergence: at most 20 projected + 20 damped polish iterations, the projected phase exiting once max|f| <= 1e-10 and the polish once max|f| <= 1e-14 (the exit tolerances of sdirk2-gated-20x40), instead of always running 6 + 6. Tangents unchanged (implicit function theorem at the returned root). Implemented in tcat-kinetics (`axial.SURFACE_STEPS`, since 0.4.0); selectable in tcat-fit since contract 0.16.0. NOT the default.",
+      "status": "available",
+      "family": "integrator",
+      "stiff": true,
+      "notes": "Certificate: worst per-step Newton residual, gated at 1e-6 as for backward-euler-damped; every trial step of a bed fit is gated on it (contract 0.16.0) as well as every start. Why: the 6 + 6 budget runs out where a surface species is driven towards zero -- on the 2026-12-19 Pd seven-temperature joint bed fit the three hottest runs' surface solves stopped at certificates ~1e6 at 0.75 ms, while this step certified all seven runs at the same points (worst 8.5e-8), at about 3x the time per run; halving dt under backward-euler-damped also certified them, at about 2x. A converged step costs what it did before, since a gated phase exits as soon as its residual is under tolerance. Stopping at convergence moves the last digits of each root, so it is a different computation from backward-euler-damped. bed_start=carrier is implemented under it."
     },
     {
       "name": "kvaerno5-diffrax",
