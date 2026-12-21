@@ -37,7 +37,7 @@ MINLP solver: spatial branch-and-bound over rigorous convex relaxations, Rust co
 | License | EPL-2.0 |
 | DOI | [10.5281/zenodo.19762815](https://doi.org/10.5281/zenodo.19762815) |
 | Docs | http://kitchingroup.cheme.cmu.edu/discopt/ |
-| Plugin | [`discopt-doe`](https://github.com/jkitchin/discopt-doe) — active-learning optimization, classical factorial/mixture designs, model-based D/A/E-optimal design. **License still undeclared.** |
+| Plugin | [`discopt-doe`](https://github.com/jkitchin/discopt-doe) — active-learning optimization, classical factorial/mixture designs, model-based D/A/E-optimal design, Fisher information with exact Jacobians, profile likelihood. **EPL-2.0** since December 2026 (read at `90244b0`, 2026-12-21). |
 | Plugin | [`discopt-mkm`](https://github.com/jkitchin/discopt-mkm) — **public, MIT**, since 2026-06-27. Microkinetics: mechanism DSL, degree of rate control by implicit AD, mechanism discovery and selection, electrochemistry. See below. |
 
 **Do not `pip install pounce`.** The PyPI name `pounce` is an unrelated file downloader; the solver ships inside `discopt`. `pounce-solver` is the right name if you want it standalone. This is worth stating because installing the wrong one fails confusingly and late.
@@ -61,7 +61,7 @@ Microkinetic modelling plugin for `discopt`. Published 2026-06-27; the one entry
 | Language | Python (JAX, numpy, scipy, sympy, networkx, pydantic) |
 | License | **MIT** |
 | Visibility | **Public** |
-| Install | `pip install git+https://github.com/jkitchin/discopt-mkm` — **not on PyPI** |
+| Install | `pip install discopt-mkm` (on PyPI since 0.2.0; 0.2.3 current). No DOI yet |
 | Packaging | PEP 420 namespace package; installs as `discopt.mkm`, never shadowing `discopt` itself |
 
 **Where it fits:** underneath `tcat-fit` for every microkinetic entry in the models registry, and it is the only candidate here that has already been run against this project's real data.
@@ -81,6 +81,12 @@ Two things to carry forward from it regardless of who wraps what:
 
 - **Only a minority of the rate constants came out identifiable** (95% interval half-width under 0.5 decades), which is uncomfortably close to what an identifiability claim needs, on data that is cleaner than what the claim will be judged on.
 - **The fitted site-count factor disagrees with CO chemisorption by a factor of a few**, unresolved. Whatever wraps this inherits that discrepancy.
+
+### In use: a second toolchain for the identifiability paper (2026-12-21)
+
+[`tcat-campaign-identifiability-discopt`](https://github.com/TransientCatalysis/tcat-campaign-identifiability-discopt) (Kitchin; public, MIT) re-runs the identifiability benchmark (arXiv 2612.17205) on discopt v0.17.0, discopt-doe and discopt-mkm 0.2.3, reading the data of `tcat-campaign-identifiability` unchanged and using no `tcat-kinetics` code. It is a **campaign**, not a `tcat-fit` adapter: the paper's data are steady-state outlets and IR coverages, which a campaign pins a library for. Its exhibit sets 33 of the paper's registered numbers against their bands (16 inside, 10 within a stated tolerance, 7 shown and not claimed); its README and `TCAT-NOTES` have the detail. It is the first study run on a toolchain this org does not maintain, which is the case the standards were written for.
+
+It also turned up two gaps in the campaign standard: pins must be semver, and a pin name cannot reach a namespace subpackage (`discopt.doe`). Until those are fixed, discopt, discopt-doe and discopt-mkm are named in its record but not pinned, and their commits are recorded in `toolchain.txt` and in every result.
 
 ### `circx`, the Gusmão differentiable-DAE solver — Gabriel Gusmão
 
@@ -138,23 +144,25 @@ And nothing in the contract has to change to accommodate any of them. Which back
 
 The spoke framing answers most of what used to be a list of hesitations: a spoke carries its own dependencies, its own license, and its own CI, so JAX's stack and EPL-2.0's terms stay inside the spoke that chose them.
 
-Two of the three blockers have cleared: **`discopt-mkm` is public and MIT**, so it can be depended on by a spoke today, and `circx` is now public with a DOI. The list below keeps the cleared item for the record:
+All three blockers have cleared: **`discopt-mkm` is public and MIT**, so it can be depended on by a spoke today, and `circx` is now public with a DOI. The list below keeps the cleared item for the record:
 
 1. ~~**`circx` is private.**~~ Cleared 2026-12-07: public, MIT, v0.1.0 with a Zenodo DOI (see its entry above).
-2. **`discopt-doe` declares no license.** No license means no permission to use, strictly read. `discopt` and `pounce` are EPL-2.0, so this is likely an oversight and a one-line fix upstream — but it needs asking before anything depends on the plugin. The DMSP names third-party license incompatibility as a legitimate reason to deviate from open release, so it is much better found now than at submission.
+2. ~~**`discopt-doe` declares no license.**~~ Cleared December 2026: EPL-2.0, the same as `discopt` and `pounce`.
 
 On **EPL-2.0 alongside our MIT**: a weak file-level copyleft, used through published APIs, in a spoke that is not part of the hub. That does not change the license of anything else, and both packages ship on PyPI expressly to be used that way. Worth a line in the release checklist rather than a discovery at submission, and worth a real answer from the institution's side rather than mine.
 
 ## Questions these raise
 
-| Question | Ask |
-|---|---|
-| Can `discopt-doe` get a license declared? `discopt-mkm` shipped with MIT, so the plugin convention exists — this looks more like an oversight than a decision. | discopt author |
-| Will `discopt-mkm` be released on PyPI and archived with a DOI? A `git+https` install pin is workable for development but is not a citable dependency for a publication. | discopt author |
-| Does `TransientRun` want to grow a fitted `scale` and a mesh strategy for measured (non-square-wave) inlets, or is the custom-integrator path the intended one for data like ours? | discopt author / maintainer |
-| Should the wrapped `tcat-fit-discopt` reuse the notebook's custom integrator, or drive `discopt-mkm`'s packaged transient API once the two limits above are addressed? | Maintainer / discopt author |
-| Should MBDoE be re-scoped from "implement" to "wrap `discopt-doe` as a spoke"? | Maintainer / discopt author |
-| Does `discopt`'s identifiability analysis meet what this project's identifiability claim needs, or does it need profile likelihood on top? | Maintainer / discopt author |
-| Which of `circx` and `pounce` owns the optimisation loop when both are in play — JAX-side optimiser over circx gradients, or pounce driving circx as a function evaluator? The worked fit is evidence for the JAX side, though it never tried the alternative. | Maintainer / tool authors |
+Kitchin answered the discopt rows on 2026-12-19 (in `TCAT-NOTES.md` with his campaign).
+
+| Question | Ask | Answer |
+|---|---|---|
+| Can `discopt-doe` get a license declared? | discopt author | **Done:** EPL-2.0 |
+| Will `discopt-mkm` be released on PyPI and archived with a DOI? | discopt author | **On PyPI** since 0.2.0; no DOI yet |
+| Does `TransientRun` want to grow a fitted `scale` and a mesh strategy for measured (non-square-wave) inlets, or is the custom-integrator path the intended one for data like ours? | discopt author / maintainer | Open; not yet worked on |
+| Should the wrapped `tcat-fit-discopt` reuse the notebook's custom integrator, or drive `discopt-mkm`'s packaged transient API once the two limits above are addressed? | Maintainer / discopt author | Steady-state data go through a campaign (above). A transient `tcat-fit` implementation over discopt-mkm remains possible; nothing is built |
+| Should MBDoE be re-scoped from "implement" to "wrap `discopt-doe` as a spoke"? | Maintainer / discopt author | Kitchin suggests yes: D/A/E-optimal design, Fisher information with exact Jacobians and profile likelihood are there. Our decision is still open |
+| Does `discopt`'s identifiability analysis meet what this project's identifiability claim needs, or does it need profile likelihood on top? | Maintainer / discopt author | Yes: `compute_fim` and `profile_likelihood`, both used in the campaign above, whose R5 95% intervals match ours to four decimals |
+| Which of `circx` and `pounce` owns the optimisation loop when both are in play — JAX-side optimiser over circx gradients, or pounce driving circx as a function evaluator? The worked fit is evidence for the JAX side, though it never tried the alternative. | Maintainer / tool authors | Open |
 
 The last one is a genuine architectural fork and is worth settling before either stub body is written, since it decides whether the fitting loop lives in JAX or in Rust.
